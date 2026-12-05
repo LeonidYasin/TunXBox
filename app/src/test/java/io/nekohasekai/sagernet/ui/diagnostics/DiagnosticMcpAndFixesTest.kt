@@ -187,7 +187,7 @@ class DiagnosticMcpAndFixesTest {
             "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=ws&security=tls&packetEncoding=packetaddr&ed=notanumber#node"
         )
         assertEquals(1, parsed.packetEncoding)
-        assertEquals(0, parsed.wsMaxEarlyData)
+        assertNull(parsed.wsMaxEarlyData)
 
         assertEquals(listOf("443:443", "1000:2000", "8443:8443"), hopPortsToSingboxList("443,1000-2000,8443"))
     }
