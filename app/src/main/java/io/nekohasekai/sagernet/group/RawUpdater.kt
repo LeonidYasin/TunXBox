@@ -286,9 +286,10 @@ object RawUpdater : GroupUpdater() {
 
             try {
 
-                val yaml = Yaml(SafeConstructor(LoaderOptions())).apply {
+                val yaml = (Yaml(SafeConstructor(LoaderOptions())).apply {
                     addTypeDescription(TypeDescription(String::class.java, "str"))
-                }.loadAs(text, Map::class.java)
+                }.load<Any?>(text) as? Map<*, *>)
+                    ?: error(app.getString(R.string.no_proxies_found_in_file))
 
                 val globalClientFingerprint = yaml["global-client-fingerprint"]?.toString() ?: ""
 

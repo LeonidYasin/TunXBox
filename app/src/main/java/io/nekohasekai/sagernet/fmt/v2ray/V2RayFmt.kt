@@ -204,8 +204,8 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
             url.queryParameter("path")?.let {
                 path = it
             }
-            url.queryParameter("ed")?.let { ed ->
-                wsMaxEarlyData = ed.toInt()
+            url.queryParameter("ed")?.toIntOrNull()?.let { ed ->
+                wsMaxEarlyData = ed
 
                 url.queryParameter("eh")?.let {
                     earlyDataHeaderName = it
