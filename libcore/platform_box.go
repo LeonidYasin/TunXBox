@@ -28,10 +28,21 @@ var boxPlatformInterfaceInstance platform.Interface = &boxPlatformInterfaceWrapp
 type boxPlatformInterfaceWrapper struct{}
 
 func (w *boxPlatformInterfaceWrapper) ReadWIFIState() adapter.WIFIState {
-	state := strings.Split(intfBox.WIFIState(), ",")
+	raw := intfBox.WIFIState()
+	if raw == "" {
+		return adapter.WIFIState{}
+	}
+	state := strings.SplitN(raw, ",", 2)
+	var ssid, bssid string
+	if len(state) > 0 {
+		ssid = state[0]
+	}
+	if len(state) > 1 {
+		bssid = state[1]
+	}
 	return adapter.WIFIState{
-		SSID:  state[0],
-		BSSID: state[1],
+		SSID:  ssid,
+		BSSID: bssid,
 	}
 }
 
@@ -46,8 +57,7 @@ func (w *boxPlatformInterfaceWrapper) UsePlatformAutoDetectInterfaceControl() bo
 func (w *boxPlatformInterfaceWrapper) AutoDetectInterfaceControl(fd int) error {
 	// call protect_path
 	if !isBgProcess {
-		_ = sendFdToProtect(fd, "protect_path")
-		return nil
+		return sendFdToProtect(fd, "protect_path")
 	}
 	// bg process call VPNService
 	return intfBox.AutoDetectInterfaceControl(int32(fd))
@@ -171,5 +181,6 @@ func (w *boxPlatformLogWriterWrapper) WriteMessage(level uint8, message string) 
 	if !strings.HasSuffix(message, "\n") {
 		message += "\n"
 	}
+	recordCoreLogLine(level, message)
 	neko_log.LogWriter.Write([]byte(message))
 }

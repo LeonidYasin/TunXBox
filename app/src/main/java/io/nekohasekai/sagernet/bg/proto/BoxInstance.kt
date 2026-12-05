@@ -36,6 +36,8 @@ abstract class BoxInstance(
     val externalInstances = hashMapOf<Int, AbstractInstance>()
     open lateinit var processes: GuardedProcessPool
     private var cacheFiles = ArrayList<File>()
+    private val tempFileSeq = java.util.concurrent.atomic.AtomicLong(0)
+    private fun nextTempSuffix(): String = "${SystemClock.elapsedRealtime()}_${tempFileSeq.incrementAndGet()}"
     fun isInitialized(): Boolean {
         return ::config.isInitialized && ::box.isInitialized
     }
@@ -76,7 +78,7 @@ abstract class BoxInstance(
                         initPlugin("hysteria-plugin")
                         pluginConfigs[port] = profile.type to bean.buildHysteria1Config(port) {
                             File(
-                                app.cacheDir, "hysteria_" + SystemClock.elapsedRealtime() + ".ca"
+                                app.cacheDir, "hysteria_" + nextTempSuffix() + ".ca"
                             ).apply {
                                 parentFile?.mkdirs()
                                 cacheFiles.add(this)
@@ -107,7 +109,7 @@ abstract class BoxInstance(
 
                     bean is TrojanGoBean -> {
                         val configFile = File(
-                            cacheDir, "trojan_go_" + SystemClock.elapsedRealtime() + ".json"
+                            cacheDir, "trojan_go_" + nextTempSuffix() + ".json"
                         )
                         configFile.parentFile?.mkdirs()
                         configFile.writeText(config)
@@ -122,7 +124,7 @@ abstract class BoxInstance(
 
                     bean is MieruBean -> {
                         val configFile = File(
-                            cacheDir, "mieru_" + SystemClock.elapsedRealtime() + ".json"
+                            cacheDir, "mieru_" + nextTempSuffix() + ".json"
                         )
 
                         configFile.parentFile?.mkdirs()
@@ -142,7 +144,7 @@ abstract class BoxInstance(
 
                     bean is NaiveBean -> {
                         val configFile = File(
-                            cacheDir, "naive_" + SystemClock.elapsedRealtime() + ".json"
+                            cacheDir, "naive_" + nextTempSuffix() + ".json"
                         )
 
                         configFile.parentFile?.mkdirs()
@@ -153,7 +155,7 @@ abstract class BoxInstance(
 
                         if (bean.certificates.isNotBlank()) {
                             val certFile = File(
-                                cacheDir, "naive_" + SystemClock.elapsedRealtime() + ".crt"
+                                cacheDir, "naive_" + nextTempSuffix() + ".crt"
                             )
 
                             certFile.parentFile?.mkdirs()
@@ -172,7 +174,7 @@ abstract class BoxInstance(
 
                     bean is HysteriaBean -> {
                         val configFile = File(
-                            cacheDir, "hysteria_" + SystemClock.elapsedRealtime() + ".json"
+                            cacheDir, "hysteria_" + nextTempSuffix() + ".json"
                         )
 
                         configFile.parentFile?.mkdirs()

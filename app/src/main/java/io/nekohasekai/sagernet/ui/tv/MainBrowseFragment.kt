@@ -733,10 +733,10 @@ class MainBrowseFragment : BrowseSupportFragment() {
         else if (DataStore.selectedProxy > 0) openProfileActions(DataStore.selectedProxy)
         else showImportMethods()
     }
-    private fun execute(command: TvVpnCommand) {
+    private fun execute(command: TvVpnCommand, bypassDebounce: Boolean = false) {
         if (command == TvVpnCommand.NONE) { toast(if (DataStore.selectedProxy == 0L) R.string.tv_choose_profile else if (phase == TvVpnPhase.CONNECTED && DataStore.selectedProxy == activeProfileId()) R.string.tv_connected else R.string.tv_wait); return }
         val now = SystemClock.elapsedRealtime()
-        if (now - lastCommand < 750) return
+        if (!bypassDebounce && now - lastCommand < 750) return
         lastCommand = now
         when (command) {
             TvVpnCommand.START -> connect.launch(null)
@@ -1095,8 +1095,9 @@ class MainBrowseFragment : BrowseSupportFragment() {
             failoverSwitches=next.switchesThisSession;failoverCooldownUntil=next.cooldownUntilMs
             failoverTried+=choice;failoverLastSwitchAt=now
             selectProfile(choice)
+            io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record("FAILOVER_UI", "SWITCH", choice, "from=${failed.profileId} to=$choice", process = "ui")
             toast(getString(R.string.tv_auto_failover_switched,all.firstOrNull {it.id==choice}?.displayName().orEmpty()))
-            execute(command)
+            execute(command, bypassDebounce = true)
         }
     }
     private fun checkingLabel()=getString(R.string.diagnostic_check_progress,

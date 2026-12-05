@@ -26,3 +26,10 @@
 ## Новое наблюдение и доработка UX
 
 Владелец не наблюдает явных Hysteria2/TLS сбоев сейчас. Это не доказанная причина/полное исправление; ждём новых reports без требования воспроизводить отсутствующий симптом. Доработка: понятное RU/EN резюме и этапы, partial results при общем timeout, корректные Hy2 flags, короткий текстовый QR без сети и прозрачный LAN TTL/response counter. Полный TXT и короткий QR различаются явно. [Scope и приёмка](diagnostics-ux-review.md).
+
+## Встроенная диагностика runtime, таймлайн и локальный MCP/REST API
+
+- **Go core runtime telemetry (`libcore/diagnostics.go`)**: трекер активных соединений `adapter.ConnectionTracker` + кольцевой буфер последних логов ядра отдаются через `Libcore.getRuntimeSnapshotJSON` / `getRecentCoreLogsJSON` и AIDL-интерфейс `:bg`.
+- **Cross-process таймлайн (`DiagnosticTimeline`)**: фиксирует этапы запуска VPN, таймауты, фоновые failover-события и действия диагностики в Room без хранения секретов.
+- **Локальный LAN & MCP сервер (`DiagnosticMcpServer`)**: включён по умолчанию на порту `8766` (с автоматическим fallback `8766..8776`, затем эфемерный порт), предоставляет JSON REST API (`/api/v1/*`), JSON-RPC 2.0 MCP (`/mcp`) и веб-дашборд (`/`), защищённые проверкой LAN IP, `Host`/`Origin` и Bearer-токеном. Все секреты в ответах и логах редактируются (`DiagnosticLogRedactor`).
+- **Экран управления в приложении**: пункт меню «LAN и MCP диагностика» (`nav_remote_diagnostics`) показывает статус, URL-адреса, токен (маскирован по умолчанию) и живой снимок состояния. В меню также добавлен экран «Справка и README» (`nav_help_guide`).

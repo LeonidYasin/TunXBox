@@ -32,7 +32,22 @@ func init() {
 	dialer.DoNotSelectInterface = true
 }
 
-var mainInstance *BoxInstance
+var (
+	mainInstanceMu sync.RWMutex
+	mainInstance   *BoxInstance
+)
+
+func getMainInstance() *BoxInstance {
+	mainInstanceMu.RLock()
+	defer mainInstanceMu.RUnlock()
+	return mainInstance
+}
+
+func setMainInstance(b *BoxInstance) {
+	mainInstanceMu.Lock()
+	mainInstance = b
+	mainInstanceMu.Unlock()
+}
 
 func VersionBox() string {
 	version := []string{
@@ -75,6 +90,7 @@ type BoxInstance struct {
 	state  int
 
 	v2api        *boxapi.SbV2rayServer
+	diagTracker  *diagnosticTracker
 	selector     *group.Selector
 	pauseManager pause.Manager
 }
@@ -112,7 +128,11 @@ func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *Box
 	b = &BoxInstance{
 		Box:          instance,
 		cancel:       cancel,
+		diagTracker:  newDiagnosticTracker(),
 		pauseManager: service.FromContext[pause.Manager](ctx),
+	}
+	if b.Box.Router() != nil {
+		b.Box.Router().AppendTracker(b.diagTracker)
 	}
 
 	// selector
@@ -151,8 +171,13 @@ func (b *BoxInstance) Close() (err error) {
 	b.state = 2
 
 	// clear main instance
-	if mainInstance == b {
+	mainInstanceMu.Lock()
+	isMain := mainInstance == b
+	if isMain {
 		mainInstance = nil
+	}
+	mainInstanceMu.Unlock()
+	if isMain {
 		goServeProtect(false)
 	}
 
@@ -181,7 +206,7 @@ func (b *BoxInstance) Wake() {
 }
 
 func (b *BoxInstance) SetAsMain() {
-	mainInstance = b
+	setMainInstance(b)
 	goServeProtect(true)
 }
 
@@ -224,14 +249,15 @@ func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err err
 		return speedtest.UrlTest(boxapi.CreateProxyHttpClient(i.Box, connectionTracker), link, timeout, speedtest.UrlTestStandard_RTT)
 	}
 	// test direct
-	if mainInstance == nil {
+	main := getMainInstance()
+	if main == nil {
 		return speedtest.UrlTest(boxapi.CreateProxyHttpClient(nil, nil), link, timeout, speedtest.UrlTestStandard_RTT)
 	}
 	// test mainInstance
-	if mainInstance.v2api != nil {
-		connectionTracker = mainInstance.v2api.StatsService()
+	if main.v2api != nil {
+		connectionTracker = main.v2api.StatsService()
 	}
-	return speedtest.UrlTest(boxapi.CreateProxyHttpClient(mainInstance.Box, connectionTracker), link, timeout, speedtest.UrlTestStandard_RTT)
+	return speedtest.UrlTest(boxapi.CreateProxyHttpClient(main.Box, connectionTracker), link, timeout, speedtest.UrlTestStandard_RTT)
 }
 
 var protectCloser io.Closer

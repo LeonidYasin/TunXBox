@@ -435,6 +435,9 @@ class LaunchRegressionTest {
             override fun unregisterCallback(cb: io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback) { }
             override fun urlTest() = 1
             override fun testConnectionReport() = io.nekohasekai.sagernet.group.ConnectionTestResult(0, 1234, 1).encode()
+            override fun getDiagnosticSnapshotJson() = "{}"
+            override fun getRecentCoreLogsJson(maxLines: Int) = "[]"
+            override fun resetUpstreamConnections() {}
         }
         val cls = io.nekohasekai.sagernet.bg.SagerConnection.serviceClass
         val component = ComponentName(app, cls)

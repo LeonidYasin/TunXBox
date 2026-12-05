@@ -8,14 +8,14 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **879**.
+Всего tracked файлов: **897**.
 
 | Раздел | Файлов |
 |---|---|
 | `.github` | 12 |
 | `app` | 12 |
 | `app/src/androidTest` | 1 |
-| `app/src/main` | 14 |
+| `app/src/main` | 16 |
 | `app/src/main/java/com/github/shadowsocks/plugin` | 2 |
 | `app/src/main/java/io/nekohasekai/sagernet/BootReceiver.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/Constants.kt` | 1 |
@@ -104,6 +104,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ConfigurationFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/GroupFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/GroupSettingsActivity.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/HelpReadmeFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/LanProxyAddress.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/LogcatFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/MainActivity.kt` | 1 |
@@ -135,7 +136,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ToolsFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/VpnRequestActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/WebviewFragment.kt` | 1 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 7 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 14 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 34 |
@@ -172,7 +173,7 @@
 | `app/src/main/res/drawable` | 125 |
 | `app/src/main/res/drawable-v26` | 3 |
 | `app/src/main/res/font` | 1 |
-| `app/src/main/res/layout` | 49 |
+| `app/src/main/res/layout` | 51 |
 | `app/src/main/res/menu` | 18 |
 | `app/src/main/res/mipmap-anydpi-v26` | 1 |
 | `app/src/main/res/mipmap-hdpi` | 2 |
@@ -183,7 +184,7 @@
 | `app/src/main/res/raw` | 4 |
 | `app/src/main/res/raw-zh-rCN` | 4 |
 | `app/src/main/res/resources.properties` | 1 |
-| `app/src/main/res/values` | 26 |
+| `app/src/main/res/values` | 27 |
 | `app/src/main/res/values-ar` | 1 |
 | `app/src/main/res/values-be` | 1 |
 | `app/src/main/res/values-de` | 1 |
@@ -198,7 +199,7 @@
 | `app/src/main/res/values-night` | 2 |
 | `app/src/main/res/values-nl` | 1 |
 | `app/src/main/res/values-pt-rBR` | 1 |
-| `app/src/main/res/values-ru` | 16 |
+| `app/src/main/res/values-ru` | 17 |
 | `app/src/main/res/values-tr` | 1 |
 | `app/src/main/res/values-uk` | 1 |
 | `app/src/main/res/values-w600dp-h480dp` | 1 |
@@ -206,14 +207,14 @@
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 33 |
+| `app/src/test` | 35 |
 | `buildScript` | 51 |
 | `buildSrc` | 2 |
 | `docs` | 49 |
 | `fastlane` | 8 |
 | `fdroid` | 3 |
 | `gradle` | 2 |
-| `libcore` | 42 |
+| `libcore` | 44 |
 | `scripts` | 1 |
 | `website` | 50 |
 | `Корень` | 19 |
@@ -261,6 +262,8 @@
 - [`app/src/main/aidl/io/nekohasekai/sagernet/aidl/TrafficData.aidl`](../../app/src/main/aidl/io/nekohasekai/sagernet/aidl/TrafficData.aidl)
 - [`app/src/main/assets/COPYING`](../../app/src/main/assets/COPYING)
 - [`app/src/main/assets/LICENSE`](../../app/src/main/assets/LICENSE)
+- [`app/src/main/assets/README.md`](../../app/src/main/assets/README.md)
+- [`app/src/main/assets/diagnostic-mcp.html`](../../app/src/main/assets/diagnostic-mcp.html)
 - [`app/src/main/assets/proxy_packagename.txt`](../../app/src/main/assets/proxy_packagename.txt)
 - [`app/src/main/assets/third-party/jetbrains-mono-LICENSE.txt`](../../app/src/main/assets/third-party/jetbrains-mono-LICENSE.txt)
 - [`app/src/main/assets/third-party/jetbrains-mono-NOTICE.txt`](../../app/src/main/assets/third-party/jetbrains-mono-NOTICE.txt)
@@ -646,6 +649,10 @@
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/GroupSettingsActivity.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/GroupSettingsActivity.kt)
 
+## app/src/main/java/io/nekohasekai/sagernet/ui/HelpReadmeFragment.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/HelpReadmeFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/HelpReadmeFragment.kt)
+
 ## app/src/main/java/io/nekohasekai/sagernet/ui/LanProxyAddress.kt
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/LanProxyAddress.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/LanProxyAddress.kt)
@@ -775,9 +782,16 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ConnectionDiagnostic.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ConnectionDiagnostic.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticDeadline.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticDeadline.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticDialog.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticDialog.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticLogRedactor.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticLogRedactor.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpController.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpController.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpPreferences.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpPreferences.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpProtocol.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpProtocol.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpServer.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpServer.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPresentation.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPresentation.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServer.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServer.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ExtendedConnectionDiagnostics.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ExtendedConnectionDiagnostics.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/RemoteDiagnosticServerFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/RemoteDiagnosticServerFragment.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidence.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidence.kt)
 
 ## app/src/main/java/io/nekohasekai/sagernet/ui/lan
@@ -1168,6 +1182,7 @@
 - [`app/src/main/res/layout/layout_group.xml`](../../app/src/main/res/layout/layout_group.xml)
 - [`app/src/main/res/layout/layout_group_item.xml`](../../app/src/main/res/layout/layout_group_item.xml)
 - [`app/src/main/res/layout/layout_group_list.xml`](../../app/src/main/res/layout/layout_group_list.xml)
+- [`app/src/main/res/layout/layout_help_readme.xml`](../../app/src/main/res/layout/layout_help_readme.xml)
 - [`app/src/main/res/layout/layout_icon_list_item_2.xml`](../../app/src/main/res/layout/layout_icon_list_item_2.xml)
 - [`app/src/main/res/layout/layout_import.xml`](../../app/src/main/res/layout/layout_import.xml)
 - [`app/src/main/res/layout/layout_lan_discovery.xml`](../../app/src/main/res/layout/layout_lan_discovery.xml)
@@ -1183,6 +1198,7 @@
 - [`app/src/main/res/layout/layout_progress.xml`](../../app/src/main/res/layout/layout_progress.xml)
 - [`app/src/main/res/layout/layout_progress_list.xml`](../../app/src/main/res/layout/layout_progress_list.xml)
 - [`app/src/main/res/layout/layout_promotions.xml`](../../app/src/main/res/layout/layout_promotions.xml)
+- [`app/src/main/res/layout/layout_remote_diagnostics.xml`](../../app/src/main/res/layout/layout_remote_diagnostics.xml)
 - [`app/src/main/res/layout/layout_route.xml`](../../app/src/main/res/layout/layout_route.xml)
 - [`app/src/main/res/layout/layout_route_item.xml`](../../app/src/main/res/layout/layout_route_item.xml)
 - [`app/src/main/res/layout/layout_scanner.xml`](../../app/src/main/res/layout/layout_scanner.xml)
@@ -1279,6 +1295,7 @@
 - [`app/src/main/res/values/mode_choice.xml`](../../app/src/main/res/values/mode_choice.xml)
 - [`app/src/main/res/values/release_notes.xml`](../../app/src/main/res/values/release_notes.xml)
 - [`app/src/main/res/values/remote_actions.xml`](../../app/src/main/res/values/remote_actions.xml)
+- [`app/src/main/res/values/remote_diagnostics.xml`](../../app/src/main/res/values/remote_diagnostics.xml)
 - [`app/src/main/res/values/remote_focus.xml`](../../app/src/main/res/values/remote_focus.xml)
 - [`app/src/main/res/values/strings.xml`](../../app/src/main/res/values/strings.xml)
 - [`app/src/main/res/values/themes.xml`](../../app/src/main/res/values/themes.xml)
@@ -1359,6 +1376,7 @@
 - [`app/src/main/res/values-ru/mode_choice.xml`](../../app/src/main/res/values-ru/mode_choice.xml)
 - [`app/src/main/res/values-ru/release_notes.xml`](../../app/src/main/res/values-ru/release_notes.xml)
 - [`app/src/main/res/values-ru/remote_actions.xml`](../../app/src/main/res/values-ru/remote_actions.xml)
+- [`app/src/main/res/values-ru/remote_diagnostics.xml`](../../app/src/main/res/values-ru/remote_diagnostics.xml)
 - [`app/src/main/res/values-ru/strings.xml`](../../app/src/main/res/values-ru/strings.xml)
 - [`app/src/main/res/values-ru/tv_feedback.xml`](../../app/src/main/res/values-ru/tv_feedback.xml)
 - [`app/src/main/res/values-ru/tv_groups.xml`](../../app/src/main/res/values-ru/tv_groups.xml)
@@ -1435,6 +1453,8 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/ReleaseUpdatePolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/ReleaseUpdatePolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/RemoteReadabilityTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/RemoteReadabilityTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/ConnectionDiagnosticTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/ConnectionDiagnosticTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpAndFixesTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpAndFixesTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPureUnitTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPureUnitTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidenceTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidenceTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/lan/GatewayProfileTargetsTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/lan/GatewayProfileTargetsTest.kt)
@@ -1602,10 +1622,12 @@
 - [`libcore/crypto.go`](../../libcore/crypto.go)
 - [`libcore/device/debug.go`](../../libcore/device/debug.go)
 - [`libcore/device/device.go`](../../libcore/device/device.go)
+- [`libcore/diagnostics.go`](../../libcore/diagnostics.go)
 - [`libcore/dns_android.go`](../../libcore/dns_android.go)
 - [`libcore/dns_box.go`](../../libcore/dns_box.go)
 - [`libcore/ech/ech.go`](../../libcore/ech/ech.go)
 - [`libcore/fix.go`](../../libcore/fix.go)
+- [`libcore/fixes_test.go`](../../libcore/fixes_test.go)
 - [`libcore/geoip.go`](../../libcore/geoip.go)
 - [`libcore/geosite.go`](../../libcore/geosite.go)
 - [`libcore/go.mod`](../../libcore/go.mod)

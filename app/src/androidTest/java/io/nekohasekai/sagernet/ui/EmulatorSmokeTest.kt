@@ -467,6 +467,9 @@ class EmulatorSmokeTest {
                             return io.nekohasekai.sagernet.group.ConnectionTestResult(77,System.currentTimeMillis(),1).encode()
                         } finally {finished.countDown()}
                     }
+                    override fun getDiagnosticSnapshotJson()="{}"
+                    override fun getRecentCoreLogsJson(maxLines: Int)="[]"
+                    override fun resetUpstreamConnections() {}
                 }
                 browse.javaClass.getDeclaredMethod("testActiveConnection",Boolean::class.javaPrimitiveType).apply {isAccessible=true}.invoke(browse,false)
             }

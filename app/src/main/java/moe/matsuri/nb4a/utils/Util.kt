@@ -96,7 +96,7 @@ object Util {
         return output.copyOfRange(0, compressedDataLength)
     }
 
-    fun zlibDecompress(input: ByteArray): ByteArray {
+    fun zlibDecompress(input: ByteArray, maxBytes: Int = 4 * 1024 * 1024): ByteArray {
         val inflater = Inflater()
         val outputStream = ByteArrayOutputStream()
 
@@ -105,13 +105,21 @@ object Util {
 
             inflater.setInput(input)
 
-            var count = -1
-            while (count != 0) {
-                count = inflater.inflate(buffer)
-                outputStream.write(buffer, 0, count)
+            try {
+                while (!inflater.finished()) {
+                    val count = inflater.inflate(buffer)
+                    if (count == 0) {
+                        if (inflater.needsInput() || inflater.needsDictionary()) break
+                        continue
+                    }
+                    if (outputStream.size() + count > maxBytes) {
+                        throw IllegalArgumentException("Compressed payload exceeds limit")
+                    }
+                    outputStream.write(buffer, 0, count)
+                }
+            } finally {
+                inflater.end()
             }
-
-            inflater.end()
             outputStream.toByteArray()
         }
     }

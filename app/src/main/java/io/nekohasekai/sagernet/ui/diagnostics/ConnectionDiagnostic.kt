@@ -120,6 +120,19 @@ object ConnectionDiagnosticReport {
         }
         if(sent!=null&&received!=null)appendLine("Current session bytes: sent=$sent received=$received")
         else appendLine(context.getString(R.string.diagnostic_counters_missing))
+        val timelineEvents = runCatching { DiagnosticTimeline.read().takeLast(10) }.getOrDefault(emptyList())
+        if (timelineEvents.isNotEmpty()) {
+            appendLine()
+            appendLine("Recent diagnostic events (redacted):")
+            val iso = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }
+            for (ev in timelineEvents) {
+                val safeDetail = DiagnosticLogRedactor.redactLine(ev.detail, 140)
+                val suffix = if (safeDetail.isNotBlank()) " $safeDetail" else ""
+                appendLine("- ${iso.format(java.util.Date(ev.at))} [${ev.process}/${ev.stage}/${ev.code}]$suffix")
+            }
+        }
         appendLine();appendLine(context.getString(R.string.diagnostic_scope))
         appendLine(context.getString(R.string.diagnostic_privacy))
     }

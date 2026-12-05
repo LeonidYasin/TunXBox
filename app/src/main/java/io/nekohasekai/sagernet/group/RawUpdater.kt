@@ -37,6 +37,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import org.yaml.snakeyaml.TypeDescription
 import org.yaml.snakeyaml.Yaml
+import org.yaml.snakeyaml.constructor.SafeConstructor
 import org.yaml.snakeyaml.error.YAMLException
 import java.io.StringReader
 import androidx.core.net.toUri
@@ -284,7 +285,7 @@ object RawUpdater : GroupUpdater() {
 
             try {
 
-                val yaml = Yaml().apply {
+                val yaml = Yaml(SafeConstructor()).apply {
                     addTypeDescription(TypeDescription(String::class.java, "str"))
                 }.loadAs(text, Map::class.java)
 
@@ -322,7 +323,7 @@ object RawUpdater : GroupUpdater() {
                         "ss" -> {
                             val ssPlugin = mutableListOf<String>()
                             if (proxy.contains("plugin")) {
-                                val opts = proxy["plugin-opts"] as Map<String, Any?>
+                                val opts = (proxy["plugin-opts"] as? Map<*, *>).orEmpty()
                                 when (proxy["plugin"]) {
                                     "obfs" -> {
                                         ssPlugin.apply {
@@ -417,7 +418,7 @@ object RawUpdater : GroupUpdater() {
                                         opt.value as? Boolean == true
 
                                     "client-fingerprint" -> bean.utlsFingerprint =
-                                        opt.value as String
+                                        opt.value?.toString()
 
                                     "reality-opts" -> (opt.value as? Map<String, Any?>)?.also {
                                         for (realityOpt in it) {
@@ -434,9 +435,10 @@ object RawUpdater : GroupUpdater() {
                                     }
 
                                     "network" -> {
-                                        when (opt.value) {
+                                        when (val net = opt.value?.toString()?.lowercase()) {
                                             "h2", "http" -> bean.type = "http"
-                                            "ws", "grpc" -> bean.type = opt.value as String
+                                            null, "" -> Unit
+                                            else -> bean.type = net
                                         }
                                     }
 
@@ -598,10 +600,10 @@ object RawUpdater : GroupUpdater() {
                                         opt.value.toString().substringBefore(" ").toIntOrNull()
                                             ?: 100
 
-                                    "recv-window-conn" -> bean.connectionReceiveWindow =
+                                    "recv-window-conn" -> bean.streamReceiveWindow =
                                         opt.value.toString().toIntOrNull() ?: 0
 
-                                    "recv-window" -> bean.streamReceiveWindow =
+                                    "recv-window" -> bean.connectionReceiveWindow =
                                         opt.value.toString().toIntOrNull() ?: 0
 
                                     "disable-mtu-discovery" -> bean.disableMtuDiscovery =
