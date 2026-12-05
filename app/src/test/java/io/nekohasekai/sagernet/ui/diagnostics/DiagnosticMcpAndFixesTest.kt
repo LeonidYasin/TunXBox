@@ -2,8 +2,10 @@ package io.nekohasekai.sagernet.ui.diagnostics
 
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.fmt.hysteria.hopPortsToSingboxList
+import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.fmt.v2ray.parseV2Ray
 import io.nekohasekai.sagernet.group.RawUpdater
+import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ui.StartupApplicationShadow
 import kotlinx.coroutines.runBlocking
 import moe.matsuri.nb4a.utils.Util
@@ -14,11 +16,26 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import java.io.ByteArrayOutputStream
 import java.util.zip.Deflater
 
+@Implements(value = Logs::class, isInAndroidSdk = false)
+class LogsTestShadow {
+    companion object {
+        @JvmStatic @Implementation fun d(message: String) {}
+        @JvmStatic @Implementation fun d(message: String, exception: Throwable) {}
+        @JvmStatic @Implementation fun i(message: String) {}
+        @JvmStatic @Implementation fun i(message: String, exception: Throwable) {}
+        @JvmStatic @Implementation fun w(message: String) {}
+        @JvmStatic @Implementation fun w(message: String, exception: Throwable) {}
+        @JvmStatic @Implementation fun w(exception: Throwable) {}
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
-@Config(application = SagerNet::class, shadows = [StartupApplicationShadow::class], sdk = [28])
+@Config(application = SagerNet::class, shadows = [StartupApplicationShadow::class, LogsTestShadow::class], sdk = [28])
 class DiagnosticMcpAndFixesTest {
 
     private class FakeBackend(var remoteControl: Boolean = true) : DiagnosticMcpProtocol.Backend {
@@ -69,19 +86,16 @@ class DiagnosticMcpAndFixesTest {
         val backend = FakeBackend()
         val headers = mapOf("host" to "192.168.1.10:8766", "authorization" to "Bearer secret123")
 
-        // Reject public Internet client IP even with valid token
         val publicIpResp = DiagnosticMcpProtocol.handle(
             "GET", "/api/v1/status", emptyMap(), headers, "8.8.8.8", 8766, "secret123", null, backend
         ) { "<html/>" }
         assertEquals(403, publicIpResp.status)
 
-        // Reject missing/wrong token from LAN IP
         val noAuthResp = DiagnosticMcpProtocol.handle(
             "GET", "/api/v1/status", emptyMap(), mapOf("host" to "192.168.1.10:8766"), "192.168.1.50", 8766, "secret123", null, backend
         ) { "<html/>" }
         assertEquals(401, noAuthResp.status)
 
-        // Reject cross-origin DNS rebinding
         val corsResp = DiagnosticMcpProtocol.handle(
             "GET", "/api/v1/status", emptyMap(),
             headers + ("origin" to "http://evil.example"),
@@ -89,7 +103,6 @@ class DiagnosticMcpAndFixesTest {
         ) { "<html/>" }
         assertEquals(403, corsResp.status)
 
-        // Allow valid LAN client with Bearer token
         val okResp = DiagnosticMcpProtocol.handle(
             "GET", "/api/v1/status", emptyMap(), headers, "192.168.1.50", 8766, "secret123", null, backend
         ) { "<html/>" }
@@ -110,34 +123,41 @@ class DiagnosticMcpAndFixesTest {
         val initJson = JSONObject(initResp.body)
         assertEquals(DiagnosticMcpProtocol.MCP_PROTOCOL_VERSION, initJson.getJSONObject("result").getString("protocolVersion"))
 
-        val toolsResp = DiagnosticMcpProtocol.handle(
+        val readOnlyToolsResp = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
             """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""", backend
         ) { "" }
-        val tools = JSONObject(toolsResp.body).getJSONObject("result").getJSONArray("tools")
-        assertTrue(tools.length() >= 10)
+        val readOnlyTools = JSONObject(readOnlyToolsResp.body).getJSONObject("result").getJSONArray("tools")
+        assertEquals(8, readOnlyTools.length())
 
-        // Control tool blocked when allowRemoteControl == false
+        // Control tool returns MCP tool error when allowRemoteControl == false
         val deniedCall = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
             """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"control_vpn","arguments":{"action":"reload"}}}""", backend
         ) { "" }
-        assertTrue(JSONObject(deniedCall.body).has("error"))
+        assertTrue(JSONObject(deniedCall.body).getJSONObject("result").getBoolean("isError"))
         assertTrue(backend.actions.isEmpty())
 
-        // Allowed when enabled
+        // All 11 tools exposed and control allowed when enabled
         backend.remoteControl = true
+        val fullToolsResp = DiagnosticMcpProtocol.handle(
+            "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
+            """{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{}}""", backend
+        ) { "" }
+        val fullTools = JSONObject(fullToolsResp.body).getJSONObject("result").getJSONArray("tools")
+        assertEquals(11, fullTools.length())
+
         val okCall = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
-            """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"control_vpn","arguments":{"action":"reload"}}}""", backend
+            """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"control_vpn","arguments":{"action":"reload"}}}""", backend
         ) { "" }
         assertEquals(listOf("vpn:reload"), backend.actions)
-        assertFalse(JSONObject(okCall.body).has("error"))
+        assertFalse(JSONObject(okCall.body).getJSONObject("result").getBoolean("isError"))
     }
 
     @Test
     fun yamlSafeConstructorAndUnknownNetworkPreservation() = runBlocking {
-        // Arbitrary Java gadget class in YAML must not be instantiated or crash caller cleanly
+        // Arbitrary Java gadget class in YAML must be rejected cleanly by SafeConstructor
         val gadgetYaml = """
             proxies:
               - !!javax.script.ScriptEngineManager [!!java.net.URLClassLoader [[!!java.net.URL ["http://127.0.0.1/"]]]]
@@ -145,7 +165,7 @@ class DiagnosticMcpAndFixesTest {
         val gadgetResult = RawUpdater.parseRaw(gadgetYaml)
         assertNull(gadgetResult)
 
-        // Clash YAML with unknown network (e.g. xhttp) must NOT be silently coerced to TCP
+        // Clash YAML with unknown network (e.g. xhttp) must preserve "xhttp" instead of coercing to "tcp"
         val xhttpYaml = """
             proxies:
               - name: test-xhttp
@@ -156,7 +176,9 @@ class DiagnosticMcpAndFixesTest {
                 network: xhttp
         """.trimIndent()
         val parsed = RawUpdater.parseRaw(xhttpYaml)
-        assertNull(parsed)
+        assertNotNull(parsed)
+        val bean = parsed!!.single() as StandardV2RayBean
+        assertEquals("xhttp", bean.type)
     }
 
     @Test
@@ -164,7 +186,7 @@ class DiagnosticMcpAndFixesTest {
         val parsed = parseV2Ray(
             "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=ws&security=tls&packetEncoding=packetaddr&ed=notanumber#node"
         )
-        assertEquals(2, parsed.packetEncoding)
+        assertEquals(1, parsed.packetEncoding)
         assertEquals(0, parsed.wsMaxEarlyData)
 
         assertEquals(listOf("443:443", "1000:2000", "8443:8443"), hopPortsToSingboxList("443,1000-2000,8443"))
