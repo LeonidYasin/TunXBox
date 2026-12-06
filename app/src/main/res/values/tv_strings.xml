@@ -88,4 +88,9 @@
     <string name="tv_sent_count">Sent profiles: %1$d</string>
     <string name="tv_export_provided">Provided %1$d profiles for import. Check the result on the receiving device.</string>
     <string name="tv_group_export_failed">Cannot export the whole group. Check that it is not empty and has no references to profiles outside this group, or use a full backup.</string>
+    <string name="tv_youtube_restart">Restart YouTube</string>
+    <string name="tv_youtube_restart_hint">Close background process and open fresh (helps after sleep)</string>
+    <string name="tv_youtube_restarting">Restarting YouTube…</string>
+    <string name="tv_quality_history_none">No accumulated history yet. Connect or run group check.</string>
+    <string name="tv_quality_history_body">Quality score: %1$d / 1000\nChecks: %2$d/%3$d passed · avg %4$s · jitter %5$s\nLive uptime: %6$s · sessions: %7$d · drops: %8$d\nMeasured speed: ↓ %9$s (peak %10$s) · ↑ %11$s\nBest hours: %12$s</string>
 </resources>

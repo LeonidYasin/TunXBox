@@ -9,8 +9,9 @@ import androidx.leanback.widget.RowPresenter
 class StableTvRowPresenter(private val compact: Boolean) :
     ListRowPresenter(if (compact) FocusHighlight.ZOOM_FACTOR_NONE else FocusHighlight.ZOOM_FACTOR_SMALL) {
     init {
-        // Leanback dims every non-focused row by default, making groups/status look faded on TV.
+        // Leanback dims non-focused rows and wraps tiles in shadow overlays by default.
         selectEffectEnabled = false
+        shadowEnabled = false
     }
     override fun initializeRowViewHolder(holder: RowPresenter.ViewHolder) {
         super.initializeRowViewHolder(holder)

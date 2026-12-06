@@ -16,6 +16,7 @@
     <string name="tv_group_sort_origin">Subscription order</string>
     <string name="tv_group_sort_name">By name</string>
     <string name="tv_group_sort_delay">By ping</string>
+    <string name="tv_group_sort_quality">By quality (uptime, speed, ping)</string>
     <string name="tv_group_sort_applied">Sorted: %1$s</string>
     <string name="tv_group_header_collapsed">%1$s · collapsed</string>
     <string name="tv_group_rename_title">Rename group</string>

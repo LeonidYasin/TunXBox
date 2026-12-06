@@ -22,5 +22,6 @@ object TvDiagnostics {
             (SystemClock.elapsedRealtime() - started).toInt()
         }
     }
-    suspend fun url(profile: ProxyEntity): Int = withContext(Dispatchers.IO) { UrlTest().doTest(profile) }
+    suspend fun url(profile: ProxyEntity, timeoutMs: Int = 3500): Int =
+        withContext(Dispatchers.IO) { UrlTest().doTest(profile, timeoutMs) }
 }

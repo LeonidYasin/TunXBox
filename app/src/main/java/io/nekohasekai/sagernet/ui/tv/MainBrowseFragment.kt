@@ -99,6 +99,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         private const val APP_UPDATE = 17L
         private const val AUTO_FAILOVER = 18L
         private const val LAN_PROXY = 19L
+        private const val YOUTUBE_RESTART = 20L
         // Replaced by instrumentation before a fixture ranking. A cancelled screen must not
         // leave its unfinished probe occupying the next explicit test in the same process.
         internal var qualityWorker=io.nekohasekai.sagernet.group.BoundedConnectionCheck()
@@ -300,11 +301,26 @@ class MainBrowseFragment : BrowseSupportFragment() {
                         val available = SagerDatabase.groupDao.allGroups()
                         if (available.none { it.id == DataStore.selectedGroup } && available.isNotEmpty()) DataStore.selectedGroup = available.first().id
                         val entities=SagerDatabase.proxyDao.getAll().groupBy {it.groupId}
+                        val qualityHistory=ProfileQualityStore.readAll()
+                        val snapshotNow=System.currentTimeMillis()
                         val cards=available.associate {group ->
                             val entries=entities[group.id].orEmpty()
                             val ordered=when(group.order) {
                                 GroupOrder.BY_NAME -> entries.sortedBy {it.displayName()}
-                                GroupOrder.BY_DELAY -> entries.sortedBy {if(it.status==1)it.ping else 114514}
+                                GroupOrder.BY_DELAY -> entries.sortedBy {
+                                    when {
+                                        it.status == 1 && it.ping > 0 -> it.ping
+                                        else -> qualityHistory[it.id]?.takeIf { s -> s.consecutiveFailures == 0 && s.ewmaRttMs > 0 }?.ewmaRttMs ?: 114514
+                                    }
+                                }
+                                GroupOrder.BY_QUALITY -> TvProfileQualityScorer.sort(
+                                    items = entries,
+                                    idOf = { it.id },
+                                    pingOf = { it.ping },
+                                    statusOf = { it.status },
+                                    statsById = qualityHistory,
+                                    nowMs = snapshotNow,
+                                )
                                 else -> entries.sortedBy {it.userOrder}
                             }
                             group.id to ordered.map {entity -> TvProfileCard(entity.id,entity.displayName().orEmpty(),
@@ -444,6 +460,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
             R.drawable.ic_remote_groups,
             highlighted = failoverEnabled,
             iconTint = if (failoverEnabled) android.graphics.Color.rgb(56, 189, 248) else null))
+        statusCards.add(TvAction(YOUTUBE_RESTART, getString(R.string.tv_youtube_restart), getString(R.string.tv_youtube_restart_hint), R.drawable.ic_baseline_refresh_24))
         connectionAdapter.setItems(statusCards, diff)
     }
     private fun showAutoFailover() = launchWork {
@@ -580,6 +597,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
     private fun groupSortLabel(order: Int): Int = when (order) {
         GroupOrder.BY_NAME -> R.string.tv_group_sort_name
         GroupOrder.BY_DELAY -> R.string.tv_group_sort_delay
+        GroupOrder.BY_QUALITY -> R.string.tv_group_sort_quality
         else -> R.string.tv_group_sort_origin
     }
     private fun applyGroupSort(group: ProxyGroup, order: Int) = launchWork {
@@ -722,6 +740,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         FULL_TOOLS -> showAllFunctions()
         HOME -> openHome()
         YOUTUBE -> openYoutube()
+        YOUTUBE_RESTART -> restartYoutube()
         RESTART_APP -> io.nekohasekai.sagernet.ui.AppLifecycleActions.confirm(requireActivity(), true)
         CLOSE_APP -> io.nekohasekai.sagernet.ui.AppLifecycleActions.confirm(requireActivity(), false)
         STATUS -> showConnectionDiagnostics()
@@ -829,7 +848,13 @@ class MainBrowseFragment : BrowseSupportFragment() {
         options.add(R.string.tv_connect_profile to {
             if (TvInteractionPolicy.canSelect(phase)) { selectProfile(id); execute(TvInteractionPolicy.connectOnly(phase, id, activeProfileId(), serviceReady)) } else toast(R.string.tv_wait)
         })
-        options.add(R.string.tv_details to { show(AlertDialog.Builder(requireContext()).setTitle(entity.displayName()).setMessage("${entity.displayType()}\n${entity.requireBean().serverAddress}:${entity.requireBean().serverPort}").setPositiveButton(android.R.string.ok, null)) })
+        options.add(R.string.tv_details to {
+            val qualitySummary = ProfileQualityStore.formatSummary(requireContext(), entity)
+            show(AlertDialog.Builder(requireContext())
+                .setTitle(entity.displayName())
+                .setMessage("${entity.displayType()}\n${entity.requireBean().serverAddress}:${entity.requireBean().serverPort}\n\n$qualitySummary")
+                .setPositiveButton(android.R.string.ok, null))
+        })
         options.add(R.string.edit to {
             if (TvInteractionPolicy.canMutate(id, activeProfileId(), phase)) {
                 val subscription = groups.firstOrNull { it.id == entity.groupId }?.type == GroupType.SUBSCRIPTION
@@ -1094,13 +1119,36 @@ class MainBrowseFragment : BrowseSupportFragment() {
         try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: android.content.ActivityNotFoundException) { requireActivity().moveTaskToBack(true) }
     }
-    internal fun openYoutube() {
+    private fun findYoutubeIntent(): Intent? {
         val pm = requireContext().packageManager
-        val intent = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
+        return listOf("com.google.android.youtube.tv", "com.google.android.youtube")
             .firstNotNullOfOrNull { pm.getLeanbackLaunchIntentForPackage(it) ?: pm.getLaunchIntentForPackage(it) }
-        if (intent == null) { toast(R.string.tv_youtube_missing); return }
+    }
+    internal fun openYoutube() {
+        val intent = findYoutubeIntent() ?: run { toast(R.string.tv_youtube_missing); return }
         try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: android.content.ActivityNotFoundException) { toast(R.string.tv_youtube_missing) }
+    }
+    internal fun restartYoutube() {
+        val intent = findYoutubeIntent() ?: run { toast(R.string.tv_youtube_missing); return }
+        toast(R.string.tv_youtube_restarting)
+        launchWork {
+            withContext(Dispatchers.IO) {
+                val am = requireContext().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                listOf("com.google.android.youtube.tv", "com.google.android.youtube").forEach { pkg ->
+                    runCatching { am?.killBackgroundProcesses(pkg) }
+                }
+            }
+            delay(250)
+            intent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+            )
+            try { startActivity(intent) }
+            catch (_: android.content.ActivityNotFoundException) { toast(R.string.tv_youtube_missing) }
+        }
     }
     private fun openFullScreen(destination: Int) {
         startActivity(Intent(requireContext(), MainActivity::class.java).putExtra("tv_tools", true).putExtra("tv_destination", destination))
@@ -1176,12 +1224,17 @@ class MainBrowseFragment : BrowseSupportFragment() {
                 withTimeout(TvGroupQuality.GROUP_LIMIT_MS) {
                     for(profile in targets) {
                         ensureActive()
-                        if(SagerNet.underlyingNetwork!=network)throw GroupQualityFailure(io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED)
+                        if(SagerNet.underlyingNetwork==null) {
+                            withTimeoutOrNull(2000L) {
+                                while(SagerNet.underlyingNetwork==null)delay(50)
+                            }
+                        }
                         var quality: TvQualityResult?=null
                         val outcome=(qualityWorkerOverride ?: qualityWorker).check(profile.id,TvGroupQuality.PROFILE_LIMIT_MS) {
                             runBlocking {
                                 var tcp: Int?=null
-                                if(profile.requireBean().canTCPing()&&!cancelled.get()) {
+                                // Unprotected SocketFactory calls fail inside an active VPN; TestInstance bypasses VPN via protect_path.
+                                if(phase!=TvVpnPhase.CONNECTED&&profile.requireBean().canTCPing()&&!cancelled.get()) {
                                     withContext(Dispatchers.Main){step=getString(R.string.tv_test_tcp)}
                                     tcp=try {qualityTcpProbe(profile)}catch(_: Exception){null}
                                 }
@@ -1190,20 +1243,33 @@ class MainBrowseFragment : BrowseSupportFragment() {
                                 repeat(TvGroupQuality.SAMPLES){index->
                                     if(cancelled.get())throw CancellationException()
                                     withContext(Dispatchers.Main){step=getString(R.string.tv_quality_sample,index+1,TvGroupQuality.SAMPLES)}
-                                    try {samples.add(qualityUrlProbe(profile))}
-                                    catch(error: Exception){
+                                    try {
+                                        val rtt = qualityUrlProbe(profile)
+                                        samples.add(rtt)
+                                        ProfileQualityStore.recordProbeResult(profile.id, available = true, latencyMs = rtt, tcpMs = tcp)
+                                    } catch(error: Exception){
                                         if(error is CancellationException)throw error
-                                        samples.add(-1);failure=io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(error)
+                                        samples.add(-1)
+                                        failure=io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(error)
+                                        ProfileQualityStore.recordProbeResult(profile.id, available = false, latencyMs = -1, tcpMs = tcp, failureCategory = failure?.name)
                                     }
                                 }
-                                quality=TvQualityResult(profile.id,samples,tcp,failure,System.currentTimeMillis())
+                                val q=TvQualityResult(profile.id,samples,tcp,failure,System.currentTimeMillis())
+                                if (q.successes > 0) {
+                                    ProfileQualityStore.recordProbeResult(profile.id, available = true, latencyMs = q.medianMs, spreadMs = q.spreadMs, tcpMs = tcp)
+                                }
+                                quality=q
                                 io.nekohasekai.sagernet.group.ConnectionTestResult(profile.id,System.currentTimeMillis(),0)
                             }
                         }
                         ensureActive()
-                        // No partial sort when the worker timed out or was still occupied.
-                        if(!outcome.available||quality==null)throw GroupQualityFailure(outcome.category?:io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CORE)
-                        results.add(quality!!)
+                        // Per-profile timeouts or core errors record a failure instead of aborting the whole group.
+                        val resolved = if (outcome.available && quality != null) quality!! else {
+                            val failCat = outcome.category ?: io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TIMEOUT
+                            ProfileQualityStore.recordProbeResult(profile.id, available = false, latencyMs = -1, failureCategory = failCat.name)
+                            TvQualityResult(profile.id, List(TvGroupQuality.SAMPLES) { -1 }, null, failCat, System.currentTimeMillis())
+                        }
+                        results.add(resolved)
                     }
                 }
                 ensureActive()
@@ -1213,8 +1279,8 @@ class MainBrowseFragment : BrowseSupportFragment() {
                     SagerDatabase.instance.runInTransaction {
                         val current=SagerDatabase.groupDao.getById(groupId)
                         val fresh=SagerDatabase.proxyDao.getByGroup(groupId)
-                        if(!operationJob.isActive||cancelled.get()||SagerNet.underlyingNetwork!=network||current!=original||
-                            fresh.map {it.id}!=targets.map {it.id}||fresh.any {fingerprints[it.id]!=fingerprint(it)||it.userOrder!=targets.first {t->t.id==it.id}.userOrder})return@runInTransaction
+                        if(!operationJob.isActive||cancelled.get()||current!=original||
+                            fresh.map {it.id}!=targets.map {it.id}||fresh.any {fingerprints[it.id]!=fingerprint(it)})return@runInTransaction
                         ranked.forEachIndexed {index,result->
                             val entity=fresh.first {it.id==result.id}
                             entity.userOrder=(index+1).toLong();entity.status=if(result.successes>0)1 else 2
@@ -1222,7 +1288,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
                             entity.error=if(result.successes==TvGroupQuality.SAMPLES)null else result.failure?.code
                             SagerDatabase.proxyDao.updateProxy(entity)
                         }
-                        current!!.order=GroupOrder.ORIGIN;SagerDatabase.groupDao.updateGroup(current);saved=true
+                        current!!.order=GroupOrder.BY_QUALITY;SagerDatabase.groupDao.updateGroup(current);saved=true
                     }
                     if(saved)GroupManager.postReload(groupId)
                     saved
@@ -1263,9 +1329,21 @@ class MainBrowseFragment : BrowseSupportFragment() {
                         semaphore.acquire()
                         try {
                             profile.error = null
-                            try { profile.ping = if (url) TvDiagnostics.url(profile) else TvDiagnostics.tcp(profile); ensureActive(); profile.status = 1; passed++ }
-                            catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) { profile.status = 2; profile.ping = 0; profile.error = getString(R.string.tv_test_unavailable); failed++ }
+                            try {
+                                profile.ping = if (url) TvDiagnostics.url(profile) else TvDiagnostics.tcp(profile)
+                                ensureActive()
+                                profile.status = 1
+                                passed++
+                                if (url) ProfileQualityStore.recordProbeResult(profile.id, available = true, latencyMs = profile.ping)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (err: Exception) {
+                                profile.status = 2
+                                profile.ping = 0
+                                profile.error = getString(R.string.tv_test_unavailable)
+                                failed++
+                                if (url) ProfileQualityStore.recordProbeResult(profile.id, available = false, latencyMs = -1, failureCategory = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(err).name)
+                            }
                             withContext(Dispatchers.IO) { ProfileManager.updateProfile(profile) }
                             done++
                             progress.setMessage(getString(R.string.tv_test_progress, done, targets.size, passed, failed))

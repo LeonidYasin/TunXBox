@@ -87,6 +87,8 @@ class BaseService {
         val failoverTried = linkedSetOf<Long>()
         var failoverProfileId: Long = 0L
         var failoverExhaustedRecorded: Boolean = false
+        var sessionConnectedAtElapsedMs: Long = 0L
+        var sessionLastUptimeFlushElapsedMs: Long = 0L
         val failoverTracker = io.nekohasekai.sagernet.ui.tv.TvFailoverHealthTracker()
 
         fun resetFailoverChain() {
@@ -335,6 +337,7 @@ class BaseService {
         }
 
         fun killProcesses() {
+            flushSessionUptime()
             data.failoverMonitorJob?.cancel()
             data.failoverMonitorJob = null
             data.proxy?.close()
@@ -344,6 +347,24 @@ class BaseService {
             }
             runOnDefaultDispatcher {
                 DefaultNetworkListener.stop(this)
+            }
+        }
+
+        private fun flushSessionUptime() {
+            val activeId = data.proxy?.profile?.id ?: DataStore.currentProfile
+            val started = data.sessionConnectedAtElapsedMs
+            val last = data.sessionLastUptimeFlushElapsedMs
+            if (activeId > 0L && started > 0L && last > 0L) {
+                val now = SystemClock.elapsedRealtime()
+                val delta = now - last
+                if (delta > 0L) {
+                    data.sessionLastUptimeFlushElapsedMs = now
+                    io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordSessionUptime(
+                        activeId,
+                        delta,
+                        now - started,
+                    )
+                }
             }
         }
 
@@ -493,12 +514,18 @@ class BaseService {
                             io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(it),
                             io.nekohasekai.sagernet.ui.diagnostics.DiagnosticStage.RUNTIME)
                         io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record("RUNTIME", "NET_CORE", profile.id, it.readableMessage, process = "bg")
+                        io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordDrop(profile.id)
                         Logs.w(it)
-                        stopRunner(false, it.readableMessage)
+                        val switched = tryCrashFailover(profile.id)
+                        stopRunner(switched, if (switched) null else it.readableMessage)
                     }
 
                     startProcesses()
                     data.changeState(State.Connected)
+                    val connectedElapsed = SystemClock.elapsedRealtime()
+                    data.sessionConnectedAtElapsedMs = connectedElapsed
+                    data.sessionLastUptimeFlushElapsedMs = connectedElapsed
+                    io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordSessionStart(profile.id)
                     io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record("CONNECTED", "OK", profile.id, "interface=${upstreamInterfaceName ?: "unknown"}", process = "bg")
                     startBackgroundFailoverMonitor()
 
@@ -507,6 +534,7 @@ class BaseService {
                 } catch (_: UnknownHostException) {
                     io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnosticJournal.startup(profile,io.nekohasekai.sagernet.group.SubscriptionFailureCategory.DNS)
                     io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record("STARTUP", "NET_DNS", profile.id, "UnknownHostException", process = "bg")
+                    io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordDrop(profile.id)
                     if (tryStartupFailover(profile.id)) {
                         stopRunner(true, null)
                     } else {
@@ -524,6 +552,7 @@ class BaseService {
                     val cat = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(exc)
                     io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnosticJournal.startup(profile, cat)
                     io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record("STARTUP", "NET_${cat.name}", profile.id, exc.readableMessage, process = "bg")
+                    io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordDrop(profile.id)
                     if (exc.javaClass.name.endsWith("proxyerror")) {
                         // error from golang
                         Logs.w(exc.readableMessage)
@@ -612,6 +641,15 @@ class BaseService {
             ) != null
         }
 
+        private suspend fun tryCrashFailover(failedProfileId: Long): Boolean {
+            if (data.state !in setOf(State.Connecting, State.Connected)) return false
+            return selectFailoverTarget(
+                failedProfileId,
+                minimumDelayMs = 3_000L,
+                stage = "CRASH_SWITCH"
+            ) != null
+        }
+
         /**
          * Unified 10-second health monitor for Auto-Failover in both foreground UI and background.
          * Confirms failure across two consecutive real proxy probes separated by >= 10 seconds
@@ -636,6 +674,19 @@ class BaseService {
                             data.binder.runSerializedUrlProbe(activeId, capturedProxy)
                         }
                         if (data.state == State.Connected && DataStore.currentProfile == activeId) {
+                            if (result.category != io.nekohasekai.sagernet.group.SubscriptionFailureCategory.BUSY &&
+                                result.category != io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED
+                            ) {
+                                io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordProbeResult(
+                                    profileId = activeId,
+                                    available = result.available,
+                                    latencyMs = result.elapsedMs,
+                                    failureCategory = result.category?.name,
+                                )
+                            }
+                            if (result.available) {
+                                flushSessionUptime()
+                            }
                             val now = SystemClock.elapsedRealtime()
                             val eval = data.failoverTracker.onResult(
                                 result.available,
@@ -662,9 +713,12 @@ class BaseService {
                                             process = "bg"
                                         )
                                     }
-                                } else if (selectFailoverTarget(activeId, minimumDelayMs = 0L, stage = "SWITCH") != null) {
-                                    if (data.state == State.Connected && DataStore.currentProfile == activeId) {
-                                        runOnMainDispatcher { reload() }
+                                } else {
+                                    io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordDrop(activeId)
+                                    if (selectFailoverTarget(activeId, minimumDelayMs = 0L, stage = "SWITCH") != null) {
+                                        if (data.state == State.Connected && DataStore.currentProfile == activeId) {
+                                            runOnMainDispatcher { reload() }
+                                        }
                                     }
                                 }
                             }

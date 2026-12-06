@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **897**.
+Всего tracked файлов: **900**.
 
 | Раздел | Файлов |
 |---|---|
@@ -139,7 +139,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 14 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 34 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 36 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/update` | 9 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/Commandline.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/CrashHandler.kt` | 1 |
@@ -207,7 +207,7 @@
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 35 |
+| `app/src/test` | 36 |
 | `buildScript` | 51 |
 | `buildSrc` | 2 |
 | `docs` | 49 |
@@ -832,6 +832,8 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/LanTransferConnection.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/LanTransferConnection.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/MainBrowseFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/MainBrowseFragment.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileCardPresenter.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileCardPresenter.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityStore.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityStore.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityTelemetry.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityTelemetry.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/QrCodeTransferFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/QrCodeTransferFragment.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/QualityCardPresenter.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/QualityCardPresenter.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/StableTvRowPresenter.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/StableTvRowPresenter.kt)
@@ -1471,6 +1473,7 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvInteractionPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvInteractionPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvLayoutPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvLayoutPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvPointerScrollControllerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvPointerScrollControllerTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvProfileQualityScorerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvProfileQualityScorerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/ReleaseCatalogTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/ReleaseCatalogTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/ResumableDownloadTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/ResumableDownloadTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/UpdateFeedbackTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/UpdateFeedbackTest.kt)

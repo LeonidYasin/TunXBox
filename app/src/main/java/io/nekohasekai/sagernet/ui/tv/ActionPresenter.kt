@@ -27,6 +27,7 @@ class ActionPresenter : Presenter() {
             setPadding(dp(16), dp(16), dp(16), dp(16))
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.card_background_tv)
+            if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
             isFocusable = true
             isFocusableInTouchMode = true
         }

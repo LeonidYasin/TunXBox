@@ -10,6 +10,7 @@ flowchart LR
     HEALTH["Результат URL-проверки"]
     STATUS["Подробности текущего соединения"]
     YOUTUBE["YouTube (внешнее приложение)"]
+    YOUTUBE_RESTART["Перезапуск YouTube (после сна приставки)"]
     GROUPS["Выбор группы"]
     ADD["Способы добавления"]
     PROFILE_ACTIONS["Действия профиля"]
@@ -66,6 +67,7 @@ flowchart LR
     CONNECT -->|"Отказ запуска: причина и отчёт / OK 0"| DIAGNOSTICS
     TV -->|"APP_UPDATE / OK 1"| UPDATER
     TV -->|"AUTO_FAILOVER / OK 1"| AUTO_FAILOVER
+    TV -->|"YOUTUBE_RESTART / OK 1"| YOUTUBE_RESTART
     TV -->|"OK на плитке группы / OK 1"| GROUP_ACTIONS
     GROUP_ACTIONS -->|"Сортировка профилей / OK 1"| GROUP_SORT
     GROUP_ACTIONS -->|"Удалить группу / OK 1"| GROUP_DELETE

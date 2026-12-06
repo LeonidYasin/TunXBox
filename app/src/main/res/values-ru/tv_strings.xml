@@ -88,4 +88,9 @@
     <string name="tv_sent_count">Передано профилей: %1$d</string>
     <string name="tv_export_provided">Выдано для импорта профилей: %1$d. Проверьте результат на принимающем устройстве.</string>
     <string name="tv_group_export_failed">Нельзя передать группу целиком. Проверьте, что она не пустая и не ссылается на профили вне этой группы, либо используйте полную резервную копию.</string>
+    <string name="tv_youtube_restart">Перезапустить YouTube</string>
+    <string name="tv_youtube_restart_hint">Сбросить зависший процесс после сна приставки и открыть заново</string>
+    <string name="tv_youtube_restarting">Перезапуск YouTube…</string>
+    <string name="tv_quality_history_none">История качества пока не накоплена. Подключитесь или запустите проверку группы.</string>
+    <string name="tv_quality_history_body">Индекс качества: %1$d / 1000\nПроверки: успешно %2$d из %3$d · ср. пинг %4$s · разброс %5$s\nВремя работы: %6$s · сессий: %7$d · обрывов: %8$d\nСкорость: ↓ %9$s (пик %10$s) · ↑ %11$s\nЛучшие часы: %12$s</string>
 </resources>

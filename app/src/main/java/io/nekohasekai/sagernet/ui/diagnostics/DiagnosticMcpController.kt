@@ -295,6 +295,12 @@ object DiagnosticMcpController {
                     }
                 }
             }
+            io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordProbeResult(
+                profileId = entity.id,
+                available = result.available,
+                latencyMs = result.elapsedMs,
+                failureCategory = result.category?.name,
+            )
             return JSONObject().apply {
                 put("mode", "isolated_profile")
                 put("profileId", result.profileId)
@@ -398,6 +404,18 @@ object DiagnosticMcpController {
                 })
                 put("sniConfigured", !v2?.sni.isNullOrBlank() || !hy?.sni.isNullOrBlank())
                 put("allowInsecure", v2?.allowInsecure == true || hy?.allowInsecure == true)
+                io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.read(entity.id)?.let { q ->
+                    put("qualityStats", JSONObject().apply {
+                        put("score", io.nekohasekai.sagernet.ui.tv.TvProfileQualityScorer.score(q, entity.ping, entity.status, System.currentTimeMillis()))
+                        put("checksPassed", q.checksPassed)
+                        put("checksTotal", q.checksTotal)
+                        put("ewmaRttMs", q.ewmaRttMs)
+                        put("dropCount", q.dropCount)
+                        put("totalConnectedMs", q.totalConnectedMs)
+                        put("ewmaRxBps", q.ewmaRxBps)
+                        put("peakRxBps", q.peakRxBps)
+                    })
+                }
             }
         }
     }

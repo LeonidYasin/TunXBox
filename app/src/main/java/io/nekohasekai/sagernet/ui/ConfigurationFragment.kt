@@ -1183,6 +1183,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             val origin = menu.findItem(R.id.action_order_origin)
             val byName = menu.findItem(R.id.action_order_by_name)
             val byDelay = menu.findItem(R.id.action_order_by_delay)
+            val byQuality = menu.findItem(R.id.action_order_by_quality)
             when (proxyGroup.order) {
                 GroupOrder.ORIGIN -> {
                     origin.isChecked = true
@@ -1194,6 +1195,10 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                 GroupOrder.BY_DELAY -> {
                     byDelay.isChecked = true
+                }
+
+                GroupOrder.BY_QUALITY -> {
+                    byQuality?.isChecked = true
                 }
             }
 
@@ -1218,6 +1223,11 @@ class ConfigurationFragment @JvmOverloads constructor(
             byDelay.setOnMenuItemClickListener {
                 it.isChecked = true
                 updateTo(GroupOrder.BY_DELAY)
+                true
+            }
+            byQuality?.setOnMenuItemClickListener {
+                it.isChecked = true
+                updateTo(GroupOrder.BY_QUALITY)
                 true
             }
         }
@@ -1503,6 +1513,10 @@ class ConfigurationFragment @JvmOverloads constructor(
                     GroupOrder.BY_DELAY -> {
                         newProfiles =
                             newProfiles.sortedBy { if (it.status == 1) it.ping else 114514 }
+                    }
+
+                    GroupOrder.BY_QUALITY -> {
+                        newProfiles = io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.sortEntities(newProfiles)
                     }
                 }
 
