@@ -509,7 +509,10 @@ object AutoAppUpdateManager {
         }
         listeners.forEach { runCatching { it(snapshot) } }
         runCatching {
-            context.sendBroadcast(Intent(ACTION_STATE_CHANGED).setPackage(context.packageName))
+            context.sendBroadcast(
+                Intent(ACTION_STATE_CHANGED).setPackage(context.packageName),
+                "${context.packageName}.SERVICE",
+            )
         }
     }
 

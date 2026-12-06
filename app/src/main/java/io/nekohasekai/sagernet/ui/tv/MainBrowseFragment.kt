@@ -277,12 +277,25 @@ class MainBrowseFragment : BrowseSupportFragment() {
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
         ProfileManager.addListener(profileListener); GroupManager.addListener(groupListener)
         io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.addListener(autoUpdateListener)
-        androidx.core.content.ContextCompat.registerReceiver(
-            requireContext(),
-            autoUpdateReceiver,
-            android.content.IntentFilter(io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.ACTION_STATE_CHANGED),
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
+        val updateFilter = android.content.IntentFilter(io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.ACTION_STATE_CHANGED)
+        val servicePerm = "${requireContext().packageName}.SERVICE"
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            requireContext().registerReceiver(
+                autoUpdateReceiver,
+                updateFilter,
+                servicePerm,
+                null,
+                android.content.Context.RECEIVER_NOT_EXPORTED,
+            )
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            requireContext().registerReceiver(
+                autoUpdateReceiver,
+                updateFilter,
+                servicePerm,
+                null,
+            )
+        }
     }
     override fun onResume() {
         super.onResume()
