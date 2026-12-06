@@ -26,6 +26,7 @@ class ProfileCardPresenter(private val openActions: (Long) -> Unit = {}) : Prese
     override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
         val holder = ProfileCardViewHolder(LayoutInflater.from(parent.context).inflate(R.layout.card_profile_tv, parent, false))
         holder.view.layoutParams.width = TvCardMetrics.widthPx(parent.context)
+        if (android.os.Build.VERSION.SDK_INT >= 26) holder.view.defaultFocusHighlightEnabled = false
         holder.view.setOnLongClickListener { if (holder.profileId > 0) { openActions(holder.profileId); true } else false }
         return holder
     }

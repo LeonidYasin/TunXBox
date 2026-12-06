@@ -341,11 +341,15 @@ class RemoteUiTest {
         presenter.freeze(holder, false); assertFalse(holder.gridView.isChildLayoutAnimated)
         assertEquals(androidx.leanback.widget.BaseGridView.FOCUS_SCROLL_ITEM, holder.gridView.focusScrollStrategy)
     }
-    @Test fun tvKeepsRemoteFocusZoomAndDoesNotDimInactiveRows() {
+    @Test fun tvKeepsRemoteFocusZoomAndDoesNotDimOrActivateInactiveRows() {
         val tv = StableTvRowPresenter(false)
         assertEquals(androidx.leanback.widget.FocusHighlight.ZOOM_FACTOR_SMALL, tv.focusZoomFactor)
         assertFalse(tv.selectEffectEnabled)
-        assertFalse(StableTvRowPresenter(true).selectEffectEnabled)
+        assertFalse(tv.shadowEnabled)
+        assertEquals(androidx.leanback.widget.RowPresenter.SYNC_ACTIVATED_CUSTOM, tv.syncActivatePolicy)
+        val compact = StableTvRowPresenter(true)
+        assertFalse(compact.selectEffectEnabled)
+        assertEquals(androidx.leanback.widget.RowPresenter.SYNC_ACTIVATED_CUSTOM, compact.syncActivatePolicy)
         assertNotEquals(R.drawable.ic_baseline_more_vert_24, FunctionCardPresenter.iconFor(R.id.nav_settings))
         assertEquals(R.drawable.ic_baseline_update_24, FunctionCardPresenter.iconFor(R.id.nav_app_updates))
     }

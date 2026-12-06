@@ -21,7 +21,9 @@ class ConnectionCardPresenter: Presenter() {
             // counters is slightly shorter, so center it instead of leaving a gap at the bottom.
             gravity=Gravity.CENTER_VERTICAL
             setPadding(dp(16),dp(16),dp(16),dp(16))
-            setBackgroundResource(R.drawable.card_background_tv);isFocusable=true;isFocusableInTouchMode=true
+            setBackgroundResource(R.drawable.card_background_tv)
+            if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
+            isFocusable=true;isFocusableInTouchMode=true
         }
         fun line(size: Float,lines: Int)=TextView(context).apply {
             textSize=size;setTextColor(Color.WHITE);minLines=lines;maxLines=lines;ellipsize=TextUtils.TruncateAt.END
@@ -37,6 +39,7 @@ class ConnectionCardPresenter: Presenter() {
     }
     override fun onBindViewHolder(holder: ViewHolder,item: Any?) {
         val h=holder as Holder;val card=item as TvConnectionCard
+        h.view.isActivated = false
         h.name.text=card.name;h.sent.text=card.sent;h.received.text=card.received;h.result.text=card.result
         h.result.setTextColor(when (card.healthy) {
             true -> Color.rgb(74, 222, 128)

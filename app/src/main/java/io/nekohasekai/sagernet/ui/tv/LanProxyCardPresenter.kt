@@ -48,6 +48,7 @@ class LanProxyCardPresenter : Presenter() {
             )
             setPadding(dp(16), dp(16), dp(16), dp(16))
             setBackgroundResource(R.drawable.card_background_tv)
+            if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
             isFocusable = true
             isFocusableInTouchMode = true
         }
@@ -102,6 +103,7 @@ class LanProxyCardPresenter : Presenter() {
     override fun onBindViewHolder(holder: ViewHolder, item: Any?) {
         val h = holder as Holder
         val card = item as TvLanProxyCard
+        h.view.isActivated = false
         val context = h.view.context
         val values = card.entries.map { entry -> LanProxyAddress.format(entry.host, card.port) ?: entry.host }
         h.label.text = context.getString(R.string.tv_lan_proxy_label)

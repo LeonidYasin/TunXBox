@@ -20,6 +20,7 @@ class QualityCardPresenter: Presenter() {
             gravity=Gravity.CENTER_VERTICAL
             setPadding(dp(16),dp(16),dp(16),dp(16))
             setBackgroundResource(R.drawable.card_background_tv)
+            if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
             isFocusable=true;isFocusableInTouchMode=true
         }
         val lines=(0..3).map {i->
@@ -36,6 +37,7 @@ class QualityCardPresenter: Presenter() {
     }
     override fun onBindViewHolder(holder: ViewHolder,item: Any?) {
         val h=holder as Holder;val c=item as TvQualityCard
+        h.view.isActivated = false
         val text=listOf(c.title,c.result,c.age,c.traffic)
         h.lines.zip(text).forEach {(v,t)->v.text=t}
         h.lines.getOrNull(1)?.setTextColor(when (c.healthy) {

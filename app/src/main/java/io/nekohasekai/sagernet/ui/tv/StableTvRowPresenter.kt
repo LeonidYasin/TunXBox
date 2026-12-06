@@ -9,14 +9,20 @@ import androidx.leanback.widget.RowPresenter
 class StableTvRowPresenter(private val compact: Boolean) :
     ListRowPresenter(if (compact) FocusHighlight.ZOOM_FACTOR_NONE else FocusHighlight.ZOOM_FACTOR_SMALL) {
     init {
-        // Leanback dims non-focused rows and wraps tiles in shadow overlays by default.
+        // Leanback dims non-focused rows, adds shadow overlays, and cascades row activation
+        // (SYNC_ACTIVATED_TO_EXPANDED) onto every child tile — giving unselected cards false cyan borders.
         selectEffectEnabled = false
         shadowEnabled = false
+        syncActivatePolicy = SYNC_ACTIVATED_CUSTOM
     }
     override fun initializeRowViewHolder(holder: RowPresenter.ViewHolder) {
         super.initializeRowViewHolder(holder)
         stabilize(holder)
-        if (compact) (holder as ListRowPresenter.ViewHolder).gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ITEM)
+        if (compact) {
+            val grid = (holder as ListRowPresenter.ViewHolder).gridView
+            grid.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ITEM)
+            grid.setWindowAlignment(BaseGridView.WINDOW_ALIGN_BOTH_EDGE)
+        }
     }
     override fun onRowViewSelected(holder: RowPresenter.ViewHolder, selected: Boolean) {
         super.onRowViewSelected(holder, selected)
