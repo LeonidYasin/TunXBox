@@ -296,7 +296,7 @@ class EmulatorSmokeTest {
                 browse.javaClass.getDeclaredField("qualityUrlProbe").apply {isAccessible=true}.set(browse,probe)
                 browse.javaClass.getDeclaredField("qualityTcpProbe").apply {isAccessible=true}.set(browse,tcp)
                 val actions=(browse.adapter[0] as androidx.leanback.widget.ListRow).adapter
-                assertEquals(listOf(1L,2L,3L,17L,7L),(0 until actions.size()).map {(actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
+                assertEquals(listOf(1L,2L,3L,7L,17L),(0 until actions.size()).map {(actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
             }
             device.pressDPadDown();device.pressDPadDown()
             assertNotNull(device.wait(Until.findObject(By.descStartsWith("Quality smoke").focused(true)),timeout))

@@ -28,4 +28,21 @@
     <string name="update_open_app">Open TunXBox</string>
     <string name="update_status_title">Update status and details</string>
     <string name="update_details_action">Show full details</string>
+    <string name="tv_update_ready_title">Update to %1$s</string>
+    <string name="tv_update_ready_subtitle">Downloaded (%1$s) · OK to install</string>
+    <string name="tv_update_downloading_title">Downloading %1$s</string>
+    <string name="tv_update_downloading_subtitle">%1$d%% · %2$s / %3$s</string>
+    <string name="tv_update_checking_subtitle">Checking for new version…</string>
+    <string name="tv_update_available_title">Available: %1$s</string>
+    <string name="tv_update_available_subtitle">New version found · OK for actions</string>
+    <string name="tv_update_uptodate_subtitle">Up to date (%1$s) · auto check 1h</string>
+    <string name="tv_update_auto_hint">Auto-check 1h · OK to check or install</string>
+    <string name="tv_update_offer_title">Update TunXBox to %1$s?</string>
+    <string name="tv_update_offer_body">Installed: %1$s (code %2$d)\nReady to install: %3$s (code %4$d)\nAPK: %5$s (%6$s)\nCommit: %7$s\n\nThe APK was downloaded in the background and verified by SHA-256 and signature. Your profiles and VPN settings remain intact.</string>
+    <string name="tv_update_install_now">Update now</string>
+    <string name="tv_update_open_screen">Open updater</string>
+    <string name="tv_update_later">Later</string>
+    <string name="tv_update_check_now">Check &amp; download now</string>
+    <string name="tv_update_status_dialog_body">Installed: %1$s (code %2$d)\nChannel: %3$s\nStatus: %4$s</string>
+    <string name="tv_update_check_started">Checking for app update in the background…</string>
 </resources>

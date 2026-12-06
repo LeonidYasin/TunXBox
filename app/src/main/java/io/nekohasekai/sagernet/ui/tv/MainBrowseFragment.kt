@@ -74,6 +74,15 @@ class MainBrowseFragment : BrowseSupportFragment() {
     private var focusedId = TOGGLE
     private var restoreAfterLoad = true
     private var lastCommand = -750L
+    private var pendingAutoUpdateInstall = false
+    private val autoUpdateListener: (io.nekohasekai.sagernet.ui.update.AutoUpdateSnapshot) -> Unit = {
+        view?.post { if (view != null && isAdded) refreshCards() }
+    }
+    private val autoUpdateReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (view != null && isAdded) refreshCards()
+        }
+    }
     private val connection = SagerConnection(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND, true)
 
     companion object {
@@ -267,11 +276,32 @@ class MainBrowseFragment : BrowseSupportFragment() {
         super.onStart()
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
         ProfileManager.addListener(profileListener); GroupManager.addListener(groupListener)
+        io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.addListener(autoUpdateListener)
+        androidx.core.content.ContextCompat.registerReceiver(
+            requireContext(),
+            autoUpdateReceiver,
+            android.content.IntentFilter(io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.ACTION_STATE_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
-    override fun onResume() { super.onResume(); requestSnapshot();maybeAutoCheck() }
+    override fun onResume() {
+        super.onResume()
+        requestSnapshot()
+        maybeAutoCheck()
+        io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.maybeCheckOnResume(requireContext())
+        if (pendingAutoUpdateInstall && isAdded && view != null) {
+            val updater = io.nekohasekai.sagernet.ui.update.GitHubUpdater(requireContext().applicationContext)
+            if (updater.canInstall()) {
+                pendingAutoUpdateInstall = false
+                installAutoUpdateReady()
+            }
+        }
+    }
     override fun onPause() { restoreAfterLoad = true; super.onPause() }
     override fun onStop() {
         ProfileManager.removeListener(profileListener); GroupManager.removeListener(groupListener)
+        io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.removeListener(autoUpdateListener)
+        runCatching { requireContext().unregisterReceiver(autoUpdateReceiver) }
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_BACKGROUND)
         subscriptionJob?.cancel(); testJob?.cancel(); healthJob?.cancel(); extendedJob?.cancel()
         dialog?.dismiss(); dialog = null
@@ -370,12 +400,14 @@ class MainBrowseFragment : BrowseSupportFragment() {
             phase == TvVpnPhase.CONNECTING || phase == TvVpnPhase.STOPPING -> android.graphics.Color.rgb(251, 191, 36)
             else -> null
         }
+        val updateSnapshot = io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.readSnapshot(requireContext())
+        val (updateTitle, updateSubtitle, updateHighlighted, updateTint) = buildUpdateTilePresentation(updateSnapshot)
         actionsAdapter.setItems(listOf(
             TvAction(TOGGLE, getString(label), names.joinToString("\n"), if (command == TvVpnCommand.STOP) R.drawable.ic_service_active else R.drawable.ic_service_idle, command != TvVpnCommand.NONE, highlighted = phase == TvVpnPhase.CONNECTED, iconTint = toggleTint),
             TvAction(GROUPS, getString(R.string.tv_groups), group?.let { getString(R.string.tv_group_count, it.displayName(), profiles.size) } ?: "", R.drawable.ic_remote_groups),
             TvAction(ADD_PROFILE, getString(R.string.add_profile), getString(R.string.tv_add_profile_hint), R.drawable.ic_action_note_add),
-            TvAction(APP_UPDATE, getString(R.string.menu_app_updates), getString(R.string.tv_quality_update_hint), R.drawable.ic_baseline_update_24),
-            TvAction(PHONE_MODE, getString(R.string.tv_phone_mode), getString(R.string.tv_phone_mode_hint), R.drawable.ic_remote_phone)
+            TvAction(PHONE_MODE, getString(R.string.tv_phone_mode), getString(R.string.tv_phone_mode_hint), R.drawable.ic_remote_phone),
+            TvAction(APP_UPDATE, updateTitle, updateSubtitle, R.drawable.ic_baseline_update_24, highlighted = updateHighlighted, iconTint = updateTint)
         ), diff)
         val updating = group != null && GroupUpdater.updating.contains(group.id)
         toolsAdapter.setItems(listOf(TvAction(FULL_TOOLS,getString(R.string.tv_all_functions),getString(R.string.tv_all_functions_hint),R.drawable.baseline_construction_24))+
@@ -733,7 +765,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
             io.nekohasekai.sagernet.group.SubscriptionUpdatePresentation.focusClose(current)
         }
         MORE -> showImportMethods()
-        APP_UPDATE -> openFullScreen(R.id.nav_app_updates)
+        APP_UPDATE -> handleAppUpdateTile()
         AUTO_FAILOVER -> showAutoFailover()
         PHONE_MODE -> switchPhoneMode()
         TESTS -> showTests()
@@ -1150,6 +1182,156 @@ class MainBrowseFragment : BrowseSupportFragment() {
             catch (_: android.content.ActivityNotFoundException) { toast(R.string.tv_youtube_missing) }
         }
     }
+    private fun buildUpdateTilePresentation(
+        snapshot: io.nekohasekai.sagernet.ui.update.AutoUpdateSnapshot,
+    ): UpdateTilePresentation {
+        val currentCode = BuildConfig.VERSION_CODE.toLong()
+        return when {
+            snapshot.phase == io.nekohasekai.sagernet.ui.update.AutoUpdatePhase.READY && snapshot.hasNewerVersion(currentCode) -> {
+                val sizeText = android.text.format.Formatter.formatShortFileSize(requireContext(), snapshot.apkSize)
+                UpdateTilePresentation(
+                    title = getString(R.string.tv_update_ready_title, snapshot.version),
+                    subtitle = getString(R.string.tv_update_ready_subtitle, sizeText),
+                    highlighted = true,
+                    iconTint = android.graphics.Color.rgb(56, 189, 248),
+                )
+            }
+            snapshot.phase == io.nekohasekai.sagernet.ui.update.AutoUpdatePhase.DOWNLOADING && snapshot.hasNewerVersion(currentCode) -> {
+                val done = android.text.format.Formatter.formatShortFileSize(requireContext(), snapshot.downloadedBytes)
+                val total = android.text.format.Formatter.formatShortFileSize(requireContext(), snapshot.totalBytes)
+                UpdateTilePresentation(
+                    title = getString(R.string.tv_update_downloading_title, snapshot.version),
+                    subtitle = getString(R.string.tv_update_downloading_subtitle, snapshot.progressPercent(), done, total),
+                    highlighted = true,
+                    iconTint = android.graphics.Color.rgb(251, 191, 36),
+                )
+            }
+            snapshot.phase == io.nekohasekai.sagernet.ui.update.AutoUpdatePhase.CHECKING -> UpdateTilePresentation(
+                title = getString(R.string.menu_app_updates),
+                subtitle = getString(R.string.tv_update_checking_subtitle),
+                highlighted = false,
+                iconTint = null,
+            )
+            snapshot.phase == io.nekohasekai.sagernet.ui.update.AutoUpdatePhase.AVAILABLE && snapshot.hasNewerVersion(currentCode) -> UpdateTilePresentation(
+                title = getString(R.string.tv_update_available_title, snapshot.version),
+                subtitle = getString(R.string.tv_update_available_subtitle),
+                highlighted = true,
+                iconTint = android.graphics.Color.rgb(56, 189, 248),
+            )
+            snapshot.phase == io.nekohasekai.sagernet.ui.update.AutoUpdatePhase.UP_TO_DATE && snapshot.checkedAtMs > 0L -> UpdateTilePresentation(
+                title = getString(R.string.menu_app_updates),
+                subtitle = getString(R.string.tv_update_uptodate_subtitle, BuildConfig.VERSION_NAME),
+                highlighted = false,
+                iconTint = null,
+            )
+            else -> UpdateTilePresentation(
+                title = getString(R.string.menu_app_updates),
+                subtitle = getString(R.string.tv_update_auto_hint),
+                highlighted = false,
+                iconTint = null,
+            )
+        }
+    }
+
+    private data class UpdateTilePresentation(
+        val title: String,
+        val subtitle: String,
+        val highlighted: Boolean,
+        val iconTint: Int?,
+    )
+
+    private fun handleAppUpdateTile() {
+        if (!isAdded || view == null) return
+        val context = requireContext()
+        val snapshot = io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.readSnapshot(context)
+        val currentCode = BuildConfig.VERSION_CODE.toLong()
+        if (snapshot.phase == io.nekohasekai.sagernet.ui.update.AutoUpdatePhase.READY && snapshot.hasNewerVersion(currentCode)) {
+            val sizeText = android.text.format.Formatter.formatShortFileSize(context, snapshot.apkSize)
+            val body = getString(
+                R.string.tv_update_offer_body,
+                BuildConfig.VERSION_NAME,
+                currentCode,
+                snapshot.version,
+                snapshot.versionCode,
+                snapshot.apkName,
+                sizeText,
+                snapshot.commit.take(8),
+            )
+            val current = show(
+                AlertDialog.Builder(context)
+                    .setTitle(getString(R.string.tv_update_offer_title, snapshot.version))
+                    .setMessage(body)
+                    .setPositiveButton(R.string.tv_update_install_now) { _, _ -> installAutoUpdateReady() }
+                    .setNeutralButton(R.string.tv_update_open_screen) { _, _ -> openFullScreen(R.id.nav_app_updates) }
+                    .setNegativeButton(R.string.tv_update_later, null),
+            )
+            current.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
+            return
+        }
+        val channelLabel = getString(
+            if (snapshot.channel == io.nekohasekai.sagernet.ui.update.UpdateChannel.TEST) {
+                R.string.update_channel_test
+            } else {
+                R.string.update_channel_stable
+            },
+        )
+        val statusLine = buildUpdateTilePresentation(snapshot).subtitle
+        val message = buildString {
+            append(
+                getString(
+                    R.string.tv_update_status_dialog_body,
+                    BuildConfig.VERSION_NAME,
+                    currentCode,
+                    channelLabel,
+                    statusLine,
+                ),
+            )
+            if (snapshot.lastError.isNotBlank()) {
+                append("\n\n").append(snapshot.lastError)
+            }
+        }
+        val current = show(
+            AlertDialog.Builder(context)
+                .setTitle(R.string.menu_app_updates)
+                .setMessage(message)
+                .setPositiveButton(R.string.tv_update_check_now) { _, _ ->
+                    toast(R.string.tv_update_check_started)
+                    io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.triggerImmediateCheck(context)
+                }
+                .setNeutralButton(R.string.tv_update_open_screen) { _, _ -> openFullScreen(R.id.nav_app_updates) }
+                .setNegativeButton(android.R.string.cancel, null),
+        )
+        current.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+            isFocusableInTouchMode = true
+            requestFocus()
+        }
+    }
+
+    private fun installAutoUpdateReady() {
+        val context = requireContext()
+        val snapshot = io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.readSnapshot(context)
+        val build = snapshot.toUpdateBuild() ?: run { openFullScreen(R.id.nav_app_updates); return }
+        val file = java.io.File(snapshot.readyFilePath)
+        launchWork {
+            val appContext = context.applicationContext
+            val updater = io.nekohasekai.sagernet.ui.update.GitHubUpdater(appContext)
+            withContext(Dispatchers.IO) { updater.verifyReady(file, build) }
+            if (!isAdded || !isResumed) return@launchWork
+            pendingAutoUpdateInstall = !updater.canInstall()
+            withContext(Dispatchers.IO) { io.nekohasekai.sagernet.ui.update.UpdateReceipt.expect(appContext, build.versionCode) }
+            try {
+                updater.install(requireActivity(), file)
+            } catch (error: Exception) {
+                io.nekohasekai.sagernet.ui.update.UpdateReceipt.clearExpected(appContext)
+                throw error
+            }
+            toast(if (pendingAutoUpdateInstall) R.string.update_install_permission else R.string.update_install_launched)
+        }
+    }
+
     private fun openFullScreen(destination: Int) {
         startActivity(Intent(requireContext(), MainActivity::class.java).putExtra("tv_tools", true).putExtra("tv_destination", destination))
     }

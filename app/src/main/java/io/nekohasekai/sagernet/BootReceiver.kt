@@ -25,6 +25,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         runOnDefaultDispatcher {
             SubscriptionUpdater.reconfigureUpdater()
+            io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.schedulePeriodic(context)
         }
 
         if (!DataStore.persistAcrossReboot) {   // sanity check

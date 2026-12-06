@@ -282,7 +282,7 @@ class LaunchRegressionTest {
             val fragment = controller.get().supportFragmentManager.findFragmentById(R.id.tv_container) as MainBrowseFragment
             val row = fragment.adapter[0] as androidx.leanback.widget.ListRow
             val actions = row.adapter
-            assertEquals(listOf(1L, 2L, 3L, 17L, 7L), (0 until actions.size()).map { (actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id })
+            assertEquals(listOf(1L, 2L, 3L, 7L, 17L), (0 until actions.size()).map { (actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id })
             val info = controller.get().packageManager.getActivityInfo(controller.get().componentName, 0)
             assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER, info.screenOrientation)
             assertTrue(controller.get().resources.getDimension(R.dimen.tv_browse_rows_margin_start) / controller.get().resources.displayMetrics.density < 40)
@@ -360,7 +360,7 @@ class LaunchRegressionTest {
             presenter.onBindViewHolder(holder,changed)
             assertEquals(listOf(2,1,1,1),holder.lines.map {it.maxLines})
             val actions = (fragment.adapter[0] as androidx.leanback.widget.ListRow).adapter
-            assertEquals(listOf(1L, 2L, 3L, 17L, 7L), (0 until actions.size()).map { (actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id })
+            assertEquals(listOf(1L, 2L, 3L, 7L, 17L), (0 until actions.size()).map { (actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id })
         } finally { controller.pause().stop().destroy() }
     }
     @Test fun tvHomeActionLeavesAppWithoutSharingOrDisconnectCommand() {
@@ -1154,6 +1154,57 @@ class LaunchRegressionTest {
             assertEquals(android.view.View.GONE,controller.get().findViewById<android.view.View>(R.id.lan_ports).visibility)
             assertFalse(controller.get().intent.hasExtra("gateway_quick"))
         } finally { controller.pause().stop().destroy() }
+    }
+    @Test fun topRowUpdateTileAtEndOffersReadyUpdateDialog() {
+        TvUiPreferences.phoneMode = false
+        val app = RuntimeEnvironment.getApplication()
+        val cacheApk = java.io.File(java.io.File(app.cacheDir, "updates"), "TunXBox-ready-fixture.apk").apply {
+            parentFile?.mkdirs()
+            writeText("fixture-apk")
+        }
+        val stateFile = java.io.File(app.filesDir, "app_update_auto_state_v1.json")
+        val nextCode = io.nekohasekai.sagernet.BuildConfig.VERSION_CODE.toLong() + 1L
+        val snapshot = io.nekohasekai.sagernet.ui.update.AutoUpdateSnapshot(
+            phase = io.nekohasekai.sagernet.ui.update.AutoUpdatePhase.READY,
+            channel = io.nekohasekai.sagernet.ui.update.UpdateChannel.TEST,
+            checkedAtMs = System.currentTimeMillis(),
+            version = "1.7.0-rc.999",
+            versionCode = nextCode,
+            apkName = cacheApk.name,
+            apkUrl = "https://github.com/LeonidYasin/TunXBox/releases/download/v1.7.0-rc/${cacheApk.name}",
+            apkSize = 123456L,
+            commit = "a".repeat(40),
+            abis = setOf("arm64-v8a"),
+            sha256 = "b".repeat(64),
+            downloadedBytes = 123456L,
+            totalBytes = 123456L,
+            readyFilePath = cacheApk.absolutePath,
+        )
+        stateFile.writeText(snapshot.toJson().toString())
+        val controller = Robolectric.buildActivity(MainActivityTv::class.java).setup().visible()
+        try {
+            controller.get().supportFragmentManager.executePendingTransactions()
+            shadowOf(Looper.getMainLooper()).idle()
+            val fragment = controller.get().supportFragmentManager.findFragmentById(R.id.tv_container) as MainBrowseFragment
+            val row = fragment.adapter[0] as androidx.leanback.widget.ListRow
+            val last = row.adapter[row.adapter.size() - 1] as io.nekohasekai.sagernet.ui.tv.TvAction
+            assertEquals(17L, last.id)
+            assertTrue(last.highlighted)
+            assertTrue(last.title.contains("1.7.0-rc.999"))
+            fragment.javaClass.getDeclaredMethod("handleAction", Long::class.javaPrimitiveType).apply { isAccessible = true }.invoke(fragment, 17L)
+            shadowOf(Looper.getMainLooper()).idle()
+            val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(dialog.isShowing)
+            assertEquals(
+                controller.get().getString(R.string.tv_update_install_now),
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).text.toString(),
+            )
+            assertNull(shadowOf(controller.get()).nextStartedActivity)
+        } finally {
+            controller.pause().stop().destroy()
+            cacheApk.delete()
+            stateFile.delete()
+        }
     }
 
 }

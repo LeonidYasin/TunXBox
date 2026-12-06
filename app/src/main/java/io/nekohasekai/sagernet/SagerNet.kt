@@ -88,6 +88,8 @@ class SagerNet : Application(),
                 }
 
                 updateNotificationChannels()
+                io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.cleanupObsoleteOnStartup(this@SagerNet)
+                io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.schedulePeriodic(this@SagerNet)
             }
         }
 

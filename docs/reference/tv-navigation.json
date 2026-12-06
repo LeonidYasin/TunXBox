@@ -281,8 +281,8 @@
       "TOGGLE",
       "GROUPS",
       "ADD_PROFILE",
-      "APP_UPDATE",
-      "PHONE_MODE"
+      "PHONE_MODE",
+      "APP_UPDATE"
     ],
     "connection": [
       "STATUS",
