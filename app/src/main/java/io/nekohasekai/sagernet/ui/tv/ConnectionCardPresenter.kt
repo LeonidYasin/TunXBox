@@ -38,6 +38,11 @@ class ConnectionCardPresenter: Presenter() {
     override fun onBindViewHolder(holder: ViewHolder,item: Any?) {
         val h=holder as Holder;val card=item as TvConnectionCard
         h.name.text=card.name;h.sent.text=card.sent;h.received.text=card.received;h.result.text=card.result
+        h.result.setTextColor(when (card.healthy) {
+            true -> Color.rgb(74, 222, 128)
+            false -> Color.rgb(248, 113, 113)
+            null -> Color.WHITE
+        })
         h.view.contentDescription=listOf(card.name,card.sent,card.received,card.result).joinToString(". ")
     }
     override fun onUnbindViewHolder(holder: ViewHolder) {}

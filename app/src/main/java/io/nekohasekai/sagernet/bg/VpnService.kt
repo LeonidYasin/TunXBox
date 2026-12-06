@@ -77,6 +77,9 @@ class VpnService : BaseVpnService(),
                 )
             } else return super<BaseService.Interface>.onStartCommand(intent, flags, startId)
         }
+        if (data.notification == null) {
+            data.notification = createNotification("")
+        }
         stopRunner()
         return Service.START_NOT_STICKY
     }

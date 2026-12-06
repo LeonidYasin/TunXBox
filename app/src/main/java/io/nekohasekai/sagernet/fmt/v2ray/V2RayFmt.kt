@@ -204,8 +204,8 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
             url.queryParameter("path")?.let {
                 path = it
             }
-            url.queryParameter("ed")?.let { ed ->
-                wsMaxEarlyData = ed.toInt()
+            url.queryParameter("ed")?.toIntOrNull()?.let { ed ->
+                wsMaxEarlyData = ed
 
                 url.queryParameter("eh")?.let {
                     earlyDataHeaderName = it
@@ -238,7 +238,7 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
 
     url.queryParameter("packetEncoding")?.let {
         when (it) {
-            "packet" -> packetEncoding = 1
+            "packet", "packetaddr" -> packetEncoding = 1
             "xudp" -> packetEncoding = 2
         }
     }
@@ -537,7 +537,8 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
 
                 if (bean.path.contains("?ed=")) {
                     path = bean.path.substringBefore("?ed=")
-                    max_early_data = bean.path.substringAfter("?ed=").toIntOrNull() ?: 2048
+                    val edRaw = bean.path.substringAfter("?ed=").substringBefore('&')
+                    max_early_data = edRaw.toIntOrNull() ?: 2048
                     early_data_header_name = "Sec-WebSocket-Protocol"
                 } else {
                     path = bean.path.takeIf { it.isNotBlank() } ?: "/"

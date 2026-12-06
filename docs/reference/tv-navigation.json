@@ -7,6 +7,7 @@
     "HEALTH": "Результат URL-проверки",
     "STATUS": "Подробности текущего соединения",
     "YOUTUBE": "YouTube (внешнее приложение)",
+    "YOUTUBE_RESTART": "Перезапуск YouTube (после сна приставки)",
     "GROUPS": "Выбор группы",
     "ADD": "Способы добавления",
     "PROFILE_ACTIONS": "Действия профиля",
@@ -228,6 +229,12 @@
     },
     {
       "from": "TV",
+      "to": "YOUTUBE_RESTART",
+      "action": "YOUTUBE_RESTART",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
       "to": "GROUP_ACTIONS",
       "confirm": 1,
       "label": "OK на плитке группы"
@@ -282,7 +289,8 @@
       "LAN_PROXY",
       "DIAGNOSTICS",
       "YOUTUBE",
-      "AUTO_FAILOVER"
+      "AUTO_FAILOVER",
+      "YOUTUBE_RESTART"
     ],
     "tools": [
       "FULL_TOOLS"

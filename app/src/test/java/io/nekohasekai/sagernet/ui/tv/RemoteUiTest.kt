@@ -341,8 +341,13 @@ class RemoteUiTest {
         presenter.freeze(holder, false); assertFalse(holder.gridView.isChildLayoutAnimated)
         assertEquals(androidx.leanback.widget.BaseGridView.FOCUS_SCROLL_ITEM, holder.gridView.focusScrollStrategy)
     }
-    @Test fun tvKeepsRemoteFocusZoom() {
-        assertEquals(androidx.leanback.widget.FocusHighlight.ZOOM_FACTOR_SMALL, StableTvRowPresenter(false).focusZoomFactor)
+    @Test fun tvKeepsRemoteFocusZoomAndDoesNotDimInactiveRows() {
+        val tv = StableTvRowPresenter(false)
+        assertEquals(androidx.leanback.widget.FocusHighlight.ZOOM_FACTOR_SMALL, tv.focusZoomFactor)
+        assertFalse(tv.selectEffectEnabled)
+        assertFalse(StableTvRowPresenter(true).selectEffectEnabled)
+        assertNotEquals(R.drawable.ic_baseline_more_vert_24, FunctionCardPresenter.iconFor(R.id.nav_settings))
+        assertEquals(R.drawable.ic_baseline_update_24, FunctionCardPresenter.iconFor(R.id.nav_app_updates))
     }
     @Test fun tvAddCatalogIncludesEveryInboundPhoneMethodPlusPhoneAndUrl() {
         val context = activity()

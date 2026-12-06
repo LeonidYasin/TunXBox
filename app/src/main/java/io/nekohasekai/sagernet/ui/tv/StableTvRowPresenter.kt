@@ -8,6 +8,11 @@ import androidx.leanback.widget.RowPresenter
 /** Horizontal touch scroll must not resize/recenter every row under the user's finger. */
 class StableTvRowPresenter(private val compact: Boolean) :
     ListRowPresenter(if (compact) FocusHighlight.ZOOM_FACTOR_NONE else FocusHighlight.ZOOM_FACTOR_SMALL) {
+    init {
+        // Leanback dims non-focused rows and wraps tiles in shadow overlays by default.
+        selectEffectEnabled = false
+        shadowEnabled = false
+    }
     override fun initializeRowViewHolder(holder: RowPresenter.ViewHolder) {
         super.initializeRowViewHolder(holder)
         stabilize(holder)

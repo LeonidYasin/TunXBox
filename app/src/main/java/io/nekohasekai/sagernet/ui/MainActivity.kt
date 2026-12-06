@@ -441,12 +441,14 @@ class MainActivity : ThemedActivity(),
                 })
             }
             R.id.nav_tools -> displayFragment(ToolsFragment())
+            R.id.nav_remote_diagnostics -> displayFragment(io.nekohasekai.sagernet.ui.diagnostics.RemoteDiagnosticServerFragment())
             R.id.nav_logcat -> displayFragment(LogcatFragment())
             R.id.nav_faq -> {
                 launchCustomTab(ProjectLinks.DOCUMENTATION)
                 return false
             }
 
+            R.id.nav_help_guide -> displayFragment(HelpReadmeFragment())
             R.id.nav_app_updates -> openAppUpdates(false)
             R.id.nav_about -> displayFragment(AboutFragment())
             R.id.nav_tuiguang -> displayFragment(PromotionsFragment())

@@ -6,21 +6,38 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
-import io.nekohasekai.sagernet.ktx.tryResume
-import io.nekohasekai.sagernet.ktx.tryResumeWithException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import libcore.Libcore
 import moe.matsuri.nb4a.net.LocalResolverImpl
-import kotlin.coroutines.suspendCoroutine
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class TestInstance(profile: ProxyEntity, val link: String, private val timeout: Int) :
     BoxInstance(profile) {
 
     suspend fun doTest(): Int {
-        return suspendCoroutine { c ->
+        return suspendCancellableCoroutine { c ->
+            val resumed = AtomicBoolean(false)
+            fun finishWithResult(value: Int) {
+                if (resumed.compareAndSet(false, true) && c.isActive) {
+                    c.resume(value)
+                }
+            }
+            fun finishWithError(err: Throwable) {
+                if (resumed.compareAndSet(false, true) && c.isActive) {
+                    c.resumeWithException(err)
+                }
+            }
+            c.invokeOnCancellation {
+                runOnDefaultDispatcher {
+                    runCatching { close() }
+                }
+            }
             processes = GuardedProcessPool {
                 Logs.w(it)
-                c.tryResumeWithException(it)
+                finishWithError(it)
             }
             runOnDefaultDispatcher {
                 use {
@@ -31,9 +48,9 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
                             // wait for plugin start
                             delay(500)
                         }
-                        c.tryResume(Libcore.urlTest(box, link, timeout))
+                        finishWithResult(Libcore.urlTest(box, link, timeout))
                     } catch (e: Exception) {
-                        c.tryResumeWithException(e)
+                        finishWithError(e)
                     }
                 }
             }

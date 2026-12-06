@@ -45,12 +45,6 @@ class MainBrowseFragment : BrowseSupportFragment() {
     private val healthSession=TvHealthSession()
     private var healthResult: io.nekohasekai.sagernet.group.ConnectionTestResult?=null
     private var serviceEpoch=0L
-    private var failoverSwitches=0
-    private var failoverCooldownUntil=0L
-    private val failoverTried=linkedSetOf<Long>()
-    private var failoverExhaustedNotified=false
-    private var failoverJob: Job?=null
-    private var failoverLastSwitchAt=0L
     private var testJob: Job? = null
     private var extendedJob: Job?=null
     private var extendedProbe: suspend (android.content.Context,ProxyEntity,suspend (String)->Unit)->io.nekohasekai.sagernet.ui.diagnostics.ExtendedConnectionDiagnostics.Report = {context,profile,progress->io.nekohasekai.sagernet.ui.diagnostics.ExtendedConnectionDiagnostics.run(context,profile,progress)}
@@ -105,14 +99,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         private const val APP_UPDATE = 17L
         private const val AUTO_FAILOVER = 18L
         private const val LAN_PROXY = 19L
-        /** Trust/transport problems are not repaired by another profile; switching would hide them. */
-        private val FAILOVER_BLOCKED = setOf(
-            io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TLS_TRUST,
-            io.nekohasekai.sagernet.group.SubscriptionFailureCategory.REALITY,
-            io.nekohasekai.sagernet.group.SubscriptionFailureCategory.UNSUPPORTED,
-            io.nekohasekai.sagernet.group.SubscriptionFailureCategory.INVALID,
-            io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED,
-            io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CORE)
+        private const val YOUTUBE_RESTART = 20L
         // Replaced by instrumentation before a fixture ranking. A cancelled screen must not
         // leave its unfinished probe occupying the next explicit test in the same process.
         internal var qualityWorker=io.nekohasekai.sagernet.group.BoundedConnectionCheck()
@@ -140,6 +127,15 @@ class MainBrowseFragment : BrowseSupportFragment() {
         }
         override fun cbTrafficUpdate(data: TrafficData) { launchWork { withContext(Dispatchers.IO) { ProfileManager.postUpdate(data) } } }
         override fun cbSelectorUpdate(id: Long) { DataStore.selectedProxy = id; requestSnapshot() }
+        override fun cbConnectionTestResult(encodedResult: String) {
+            val result = io.nekohasekai.sagernet.group.ConnectionTestResult.decode(encodedResult) ?: return
+            if (view != null && isAdded && phase == TvVpnPhase.CONNECTED && result.profileId == activeProfileId()) {
+                healthResult = result
+                io.nekohasekai.sagernet.group.ConnectionTestPresentation.save(result)
+                health = io.nekohasekai.sagernet.group.ConnectionTestPresentation.summary(requireContext(), result)
+                refreshConnectionCards()
+            }
+        }
         override fun stateChanged(state: BaseService.State, profileName: String?, msg: String?) {
             serviceReady = true
             updateService(state, profileName, msg)
@@ -305,11 +301,26 @@ class MainBrowseFragment : BrowseSupportFragment() {
                         val available = SagerDatabase.groupDao.allGroups()
                         if (available.none { it.id == DataStore.selectedGroup } && available.isNotEmpty()) DataStore.selectedGroup = available.first().id
                         val entities=SagerDatabase.proxyDao.getAll().groupBy {it.groupId}
+                        val qualityHistory=ProfileQualityStore.readAll()
+                        val snapshotNow=System.currentTimeMillis()
                         val cards=available.associate {group ->
                             val entries=entities[group.id].orEmpty()
                             val ordered=when(group.order) {
                                 GroupOrder.BY_NAME -> entries.sortedBy {it.displayName()}
-                                GroupOrder.BY_DELAY -> entries.sortedBy {if(it.status==1)it.ping else 114514}
+                                GroupOrder.BY_DELAY -> entries.sortedBy {
+                                    when {
+                                        it.status == 1 && it.ping > 0 -> it.ping
+                                        else -> qualityHistory[it.id]?.takeIf { s -> s.consecutiveFailures == 0 && s.ewmaRttMs > 0 }?.ewmaRttMs ?: 114514
+                                    }
+                                }
+                                GroupOrder.BY_QUALITY -> TvProfileQualityScorer.sort(
+                                    items = entries,
+                                    idOf = { it.id },
+                                    pingOf = { it.ping },
+                                    statusOf = { it.status },
+                                    statsById = qualityHistory,
+                                    nowMs = snapshotNow,
+                                )
                                 else -> entries.sortedBy {it.userOrder}
                             }
                             group.id to ordered.map {entity -> TvProfileCard(entity.id,entity.displayName().orEmpty(),
@@ -354,23 +365,28 @@ class MainBrowseFragment : BrowseSupportFragment() {
         else names.add(getString(R.string.tv_no_selection))
         if (phase in setOf(TvVpnPhase.CONNECTING, TvVpnPhase.CONNECTED, TvVpnPhase.STOPPING) && activeName.isNotBlank() && activeName != selectedName) names.add(getString(R.string.tv_active_name, activeName))
         val group = groups.firstOrNull { it.id == DataStore.selectedGroup }
+        val toggleTint = when {
+            phase == TvVpnPhase.CONNECTED -> android.graphics.Color.rgb(74, 222, 128)
+            phase == TvVpnPhase.CONNECTING || phase == TvVpnPhase.STOPPING -> android.graphics.Color.rgb(251, 191, 36)
+            else -> null
+        }
         actionsAdapter.setItems(listOf(
-            TvAction(TOGGLE, getString(label), names.joinToString("\n"), if (command == TvVpnCommand.STOP) R.drawable.ic_service_active else R.drawable.ic_service_idle, command != TvVpnCommand.NONE),
+            TvAction(TOGGLE, getString(label), names.joinToString("\n"), if (command == TvVpnCommand.STOP) R.drawable.ic_service_active else R.drawable.ic_service_idle, command != TvVpnCommand.NONE, highlighted = phase == TvVpnPhase.CONNECTED, iconTint = toggleTint),
             TvAction(GROUPS, getString(R.string.tv_groups), group?.let { getString(R.string.tv_group_count, it.displayName(), profiles.size) } ?: "", R.drawable.ic_remote_groups),
             TvAction(ADD_PROFILE, getString(R.string.add_profile), getString(R.string.tv_add_profile_hint), R.drawable.ic_action_note_add),
-            TvAction(APP_UPDATE, getString(R.string.menu_app_updates), getString(R.string.tv_quality_update_hint), R.drawable.ic_baseline_more_vert_24),
+            TvAction(APP_UPDATE, getString(R.string.menu_app_updates), getString(R.string.tv_quality_update_hint), R.drawable.ic_baseline_update_24),
             TvAction(PHONE_MODE, getString(R.string.tv_phone_mode), getString(R.string.tv_phone_mode_hint), R.drawable.ic_remote_phone)
         ), diff)
         val updating = group != null && GroupUpdater.updating.contains(group.id)
-        toolsAdapter.setItems(listOf(TvAction(FULL_TOOLS,getString(R.string.tv_all_functions),getString(R.string.tv_all_functions_hint),R.drawable.ic_baseline_more_vert_24))+
+        toolsAdapter.setItems(listOf(TvAction(FULL_TOOLS,getString(R.string.tv_all_functions),getString(R.string.tv_all_functions_hint),R.drawable.baseline_construction_24))+
             TvFunctionCatalog.entries(requireContext(),DataStore.enableClashAPI,io.nekohasekai.sagernet.ktx.isPlay).map {TvFunctionCard(it.id,it.title)}, diff)
         operationsAdapter.setItems(listOf(
             TvAction(PROFILE_ACTIONS, getString(R.string.tv_actions), getString(R.string.tv_actions_hint), R.drawable.ic_image_edit, DataStore.selectedProxy > 0),
             TvAction(UPDATE, getString(R.string.tv_update_group), getString(if (updating) R.string.tv_updating else if (group?.type != GroupType.SUBSCRIPTION) R.string.tv_not_subscription else R.string.tv_update_group), R.drawable.ic_social_share, group?.type == GroupType.SUBSCRIPTION && !updating),
-            TvAction(SUBSCRIPTION_DIAGNOSTICS, getString(R.string.subscription_attempt_title), getString(R.string.subscription_attempt_description), R.drawable.ic_social_share, group?.type == GroupType.SUBSCRIPTION),
-            TvAction(TESTS, getString(R.string.tv_tests_title), getString(R.string.tv_tests_hint), R.drawable.ic_remote_groups),
-            TvAction(HOME, getString(R.string.tv_home), getString(R.string.tv_home_hint), R.drawable.ic_baseline_more_vert_24),
-            TvAction(MORE, getString(R.string.tv_more_import), getString(R.string.tv_more_hint), R.drawable.ic_baseline_more_vert_24),
+            TvAction(SUBSCRIPTION_DIAGNOSTICS, getString(R.string.subscription_attempt_title), getString(R.string.subscription_attempt_description), R.drawable.ic_baseline_bug_report_24, group?.type == GroupType.SUBSCRIPTION),
+            TvAction(TESTS, getString(R.string.tv_tests_title), getString(R.string.tv_tests_hint), R.drawable.ic_baseline_transform_24),
+            TvAction(HOME, getString(R.string.tv_home), getString(R.string.tv_home_hint), R.drawable.ic_maps_directions),
+            TvAction(MORE, getString(R.string.tv_more_import), getString(R.string.tv_more_hint), R.drawable.ic_action_note_add),
             TvAction(RESTART_APP, getString(R.string.app_restart), getString(R.string.app_restart_hint), R.drawable.ic_baseline_refresh_24),
             TvAction(CLOSE_APP, getString(R.string.app_close), getString(R.string.app_close_hint), R.drawable.ic_navigation_close)
         ), diff)
@@ -413,27 +429,38 @@ class MainBrowseFragment : BrowseSupportFragment() {
             result.available -> getString(R.string.diagnostic_ok_short,result.elapsedMs)
             else -> getString(R.string.diagnostic_failed_short,TvHealthReason.short(requireContext(),result.category!!))
         }
+        val healthy = when {
+            phase != TvVpnPhase.CONNECTED && failed != null -> false
+            phase != TvVpnPhase.CONNECTED -> null
+            healthJob?.isActive == true -> null
+            result != null -> result.available
+            else -> null
+        }
         val statusCards=mutableListOf<Any>(TvConnectionCard(STATUS,
             activeName.ifBlank {selectedName.ifBlank {getString(R.string.tv_no_selection)}},
             getString(R.string.diagnostic_sent,if(statsAt==0L)getString(R.string.diagnostic_stats_waiting) else bytes(stats.txTotal)),
-            getString(R.string.diagnostic_received,if(statsAt==0L)getString(R.string.diagnostic_stats_waiting) else bytes(stats.rxTotal)),short),
+            getString(R.string.diagnostic_received,if(statsAt==0L)getString(R.string.diagnostic_stats_waiting) else bytes(stats.rxTotal)),short,healthy),
             TvQualityCard(DIAGNOSTICS,getString(R.string.diagnostic_title),short,
                 result?.let {getString(R.string.tv_quality_age,((System.currentTimeMillis()-it.attemptedAt).coerceAtLeast(0)/1000))}
                     ?:getString(R.string.diagnostic_unchecked_short),
-                if(statsAt==0L)getString(R.string.diagnostic_stats_waiting) else getString(R.string.tv_quality_rates,bytes(stats.txRateProxy),bytes(stats.rxRateProxy))))
+                if(statsAt==0L)getString(R.string.diagnostic_stats_waiting) else getString(R.string.tv_quality_rates,bytes(stats.txRateProxy),bytes(stats.rxRateProxy)),healthy))
         // Second tile: every address clients may enter, and only while the proxy can work.
         if (phase == TvVpnPhase.CONNECTED && DataStore.allowAccess) {
             currentLanEntries().takeIf { it.isNotEmpty() }?.let { entries ->
                 statusCards.add(1, TvLanProxyCard(LAN_PROXY, entries, DataStore.mixedPort))
             }
         }
-        if (phase == TvVpnPhase.CONNECTED) statusCards.add(TvAction(YOUTUBE, getString(R.string.tv_youtube), getString(R.string.tv_youtube_hint), R.drawable.ic_baseline_more_vert_24))
+        if (phase == TvVpnPhase.CONNECTED) statusCards.add(TvAction(YOUTUBE, getString(R.string.tv_youtube), getString(R.string.tv_youtube_hint), R.drawable.ic_baseline_tv_24))
         val failoverOrder = TvAutoFailoverPreferences.fallbackOrder
+        val failoverEnabled = TvAutoFailoverPreferences.enabled
         statusCards.add(TvAction(AUTO_FAILOVER,
-            getString(if (TvAutoFailoverPreferences.enabled) R.string.tv_auto_failover_on else R.string.tv_auto_failover_off),
+            getString(if (failoverEnabled) R.string.tv_auto_failover_on else R.string.tv_auto_failover_off),
             if (failoverOrder.isEmpty()) getString(R.string.tv_auto_failover_hint_empty)
             else getString(R.string.tv_auto_failover_hint_count, failoverOrder.size),
-            R.drawable.ic_remote_groups))
+            R.drawable.ic_remote_groups,
+            highlighted = failoverEnabled,
+            iconTint = if (failoverEnabled) android.graphics.Color.rgb(56, 189, 248) else null))
+        statusCards.add(TvAction(YOUTUBE_RESTART, getString(R.string.tv_youtube_restart), getString(R.string.tv_youtube_restart_hint), R.drawable.ic_baseline_refresh_24))
         connectionAdapter.setItems(statusCards, diff)
     }
     private fun showAutoFailover() = launchWork {
@@ -570,6 +597,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
     private fun groupSortLabel(order: Int): Int = when (order) {
         GroupOrder.BY_NAME -> R.string.tv_group_sort_name
         GroupOrder.BY_DELAY -> R.string.tv_group_sort_delay
+        GroupOrder.BY_QUALITY -> R.string.tv_group_sort_quality
         else -> R.string.tv_group_sort_origin
     }
     private fun applyGroupSort(group: ProxyGroup, order: Int) = launchWork {
@@ -712,6 +740,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         FULL_TOOLS -> showAllFunctions()
         HOME -> openHome()
         YOUTUBE -> openYoutube()
+        YOUTUBE_RESTART -> restartYoutube()
         RESTART_APP -> io.nekohasekai.sagernet.ui.AppLifecycleActions.confirm(requireActivity(), true)
         CLOSE_APP -> io.nekohasekai.sagernet.ui.AppLifecycleActions.confirm(requireActivity(), false)
         STATUS -> showConnectionDiagnostics()
@@ -733,10 +762,10 @@ class MainBrowseFragment : BrowseSupportFragment() {
         else if (DataStore.selectedProxy > 0) openProfileActions(DataStore.selectedProxy)
         else showImportMethods()
     }
-    private fun execute(command: TvVpnCommand) {
+    private fun execute(command: TvVpnCommand, bypassDebounce: Boolean = false) {
         if (command == TvVpnCommand.NONE) { toast(if (DataStore.selectedProxy == 0L) R.string.tv_choose_profile else if (phase == TvVpnPhase.CONNECTED && DataStore.selectedProxy == activeProfileId()) R.string.tv_connected else R.string.tv_wait); return }
         val now = SystemClock.elapsedRealtime()
-        if (now - lastCommand < 750) return
+        if (!bypassDebounce && now - lastCommand < 750) return
         lastCommand = now
         when (command) {
             TvVpnCommand.START -> connect.launch(null)
@@ -819,7 +848,13 @@ class MainBrowseFragment : BrowseSupportFragment() {
         options.add(R.string.tv_connect_profile to {
             if (TvInteractionPolicy.canSelect(phase)) { selectProfile(id); execute(TvInteractionPolicy.connectOnly(phase, id, activeProfileId(), serviceReady)) } else toast(R.string.tv_wait)
         })
-        options.add(R.string.tv_details to { show(AlertDialog.Builder(requireContext()).setTitle(entity.displayName()).setMessage("${entity.displayType()}\n${entity.requireBean().serverAddress}:${entity.requireBean().serverPort}").setPositiveButton(android.R.string.ok, null)) })
+        options.add(R.string.tv_details to {
+            val qualitySummary = ProfileQualityStore.formatSummary(requireContext(), entity)
+            show(AlertDialog.Builder(requireContext())
+                .setTitle(entity.displayName())
+                .setMessage("${entity.displayType()}\n${entity.requireBean().serverAddress}:${entity.requireBean().serverPort}\n\n$qualitySummary")
+                .setPositiveButton(android.R.string.ok, null))
+        })
         options.add(R.string.edit to {
             if (TvInteractionPolicy.canMutate(id, activeProfileId(), phase)) {
                 val subscription = groups.firstOrNull { it.id == entity.groupId }?.type == GroupType.SUBSCRIPTION
@@ -946,9 +981,26 @@ class MainBrowseFragment : BrowseSupportFragment() {
         // success that proved stable.
     }
     private fun maybeAutoCheck() {
-        if(view==null||!isResumed)return
+        if (view == null || !isResumed) return
         syncHealthSession()
-        if(phase==TvVpnPhase.CONNECTED&&serviceReady&&healthJob?.isActive!=true) testActiveConnection(true)
+        val activeId = activeProfileId()
+        if (phase == TvVpnPhase.CONNECTED && serviceReady && healthResult == null && activeId > 0L) {
+            val saved = io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnosticJournal.read(activeId)
+            if (saved != null &&
+                saved.stage == io.nekohasekai.sagernet.ui.diagnostics.DiagnosticStage.URL_TEST &&
+                System.currentTimeMillis() - saved.at <= 15_000L
+            ) {
+                val restored = io.nekohasekai.sagernet.group.ConnectionTestResult(
+                    profileId = activeId,
+                    attemptedAt = saved.at,
+                    elapsedMs = saved.elapsed ?: -1,
+                    category = saved.category
+                )
+                healthResult = restored
+                health = io.nekohasekai.sagernet.group.ConnectionTestPresentation.summary(requireContext(), restored)
+                refreshConnectionCards()
+            }
+        }
     }
     private fun runExtendedDiagnostics() {
         if(view==null||!isResumed||extendedJob?.isActive==true||DataStore.runningTest){toast(R.string.tv_wait);return}
@@ -1018,11 +1070,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
                     healthResult=result
                     saveCheckResult(result)
                     io.nekohasekai.sagernet.group.ConnectionTestPresentation.save(result)
-                    if(result.available&&TvAutoFailoverPolicy.shouldResetChainOnSuccess(
-                            SystemClock.elapsedRealtime(),failoverLastSwitchAt))resetFailoverChain()
                     health=io.nekohasekai.sagernet.group.ConnectionTestPresentation.summary(requireContext(),result)
-                    // Automatic checks are inline: never steal focus or require an error OK click.
-                    if(automatic)maybeAutoFailover(result)
                     if(!automatic&&isResumed) {
                         checkDialog?.dismiss();checkDialog=null
                         showConnectionDiagnostics()
@@ -1035,7 +1083,6 @@ class MainBrowseFragment : BrowseSupportFragment() {
                         io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(error))
                     healthResult=result;saveCheckResult(result);io.nekohasekai.sagernet.group.ConnectionTestPresentation.save(result)
                     health=io.nekohasekai.sagernet.group.ConnectionTestPresentation.summary(requireContext(),result)
-                    if(automatic)maybeAutoFailover(result)
                 }
             } finally {
                 ticker.cancel();checkStartedAt=0L;checkProgress=null
@@ -1046,57 +1093,14 @@ class MainBrowseFragment : BrowseSupportFragment() {
         refreshConnectionCards()
     }
     /**
-     * Opt-in only: after an automatic URL check failed, walk the user-ordered fallback list and
-     * switch to the next profile that has not failed in this chain yet. Rotation replaces the old
-     * "lowest saved ping" rule, which kept returning the profile that had just failed and made two
-     * profiles swap forever. Manual selection always wins; cooldown and a per-chain cap stop
-     * reconnect loops, and trust/transport problems are not "fixed" by switching profiles.
+     * Auto-failover state lives in :bg ([BaseService]) so the 10-second confirmed probe cycle runs
+     * identically in foreground UI and background apps; UI edits and manual choices reset it via AIDL.
      */
     private fun resetFailoverChain() {
-        failoverJob?.cancel();failoverJob=null
-        failoverTried.clear();failoverExhaustedNotified=false
-        failoverSwitches=0;failoverCooldownUntil=0L;failoverLastSwitchAt=0L
-    }
-    private fun maybeAutoFailover(failed: io.nekohasekai.sagernet.group.ConnectionTestResult) {
-        if(failed.available||!TvAutoFailoverPreferences.enabled)return
-        if(failed.category==null||failed.category in FAILOVER_BLOCKED)return
-        val order=TvAutoFailoverPreferences.fallbackOrder
-        if(order.isEmpty())return
-        // The failed profile stays excluded for the rest of this chain: retrying it because of
-        // a stale saved ping is what made two profiles swap places forever.
-        failoverTried+=failed.profileId
-        val state=TvFailoverState(enabled=true,fallbackOrder=order,
-            cooldownUntilMs=failoverCooldownUntil,switchesThisSession=failoverSwitches,
-            maxSwitchesPerSession=order.size,triedIds=failoverTried.toList())
-        // Only one switch may be in flight: a newer failure supersedes a pending one, and the
-        // job stays cancellable so that disabling the mode or picking a profile stops it.
-        failoverJob?.cancel()
-        failoverJob=launchWorkJob {
-            val choice=TvAutoFailoverPolicy.selectNextFallback(order,failed.profileId,failoverTried)
-            if(choice==null){
-                if(!failoverExhaustedNotified){failoverExhaustedNotified=true;toast(R.string.tv_auto_failover_exhausted)}
-                return@launchWorkJob
+        launchWork {
+            withContext(Dispatchers.IO) {
+                runCatching { connection.service?.resetFailoverChain() }
             }
-            // The cooldown is measured from the previous switch, while the next health check may
-            // finish earlier: wait it out instead of silently dropping the next profile.
-            val waitUntil=failoverCooldownUntil-SystemClock.elapsedRealtime()
-            if(waitUntil>0)delay(waitUntil)
-            // The wait can be long: the user may have turned the mode off or edited the list in
-            // the meantime, so the decision is re-checked against the live settings.
-            if(!TvAutoFailoverPolicy.isCandidateStillAllowed(TvAutoFailoverPreferences.enabled,
-                    TvAutoFailoverPreferences.fallbackOrder,choice))return@launchWorkJob
-            val now=SystemClock.elapsedRealtime()
-            if(TvAutoFailoverPolicy.decide(currentHealthy=false,state=state,candidateId=choice,nowMs=now).action!=TvFailoverAction.SWITCH_TO)return@launchWorkJob
-            if(phase!=TvVpnPhase.CONNECTED||activeProfileId()!=failed.profileId||!serviceReady)return@launchWorkJob
-            val command=TvInteractionPolicy.primary(phase,choice,activeProfileId(),serviceReady)
-            if(command==TvVpnCommand.NONE)return@launchWorkJob
-            val all=withContext(Dispatchers.IO){SagerDatabase.proxyDao.getAll()}
-            val next=TvAutoFailoverPolicy.applySwitch(state,choice,now)
-            failoverSwitches=next.switchesThisSession;failoverCooldownUntil=next.cooldownUntilMs
-            failoverTried+=choice;failoverLastSwitchAt=now
-            selectProfile(choice)
-            toast(getString(R.string.tv_auto_failover_switched,all.firstOrNull {it.id==choice}?.displayName().orEmpty()))
-            execute(command)
         }
     }
     private fun checkingLabel()=getString(R.string.diagnostic_check_progress,
@@ -1115,13 +1119,36 @@ class MainBrowseFragment : BrowseSupportFragment() {
         try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: android.content.ActivityNotFoundException) { requireActivity().moveTaskToBack(true) }
     }
-    internal fun openYoutube() {
+    private fun findYoutubeIntent(): Intent? {
         val pm = requireContext().packageManager
-        val intent = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
+        return listOf("com.google.android.youtube.tv", "com.google.android.youtube")
             .firstNotNullOfOrNull { pm.getLeanbackLaunchIntentForPackage(it) ?: pm.getLaunchIntentForPackage(it) }
-        if (intent == null) { toast(R.string.tv_youtube_missing); return }
+    }
+    internal fun openYoutube() {
+        val intent = findYoutubeIntent() ?: run { toast(R.string.tv_youtube_missing); return }
         try { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: android.content.ActivityNotFoundException) { toast(R.string.tv_youtube_missing) }
+    }
+    internal fun restartYoutube() {
+        val intent = findYoutubeIntent() ?: run { toast(R.string.tv_youtube_missing); return }
+        toast(R.string.tv_youtube_restarting)
+        launchWork {
+            withContext(Dispatchers.IO) {
+                val am = requireContext().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                listOf("com.google.android.youtube.tv", "com.google.android.youtube").forEach { pkg ->
+                    runCatching { am?.killBackgroundProcesses(pkg) }
+                }
+            }
+            delay(250)
+            intent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+            )
+            try { startActivity(intent) }
+            catch (_: android.content.ActivityNotFoundException) { toast(R.string.tv_youtube_missing) }
+        }
     }
     private fun openFullScreen(destination: Int) {
         startActivity(Intent(requireContext(), MainActivity::class.java).putExtra("tv_tools", true).putExtra("tv_destination", destination))
@@ -1197,12 +1224,17 @@ class MainBrowseFragment : BrowseSupportFragment() {
                 withTimeout(TvGroupQuality.GROUP_LIMIT_MS) {
                     for(profile in targets) {
                         ensureActive()
-                        if(SagerNet.underlyingNetwork!=network)throw GroupQualityFailure(io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED)
+                        if(SagerNet.underlyingNetwork==null) {
+                            withTimeoutOrNull(2000L) {
+                                while(SagerNet.underlyingNetwork==null)delay(50)
+                            }
+                        }
                         var quality: TvQualityResult?=null
                         val outcome=(qualityWorkerOverride ?: qualityWorker).check(profile.id,TvGroupQuality.PROFILE_LIMIT_MS) {
                             runBlocking {
                                 var tcp: Int?=null
-                                if(profile.requireBean().canTCPing()&&!cancelled.get()) {
+                                // Unprotected SocketFactory calls fail inside an active VPN; TestInstance bypasses VPN via protect_path.
+                                if(phase!=TvVpnPhase.CONNECTED&&profile.requireBean().canTCPing()&&!cancelled.get()) {
                                     withContext(Dispatchers.Main){step=getString(R.string.tv_test_tcp)}
                                     tcp=try {qualityTcpProbe(profile)}catch(_: Exception){null}
                                 }
@@ -1211,20 +1243,33 @@ class MainBrowseFragment : BrowseSupportFragment() {
                                 repeat(TvGroupQuality.SAMPLES){index->
                                     if(cancelled.get())throw CancellationException()
                                     withContext(Dispatchers.Main){step=getString(R.string.tv_quality_sample,index+1,TvGroupQuality.SAMPLES)}
-                                    try {samples.add(qualityUrlProbe(profile))}
-                                    catch(error: Exception){
+                                    try {
+                                        val rtt = qualityUrlProbe(profile)
+                                        samples.add(rtt)
+                                        ProfileQualityStore.recordProbeResult(profile.id, available = true, latencyMs = rtt, tcpMs = tcp)
+                                    } catch(error: Exception){
                                         if(error is CancellationException)throw error
-                                        samples.add(-1);failure=io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(error)
+                                        samples.add(-1)
+                                        failure=io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(error)
+                                        ProfileQualityStore.recordProbeResult(profile.id, available = false, latencyMs = -1, tcpMs = tcp, failureCategory = failure?.name)
                                     }
                                 }
-                                quality=TvQualityResult(profile.id,samples,tcp,failure,System.currentTimeMillis())
+                                val q=TvQualityResult(profile.id,samples,tcp,failure,System.currentTimeMillis())
+                                if (q.successes > 0) {
+                                    ProfileQualityStore.recordProbeResult(profile.id, available = true, latencyMs = q.medianMs, spreadMs = q.spreadMs, tcpMs = tcp)
+                                }
+                                quality=q
                                 io.nekohasekai.sagernet.group.ConnectionTestResult(profile.id,System.currentTimeMillis(),0)
                             }
                         }
                         ensureActive()
-                        // No partial sort when the worker timed out or was still occupied.
-                        if(!outcome.available||quality==null)throw GroupQualityFailure(outcome.category?:io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CORE)
-                        results.add(quality!!)
+                        // Per-profile timeouts or core errors record a failure instead of aborting the whole group.
+                        val resolved = if (outcome.available && quality != null) quality!! else {
+                            val failCat = outcome.category ?: io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TIMEOUT
+                            ProfileQualityStore.recordProbeResult(profile.id, available = false, latencyMs = -1, failureCategory = failCat.name)
+                            TvQualityResult(profile.id, List(TvGroupQuality.SAMPLES) { -1 }, null, failCat, System.currentTimeMillis())
+                        }
+                        results.add(resolved)
                     }
                 }
                 ensureActive()
@@ -1234,8 +1279,8 @@ class MainBrowseFragment : BrowseSupportFragment() {
                     SagerDatabase.instance.runInTransaction {
                         val current=SagerDatabase.groupDao.getById(groupId)
                         val fresh=SagerDatabase.proxyDao.getByGroup(groupId)
-                        if(!operationJob.isActive||cancelled.get()||SagerNet.underlyingNetwork!=network||current!=original||
-                            fresh.map {it.id}!=targets.map {it.id}||fresh.any {fingerprints[it.id]!=fingerprint(it)||it.userOrder!=targets.first {t->t.id==it.id}.userOrder})return@runInTransaction
+                        if(!operationJob.isActive||cancelled.get()||current!=original||
+                            fresh.map {it.id}!=targets.map {it.id}||fresh.any {fingerprints[it.id]!=fingerprint(it)})return@runInTransaction
                         ranked.forEachIndexed {index,result->
                             val entity=fresh.first {it.id==result.id}
                             entity.userOrder=(index+1).toLong();entity.status=if(result.successes>0)1 else 2
@@ -1243,7 +1288,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
                             entity.error=if(result.successes==TvGroupQuality.SAMPLES)null else result.failure?.code
                             SagerDatabase.proxyDao.updateProxy(entity)
                         }
-                        current!!.order=GroupOrder.ORIGIN;SagerDatabase.groupDao.updateGroup(current);saved=true
+                        current!!.order=GroupOrder.BY_QUALITY;SagerDatabase.groupDao.updateGroup(current);saved=true
                     }
                     if(saved)GroupManager.postReload(groupId)
                     saved
@@ -1284,9 +1329,21 @@ class MainBrowseFragment : BrowseSupportFragment() {
                         semaphore.acquire()
                         try {
                             profile.error = null
-                            try { profile.ping = if (url) TvDiagnostics.url(profile) else TvDiagnostics.tcp(profile); ensureActive(); profile.status = 1; passed++ }
-                            catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) { profile.status = 2; profile.ping = 0; profile.error = getString(R.string.tv_test_unavailable); failed++ }
+                            try {
+                                profile.ping = if (url) TvDiagnostics.url(profile) else TvDiagnostics.tcp(profile)
+                                ensureActive()
+                                profile.status = 1
+                                passed++
+                                if (url) ProfileQualityStore.recordProbeResult(profile.id, available = true, latencyMs = profile.ping)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (err: Exception) {
+                                profile.status = 2
+                                profile.ping = 0
+                                profile.error = getString(R.string.tv_test_unavailable)
+                                failed++
+                                if (url) ProfileQualityStore.recordProbeResult(profile.id, available = false, latencyMs = -1, failureCategory = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(err).name)
+                            }
                             withContext(Dispatchers.IO) { ProfileManager.updateProfile(profile) }
                             done++
                             progress.setMessage(getString(R.string.tv_test_progress, done, targets.size, passed, failed))

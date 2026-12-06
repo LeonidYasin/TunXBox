@@ -34,6 +34,10 @@ data class TvFailoverState(
 
 object TvAutoFailoverPolicy {
     const val DEFAULT_COOLDOWN_MS: Long = 30_000L
+    const val DEFAULT_MONITOR_COOLDOWN_MS: Long = 15_000L
+    const val DEFAULT_CHECK_INTERVAL_MS: Long = 10_000L
+    const val DEFAULT_CONFIRMATION_MS: Long = 10_000L
+    const val INITIAL_CHECK_DELAY_MS: Long = 2_000L
 
     /**
      * A single successful check right after a switch proves almost nothing: the profile may pass
@@ -96,4 +100,53 @@ object TvAutoFailoverPolicy {
             switchesThisSession = state.switchesThisSession + 1,
             triedIds = (state.triedIds + candidateId).distinct(),
         )
+}
+
+data class TvFailoverHealthEvaluation(
+    val confirmedFailure: Boolean,
+    val resetStableChain: Boolean,
+)
+
+/**
+ * Confirms persistent unreachability across two consecutive checks spaced by [confirmationMs]
+ * (10s default) so brief jitter never switches profiles while real outages switch promptly.
+ */
+class TvFailoverHealthTracker {
+    var firstFailureAtMs: Long = 0L
+        private set
+    var consecutiveFailures: Int = 0
+        private set
+
+    fun reset() {
+        firstFailureAtMs = 0L
+        consecutiveFailures = 0
+    }
+
+    fun onResult(
+        available: Boolean,
+        category: io.nekohasekai.sagernet.group.SubscriptionFailureCategory?,
+        nowMs: Long,
+        lastSwitchAtMs: Long,
+        confirmationMs: Long = TvAutoFailoverPolicy.DEFAULT_CONFIRMATION_MS,
+        stableMs: Long = TvAutoFailoverPolicy.STABLE_CONNECTION_MS,
+    ): TvFailoverHealthEvaluation {
+        if (available) {
+            reset()
+            return TvFailoverHealthEvaluation(
+                confirmedFailure = false,
+                resetStableChain = TvAutoFailoverPolicy.shouldResetChainOnSuccess(nowMs, lastSwitchAtMs, stableMs),
+            )
+        }
+        if (category == io.nekohasekai.sagernet.group.SubscriptionFailureCategory.BUSY ||
+            category == io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED
+        ) {
+            return TvFailoverHealthEvaluation(confirmedFailure = false, resetStableChain = false)
+        }
+        if (consecutiveFailures == 0) {
+            firstFailureAtMs = nowMs
+        }
+        consecutiveFailures += 1
+        val confirmed = consecutiveFailures >= 2 && (nowMs - firstFailureAtMs) >= confirmationMs
+        return TvFailoverHealthEvaluation(confirmedFailure = confirmed, resetStableChain = false)
+    }
 }

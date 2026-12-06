@@ -126,6 +126,9 @@
                         <item
                             android:id="@+id/action_order_by_delay"
                             android:title="@string/group_order_by_delay" />
+                        <item
+                            android:id="@+id/action_order_by_quality"
+                            android:title="@string/tv_group_sort_quality" />
                     </group>
                 </menu>
             </item>

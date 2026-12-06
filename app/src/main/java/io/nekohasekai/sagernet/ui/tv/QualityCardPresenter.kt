@@ -37,7 +37,13 @@ class QualityCardPresenter: Presenter() {
     override fun onBindViewHolder(holder: ViewHolder,item: Any?) {
         val h=holder as Holder;val c=item as TvQualityCard
         val text=listOf(c.title,c.result,c.age,c.traffic)
-        h.lines.zip(text).forEach {(v,t)->v.text=t};h.view.contentDescription=text.joinToString(". ")
+        h.lines.zip(text).forEach {(v,t)->v.text=t}
+        h.lines.getOrNull(1)?.setTextColor(when (c.healthy) {
+            true -> Color.rgb(74, 222, 128)
+            false -> Color.rgb(248, 113, 113)
+            null -> Color.WHITE
+        })
+        h.view.contentDescription=text.joinToString(". ")
     }
     override fun onUnbindViewHolder(holder: ViewHolder) {}
 }

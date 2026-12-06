@@ -467,6 +467,10 @@ class EmulatorSmokeTest {
                             return io.nekohasekai.sagernet.group.ConnectionTestResult(77,System.currentTimeMillis(),1).encode()
                         } finally {finished.countDown()}
                     }
+                    override fun getDiagnosticSnapshotJson()="{}"
+                    override fun getRecentCoreLogsJson(maxLines: Int)="[]"
+                    override fun resetUpstreamConnections() {}
+                    override fun resetFailoverChain() {}
                 }
                 browse.javaClass.getDeclaredMethod("testActiveConnection",Boolean::class.javaPrimitiveType).apply {isAccessible=true}.invoke(browse,false)
             }
@@ -628,7 +632,15 @@ class EmulatorSmokeTest {
         device.findObject(By.res("android", "button2")).click()
         assertTrue(device.wait(Until.gone(By.res("android", "message")), timeout))
         device.waitForIdle()
-        assertTrue("Full license action must be reachable", scroll.scrollIntoView(UiSelector().text(text(R.string.about_license_full))))
+        var licenseFound = scroll.scrollIntoView(UiSelector().text(text(R.string.about_license_full)))
+        repeat(6) {
+            if (!licenseFound) {
+                scroll.scrollForward()
+                device.pressDPadDown()
+                licenseFound = device.wait(Until.hasObject(By.text(text(R.string.about_license_full))), 500)
+            }
+        }
+        assertTrue("Full license action must be reachable", licenseFound)
         var license: UiObject2? = visibleText(text(R.string.about_license_full))
         repeat(6) { if (license?.isClickable != true) license = license?.parent }
         val licenseAction = requireNotNull(license) { "Full license must have a clickable action row" }

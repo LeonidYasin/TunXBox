@@ -33,7 +33,7 @@ object TvGroupActionCatalog {
 
 /** Profile sorting mirrors the phone group menu; unknown values fall back to the stored order. */
 object TvGroupSort {
-    val orders: List<Int> = listOf(GroupOrder.ORIGIN, GroupOrder.BY_NAME, GroupOrder.BY_DELAY)
+    val orders: List<Int> = listOf(GroupOrder.ORIGIN, GroupOrder.BY_NAME, GroupOrder.BY_DELAY, GroupOrder.BY_QUALITY)
 
     fun indexOf(current: Int): Int = orders.indexOf(current).takeIf { it >= 0 } ?: 0
 

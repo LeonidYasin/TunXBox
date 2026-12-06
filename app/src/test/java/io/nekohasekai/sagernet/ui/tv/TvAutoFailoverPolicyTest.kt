@@ -128,4 +128,83 @@ class TvAutoFailoverPolicyTest {
         val tried = linkedSetOf(2L, 3L, 4L)
         assertEquals(null, TvAutoFailoverPolicy.selectNextFallback(order, currentId = 4L, triedIds = tried))
     }
+
+    @Test fun singleFailureStarts10sGraceWindowWithoutImmediateSwitch() {
+        val tracker = TvFailoverHealthTracker()
+        val first = tracker.onResult(
+            available = false,
+            category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TIMEOUT,
+            nowMs = now,
+            lastSwitchAtMs = 0L,
+        )
+        assertFalse(first.confirmedFailure)
+        assertEquals(1, tracker.consecutiveFailures)
+        assertEquals(now, tracker.firstFailureAtMs)
+    }
+
+    @Test fun recoveryWithin10SecondsClearsFailureWindow() {
+        val tracker = TvFailoverHealthTracker()
+        tracker.onResult(
+            available = false,
+            category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TIMEOUT,
+            nowMs = now,
+            lastSwitchAtMs = 0L,
+        )
+        val recovered = tracker.onResult(
+            available = true,
+            category = null,
+            nowMs = now + 9_000L,
+            lastSwitchAtMs = 0L,
+        )
+        assertFalse(recovered.confirmedFailure)
+        assertEquals(0, tracker.consecutiveFailures)
+        assertEquals(0L, tracker.firstFailureAtMs)
+    }
+
+    @Test fun failurePersistingAt10SecondsConfirmsFailover() {
+        val tracker = TvFailoverHealthTracker()
+        assertFalse(
+            tracker.onResult(
+                available = false,
+                category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.REALITY,
+                nowMs = now,
+                lastSwitchAtMs = 0L,
+            ).confirmedFailure
+        )
+        assertFalse(
+            tracker.onResult(
+                available = false,
+                category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.REALITY,
+                nowMs = now + 5_000L,
+                lastSwitchAtMs = 0L,
+            ).confirmedFailure
+        )
+        assertTrue(
+            tracker.onResult(
+                available = false,
+                category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TIMEOUT,
+                nowMs = now + TvAutoFailoverPolicy.DEFAULT_CONFIRMATION_MS,
+                lastSwitchAtMs = 0L,
+            ).confirmedFailure
+        )
+    }
+
+    @Test fun busyOrChangedErrorsDoNotTriggerOrResetFailureWindow() {
+        val tracker = TvFailoverHealthTracker()
+        tracker.onResult(
+            available = false,
+            category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CLOSED,
+            nowMs = now,
+            lastSwitchAtMs = 0L,
+        )
+        val busy = tracker.onResult(
+            available = false,
+            category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.BUSY,
+            nowMs = now + 10_000L,
+            lastSwitchAtMs = 0L,
+        )
+        assertFalse(busy.confirmedFailure)
+        assertEquals(1, tracker.consecutiveFailures)
+        assertEquals(now, tracker.firstFailureAtMs)
+    }
 }

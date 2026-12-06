@@ -16,6 +16,7 @@
     <string name="tv_group_sort_origin">Порядок из подписки</string>
     <string name="tv_group_sort_name">По имени</string>
     <string name="tv_group_sort_delay">По задержке</string>
+    <string name="tv_group_sort_quality">По качеству (стабильность, скорость, пинг)</string>
     <string name="tv_group_sort_applied">Сортировка: %1$s</string>
     <string name="tv_group_header_collapsed">%1$s · свернуто</string>
     <string name="tv_group_rename_title">Переименовать группу</string>

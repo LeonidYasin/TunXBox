@@ -82,6 +82,7 @@ class SagerNet : Application(),
             Theme.apply(this)
             Theme.applyNightTheme()
             runOnDefaultDispatcher {
+                io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.ensureInitialized(this@SagerNet)
                 DefaultNetworkListener.start(this) {
                     underlyingNetwork = it
                 }

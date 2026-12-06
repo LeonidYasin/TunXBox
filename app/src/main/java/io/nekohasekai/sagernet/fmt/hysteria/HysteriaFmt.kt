@@ -296,7 +296,7 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                 recv_window_conn = bean.streamReceiveWindow.toLong()
             }
             if (bean.connectionReceiveWindow > 0) {
-                recv_window_conn = bean.connectionReceiveWindow.toLong()
+                recv_window = bean.connectionReceiveWindow.toLong()
             }
             tls = SingBoxOptions.OutboundTLSOptions().apply {
                 if (bean.sni.isNotBlank()) {
@@ -352,17 +352,20 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
             }
         }
 
-        else -> error("error_version $bean.protocolVersion")
+        else -> error("error_version ${bean.protocolVersion}")
     }
 }
 
 fun hopPortsToSingboxList(s: String): List<String> {
-    return s.split(",").mapNotNull {
-        val pRange = it.replace("-", ":")
-        if (pRange.split(":").size == 2) {
-            pRange
-        } else {
-            null
+    return s.split(",").mapNotNull { raw ->
+        val token = raw.trim()
+        if (token.isEmpty()) return@mapNotNull null
+        val pRange = token.replace("-", ":")
+        val parts = pRange.split(":")
+        when {
+            parts.size == 2 && parts[0].toIntOrNull() != null && parts[1].toIntOrNull() != null -> pRange
+            parts.size == 1 && token.toIntOrNull() != null -> "$token:$token"
+            else -> null
         }
     }
 }

@@ -177,8 +177,16 @@ fun Project.setupApp() {
     val sourceCommit = gitValue("rev-parse", "HEAD").takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: "unknown"
     require(System.getenv("CI") != "true" || sourceCommit != "unknown") { "CI requires actual checkout SHA" }
     val sourceRef = gitValue("symbolic-ref", "--short", "HEAD").ifBlank { "detached" }
-    val pins = rootProject.file("buildScript/lib/core/get_source_env.sh").readText()
-    fun sourcePin(name: String): String = Regex(name + "=\"([0-9a-f]{40})\"").find(pins)?.groupValues?.get(1) ?: "unknown"
+    val lockFile = rootProject.file("buildScript/sources/lock.json")
+    val lockText = if (lockFile.exists()) lockFile.readText() else ""
+    val legacyPinsFile = rootProject.file("buildScript/lib/core/get_source_env.sh")
+    val legacyPinsText = if (legacyPinsFile.exists()) legacyPinsFile.readText() else ""
+    fun sourcePin(component: String, legacyName: String): String {
+        val lockMatch = Regex("\"" + Regex.escape(component) + "\"\\s*:\\s*\\{[^}]*\"revision\"\\s*:\\s*\"([0-9a-f]{40})\"")
+            .find(lockText)?.groupValues?.get(1)
+        if (lockMatch != null) return lockMatch
+        return Regex(legacyName + "=\"([0-9a-f]{40})\"").find(legacyPinsText)?.groupValues?.get(1) ?: "unknown"
+    }
     val patch = rootProject.file("buildScript/lib/core/reality-hybrid.patch")
     val patchHash = if (patch.exists()) java.security.MessageDigest.getInstance("SHA-256")
         .digest(patch.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) } else "none"
@@ -197,8 +205,8 @@ fun Project.setupApp() {
             buildConfigField("String", "BUILD_RUN_NUMBER", quoted(buildRun))
             buildConfigField("String", "BUILD_RUN_ID", quoted(buildRunId))
             buildConfigField("String", "BUILD_TIME_UTC", quoted(buildTime))
-            buildConfigField("String", "CORE_SOURCE_COMMIT", quoted(sourcePin("COMMIT_SING_BOX")))
-            buildConfigField("String", "LIBNEKO_SOURCE_COMMIT", quoted(sourcePin("COMMIT_LIBNEKO")))
+            buildConfigField("String", "CORE_SOURCE_COMMIT", quoted(sourcePin("sing-box", "COMMIT_SING_BOX")))
+            buildConfigField("String", "LIBNEKO_SOURCE_COMMIT", quoted(sourcePin("libneko", "COMMIT_LIBNEKO")))
             buildConfigField("String", "CORE_PATCH_SHA256", quoted(patchHash))
         }
     }
