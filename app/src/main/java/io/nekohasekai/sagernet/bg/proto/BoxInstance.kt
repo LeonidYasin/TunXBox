@@ -201,6 +201,32 @@ abstract class BoxInstance(
             }
         }
 
+        if (config.byeDpiServices.isNotEmpty()) {
+            val exe = File(SagerNet.application.applicationInfo.nativeLibraryDir, "libbyedpi.so")
+            if (!exe.canExecute()) {
+                throw IllegalStateException("ByeDPI binary not available: ${exe.absolutePath}")
+            }
+            val useProtect = this is ProxyInstance || (
+                DataStore.serviceState.started &&
+                    File(SagerNet.application.noBackupFilesDir, "protect_path").exists()
+                )
+            for (spec in config.byeDpiServices) {
+                val commands = mutableListOf(
+                    exe.absolutePath,
+                    "-i",
+                    "127.0.0.1",
+                    "-p",
+                    spec.port.toString(),
+                )
+                if (useProtect) {
+                    commands.add("--protect-path")
+                    commands.add("protect_path")
+                }
+                commands.addAll(spec.args)
+                processes.start(commands)
+            }
+        }
+
         box.start()
     }
 

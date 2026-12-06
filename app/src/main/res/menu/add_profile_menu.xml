@@ -107,6 +107,12 @@
                 android:id="@+id/action_connection_auto_check"
                 android:title="@string/tv_group_action_auto_check" />
             <item
+                android:id="@+id/action_byedpi_group_tune"
+                android:title="@string/byedpi_group_tune_action" />
+            <item
+                android:id="@+id/action_byedpi_create_standalone"
+                android:title="@string/byedpi_create_standalone" />
+            <item
                 android:id="@+id/action_connection_tcp_ping"
                 android:title="@string/connection_test_tcp_ping" />
             <item

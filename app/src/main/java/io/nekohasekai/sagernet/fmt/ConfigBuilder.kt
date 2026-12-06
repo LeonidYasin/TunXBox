@@ -3,6 +3,10 @@ package io.nekohasekai.sagernet.fmt
 import android.widget.Toast
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.bg.VpnService
+import io.nekohasekai.sagernet.byedpi.ByeDpiPreset
+import io.nekohasekai.sagernet.byedpi.ByeDpiPresets
+import io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore
+import io.nekohasekai.sagernet.byedpi.ByeDpiServiceSpec
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
@@ -55,12 +59,16 @@ class ConfigBuildResult(
     var trafficMap: Map<String, List<ProxyEntity>>,
     var profileTagMap: Map<Long, String>,
     val selectorGroupId: Long,
+    val byeDpiServices: List<ByeDpiServiceSpec> = emptyList(),
 ) {
     data class IndexEntity(var chain: LinkedHashMap<Int, ProxyEntity>)
 }
 
 fun buildConfig(
-    proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false
+    proxy: ProxyEntity,
+    forTest: Boolean = false,
+    forExport: Boolean = false,
+    byeDpiOverridePresetId: String? = null,
 ): ConfigBuildResult {
 
     if (proxy.type == TYPE_CONFIG) {
@@ -143,6 +151,8 @@ fun buildConfig(
     val needSniff = DataStore.trafficSniffing > 0
     val needSniffOverride = DataStore.trafficSniffing == 2
     val externalIndexMap = ArrayList<IndexEntity>()
+    val byeDpiServices = LinkedHashMap<String, ByeDpiServiceSpec>()
+    val byeDpiDetourTags = LinkedHashMap<String, String>()
     val ipv6Mode = if (forTest) IPv6Mode.ENABLE else DataStore.ipv6Mode
 
     fun genDomainStrategy(noAsIs: Boolean): String {
@@ -237,6 +247,30 @@ fun buildConfig(
 
         outbounds = mutableListOf()
 
+        fun ensureByeDpiPort(preset: ByeDpiPreset): Int {
+            return byeDpiServices.getOrPut(preset.id) {
+                ByeDpiServiceSpec(
+                    port = mkPort(),
+                    presetId = preset.id,
+                    args = preset.args,
+                )
+            }.port
+        }
+
+        fun ensureByeDpiDetourOutbound(preset: ByeDpiPreset): String {
+            return byeDpiDetourTags.getOrPut(preset.id) {
+                val port = ensureByeDpiPort(preset)
+                val detourTag = "byedpi-${preset.id}-$port"
+                outbounds!!.add(Outbound_SocksOptions().apply {
+                    type = "socks"
+                    tag = detourTag
+                    server = LOCALHOST
+                    server_port = port
+                })
+                detourTag
+            }
+        }
+
         // init routing object
         route = RouteOptions().apply {
             auto_detect_interface = true
@@ -324,9 +358,19 @@ fun buildConfig(
                     globalOutbounds[proxyEntity.id] = tagOut
                 }
 
+                var appliedByeDpiDetour = false
                 if (proxyEntity.needExternal()) { // externel outbound
                     val localPort = mkPort()
                     externalChainMap[localPort] = proxyEntity
+                    currentOutbound = Outbound_SocksOptions().apply {
+                        type = "socks"
+                        server = LOCALHOST
+                        server_port = localPort
+                    }
+                } else if (index == profileList.lastIndex && ByeDpiPresets.isStandaloneByeDpiBean(bean) && !forExport) {
+                    val preset = ByeDpiProfileStore.resolveEffectivePreset(entity, bean, byeDpiOverridePresetId)
+                        ?: ByeDpiPresets.defaultStandalonePreset()
+                    val localPort = ensureByeDpiPort(preset)
                     currentOutbound = Outbound_SocksOptions().apply {
                         type = "socks"
                         server = LOCALHOST
@@ -376,6 +420,19 @@ fun buildConfig(
                             currentOutbound._hack_config_map["multiplex"] = muxObj.asMap()
                         }
                     }
+
+                    if (index == profileList.lastIndex && !forExport && ByeDpiPresets.supportsByeDpiBean(bean)) {
+                        val preset = ByeDpiProfileStore.resolveEffectivePreset(entity, bean, byeDpiOverridePresetId)
+                            ?: if (entity.id != proxyEntity.id) {
+                                ByeDpiProfileStore.resolveEffectivePreset(proxyEntity, bean, byeDpiOverridePresetId)
+                            } else {
+                                null
+                            }
+                        if (preset != null) {
+                            currentOutbound._hack_config_map["detour"] = ensureByeDpiDetourOutbound(preset)
+                            appliedByeDpiDetour = true
+                        }
+                    }
                 }
 
                 // internal & external
@@ -396,8 +453,11 @@ fun buildConfig(
                             domainListDNSDirectForce.add("full:$serverAddress")
                         }
                     }
-                    _hack_config_map["domain_strategy"] =
-                        if (forTest) "" else defaultServerDomainStrategy
+                    _hack_config_map["domain_strategy"] = when {
+                        appliedByeDpiDetour -> defaultServerDomainStrategy.ifEmpty { "prefer_ipv4" }
+                        forTest -> ""
+                        else -> defaultServerDomainStrategy
+                    }
 
                     _hack_config_map["tag"] = tagOut
 
@@ -748,7 +808,8 @@ fun buildConfig(
             proxy.id,
             trafficMap,
             tagMap,
-            if (buildSelector) group.id else -1L
+            if (buildSelector) group.id else -1L,
+            byeDpiServices.values.toList(),
         )
     }
 

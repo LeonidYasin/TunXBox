@@ -8,14 +8,14 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **907**.
+Всего tracked файлов: **914**.
 
 | Раздел | Файлов |
 |---|---|
 | `.github` | 12 |
 | `app` | 12 |
 | `app/src/androidTest` | 1 |
-| `app/src/main` | 16 |
+| `app/src/main` | 17 |
 | `app/src/main/java/com/github/shadowsocks/plugin` | 2 |
 | `app/src/main/java/io/nekohasekai/sagernet/BootReceiver.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/Constants.kt` | 1 |
@@ -34,6 +34,10 @@
 | `app/src/main/java/io/nekohasekai/sagernet/bg/TileService.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/VpnService.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/proto` | 7 |
+| `app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiAutoTuner.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresets.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiProfileStore.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiUiHelper.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/database/DataStore.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/database/GroupManager.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/database/ParcelizeBridge.java` | 1 |
@@ -207,8 +211,8 @@
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 39 |
-| `buildScript` | 51 |
+| `app/src/test` | 40 |
+| `buildScript` | 52 |
 | `buildSrc` | 2 |
 | `docs` | 49 |
 | `fastlane` | 8 |
@@ -265,6 +269,7 @@
 - [`app/src/main/assets/README.md`](../../app/src/main/assets/README.md)
 - [`app/src/main/assets/diagnostic-mcp.html`](../../app/src/main/assets/diagnostic-mcp.html)
 - [`app/src/main/assets/proxy_packagename.txt`](../../app/src/main/assets/proxy_packagename.txt)
+- [`app/src/main/assets/third-party/byedpi-LICENSE.txt`](../../app/src/main/assets/third-party/byedpi-LICENSE.txt)
 - [`app/src/main/assets/third-party/jetbrains-mono-LICENSE.txt`](../../app/src/main/assets/third-party/jetbrains-mono-LICENSE.txt)
 - [`app/src/main/assets/third-party/jetbrains-mono-NOTICE.txt`](../../app/src/main/assets/third-party/jetbrains-mono-NOTICE.txt)
 - [`app/src/main/assets/tv-transfer.html`](../../app/src/main/assets/tv-transfer.html)
@@ -350,6 +355,22 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/bg/proto/TrafficLooper.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/proto/TrafficLooper.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/bg/proto/TrafficUpdater.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/proto/TrafficUpdater.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/bg/proto/UrlTest.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/proto/UrlTest.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiAutoTuner.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiAutoTuner.kt`](../../app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiAutoTuner.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresets.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresets.kt`](../../app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresets.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiProfileStore.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiProfileStore.kt`](../../app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiProfileStore.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiUiHelper.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiUiHelper.kt`](../../app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiUiHelper.kt)
 
 ## app/src/main/java/io/nekohasekai/sagernet/database/DataStore.kt
 
@@ -1445,6 +1466,7 @@
 
 ## app/src/test
 
+- [`app/src/test/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresetsAndTunerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresetsAndTunerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/fmt/v2ray/UnsupportedV2RayTransportTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/fmt/v2ray/UnsupportedV2RayTransportTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/group/BoundedConnectionCheckTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/group/BoundedConnectionCheckTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/group/FailureAndConnectionTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/group/FailureAndConnectionTest.kt)
@@ -1495,6 +1517,7 @@
 - [`buildScript/init/env.sh`](../../buildScript/init/env.sh)
 - [`buildScript/init/env_ndk.sh`](../../buildScript/init/env_ndk.sh)
 - [`buildScript/lib/assets.sh`](../../buildScript/lib/assets.sh)
+- [`buildScript/lib/byedpi.sh`](../../buildScript/lib/byedpi.sh)
 - [`buildScript/lib/core.sh`](../../buildScript/lib/core.sh)
 - [`buildScript/lib/core/apply_reality_hybrid.py`](../../buildScript/lib/core/apply_reality_hybrid.py)
 - [`buildScript/lib/core/build.sh`](../../buildScript/lib/core/build.sh)

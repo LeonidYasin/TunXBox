@@ -387,9 +387,27 @@ class MainBrowseFragment : BrowseSupportFragment() {
                                 )
                                 else -> entries.sortedBy {it.userOrder}
                             }
-                            group.id to ordered.map {entity -> TvProfileCard(entity.id,entity.displayName().orEmpty(),
-                                entity.displayType()+(qualityByProfile[entity.id]?.let {getString(R.string.tv_quality_profile,it.successes,TvGroupQuality.SAMPLES)}?:"")+when(entity.status){1->" · ${entity.ping} ms";2,3->" · ${getString(R.string.tv_test_unavailable)}";else->""},
-                                entity.requireBean().serverAddress.orEmpty(),false,null,group.id)}
+                            group.id to ordered.map { entity ->
+                                val byeBadge = io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.formatStatusLabel(entity.id, entity)
+                                val speedBadge = if (byeBadge == null) {
+                                    qualityHistory[entity.id]?.ewmaRxBps?.let { io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.formatMbpsShort(it) }
+                                } else {
+                                    null
+                                }
+                                val subtitle = buildString {
+                                    append(entity.displayType())
+                                    if (byeBadge != null) append(" · ").append(byeBadge)
+                                    else if (speedBadge != null) append(" · ").append(speedBadge)
+                                    qualityByProfile[entity.id]?.let {
+                                        append(getString(R.string.tv_quality_profile, it.successes, TvGroupQuality.SAMPLES))
+                                    }
+                                    when (entity.status) {
+                                        1 -> append(" · ").append(entity.ping).append(" ms")
+                                        2, 3 -> append(" · ").append(getString(R.string.tv_test_unavailable))
+                                    }
+                                }
+                                TvProfileCard(entity.id, entity.displayName().orEmpty(), subtitle, entity.requireBean().serverAddress.orEmpty(), false, null, group.id)
+                            }
                         }
                         Snapshot(available,cards,ProfileManager.getProfile(DataStore.selectedProxy)?.displayName().orEmpty(),
                             ProfileManager.getProfile(activeProfileId())?.displayName().orEmpty())
@@ -466,7 +484,13 @@ class MainBrowseFragment : BrowseSupportFragment() {
             val collapsed=TvGroupViewPreferences.isCollapsed(g.id)
             val activeProg = explicitQualityProgress?.takeIf { it.groupId == g.id }
                 ?: ProfileQualityBackgroundManager.currentProgress?.takeIf { it.groupId == g.id }
-            val progText = activeProg?.let { getString(R.string.tv_quality_bg_progress, it.completed, it.total) }
+            val progText = activeProg?.let {
+                if (it.stage == "BYEDPI_TUNE") {
+                    getString(R.string.byedpi_bg_progress, it.completed, it.total)
+                } else {
+                    getString(R.string.tv_quality_bg_progress, it.completed, it.total)
+                }
+            }
             val cards=mutableListOf<Any>(TvGroupCard(g.id,g.displayName(),groupProfiles[g.id].orEmpty().size,g.id==DataStore.selectedGroup,collapsed,progText))
             if (!collapsed) {
                 if(groupProfiles[g.id].isNullOrEmpty())cards.add(TvEmptyHint(getString(R.string.tv_empty),g.id))
@@ -933,11 +957,27 @@ class MainBrowseFragment : BrowseSupportFragment() {
             if (TvInteractionPolicy.canSelect(phase)) { selectProfile(id); execute(TvInteractionPolicy.connectOnly(phase, id, activeProfileId(), serviceReady)) } else toast(R.string.tv_wait)
         })
         options.add(R.string.tv_profile_check_now to { checkSingleProfile(entity) })
+        if (io.nekohasekai.sagernet.byedpi.ByeDpiPresets.supportsByeDpiBean(runCatching { entity.requireBean() }.getOrNull())) {
+            options.add(R.string.byedpi_profile_action to {
+                io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.openProfileByeDpiDialog(
+                    activity = requireActivity(),
+                    entity = entity,
+                    isActiveProfile = id == activeProfileId() && phase in setOf(TvVpnPhase.CONNECTING, TvVpnPhase.CONNECTED),
+                ) { requestSnapshot() }
+            })
+        }
         options.add(R.string.tv_details to {
             val qualitySummary = ProfileQualityStore.formatSummary(requireContext(), entity)
+            val byeStatus = io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.formatStatusLabel(entity.id, entity)
+            val detailBody = buildString {
+                append(entity.displayType()).append("\n")
+                append(entity.requireBean().serverAddress).append(":").append(entity.requireBean().serverPort)
+                if (byeStatus != null) append("\n").append(byeStatus)
+                append("\n\n").append(qualitySummary)
+            }
             show(AlertDialog.Builder(requireContext())
                 .setTitle(entity.displayName())
-                .setMessage("${entity.displayType()}\n${entity.requireBean().serverAddress}:${entity.requireBean().serverPort}\n\n$qualitySummary")
+                .setMessage(detailBody)
                 .setPositiveButton(android.R.string.ok, null))
         })
         options.add(R.string.edit to {
@@ -1398,8 +1438,40 @@ class MainBrowseFragment : BrowseSupportFragment() {
     private fun showGroupAutoCheckSettings(group: ProxyGroup) {
         val ctx = requireContext()
         val intervals = ProfileQualityMonitorPolicy.SUPPORTED_INTERVALS_MINUTES
-        val labels = intervals.map { min ->
-            when (min) {
+        val currentMin = ProfileQualityBackgroundManager.intervalMinutes(ctx)
+        val speedEnabled = ProfileQualityBackgroundManager.measureSpeedEnabled(ctx)
+        val byeAutoEnabled = io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.isAutoTuneInBackgroundEnabled()
+
+        val items = mutableListOf<Pair<String, () -> Unit>>()
+        items += getString(R.string.tv_quality_check_all_now) to {
+            toast(R.string.tv_quality_bg_started)
+            ProfileQualityBackgroundManager.triggerAllDueNow(ctx, force = true)
+        }
+        items += getString(R.string.byedpi_group_tune_action) to {
+            toast(R.string.byedpi_group_tune_started)
+            ProfileQualityBackgroundManager.startExplicitGroupByeDpiTune(ctx, group.id) { tuned, improved ->
+                if (isAdded) {
+                    toast(getString(R.string.byedpi_group_tune_done, tuned, improved))
+                    requestSnapshot()
+                }
+            }
+        }
+        items += getString(R.string.byedpi_create_standalone) to {
+            launchWork {
+                io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.createOrGetStandaloneProfile(ctx, group.id)
+                requestSnapshot()
+            }
+        }
+        items += getString(if (speedEnabled) R.string.tv_quality_speed_on else R.string.tv_quality_speed_off) to {
+            ProfileQualityBackgroundManager.setMeasureSpeedEnabled(ctx, !speedEnabled)
+            showGroupAutoCheckSettings(group)
+        }
+        items += getString(if (byeAutoEnabled) R.string.byedpi_group_auto_bg_on else R.string.byedpi_group_auto_bg_off) to {
+            io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.setAutoTuneInBackgroundEnabled(!byeAutoEnabled)
+            showGroupAutoCheckSettings(group)
+        }
+        intervals.forEach { min ->
+            val label = when (min) {
                 0 -> getString(R.string.tv_quality_interval_off)
                 15 -> getString(R.string.tv_quality_interval_15m)
                 30 -> getString(R.string.tv_quality_interval_30m)
@@ -1408,37 +1480,32 @@ class MainBrowseFragment : BrowseSupportFragment() {
                 360 -> getString(R.string.tv_quality_interval_6h)
                 else -> getString(R.string.tv_quality_interval_24h)
             }
-        }.toTypedArray()
-        val selectedIdx = intervals.indexOf(ProfileQualityBackgroundManager.intervalMinutes(ctx))
-        val speedEnabled = ProfileQualityBackgroundManager.measureSpeedEnabled(ctx)
+            val mark = if (min == currentMin) "✓ " else ""
+            items += "$mark${getString(R.string.tv_quality_auto_interval, label)}" to {
+                ProfileQualityBackgroundManager.setIntervalMinutes(ctx, min)
+                requestSnapshot()
+            }
+        }
+        items += getString(R.string.tv_test_clear) to {
+            launchWork {
+                if (DataStore.runningTest) { toast(R.string.tv_wait); return@launchWork }
+                withContext(Dispatchers.IO) {
+                    SagerDatabase.proxyDao.getByGroup(group.id).forEach {
+                        it.status = 0; it.ping = 0; it.error = null
+                        ProfileManager.updateProfile(it)
+                    }
+                }
+                requestSnapshot()
+            }
+        }
+
         show(
             AlertDialog.Builder(ctx)
                 .setTitle(R.string.tv_quality_auto_title)
-                .setSingleChoiceItems(labels, selectedIdx) { dialog, index ->
-                    ProfileQualityBackgroundManager.setIntervalMinutes(ctx, intervals[index])
-                    dialog.dismiss()
-                    requestSnapshot()
+                .setItems(items.map { it.first }.toTypedArray()) { _, which ->
+                    items[which].second.invoke()
                 }
-                .setPositiveButton(R.string.tv_quality_check_all_now) { _, _ ->
-                    toast(R.string.tv_quality_bg_started)
-                    ProfileQualityBackgroundManager.triggerAllDueNow(ctx, force = true)
-                }
-                .setNeutralButton(if (speedEnabled) R.string.tv_quality_speed_on else R.string.tv_quality_speed_off) { _, _ ->
-                    ProfileQualityBackgroundManager.setMeasureSpeedEnabled(ctx, !speedEnabled)
-                    showGroupAutoCheckSettings(group)
-                }
-                .setNegativeButton(R.string.tv_test_clear) { _, _ ->
-                    launchWork {
-                        if (DataStore.runningTest) { toast(R.string.tv_wait); return@launchWork }
-                        withContext(Dispatchers.IO) {
-                            SagerDatabase.proxyDao.getByGroup(group.id).forEach {
-                                it.status = 0; it.ping = 0; it.error = null
-                                ProfileManager.updateProfile(it)
-                            }
-                        }
-                        requestSnapshot()
-                    }
-                },
+                .setNegativeButton(android.R.string.cancel, null),
         )
     }
 

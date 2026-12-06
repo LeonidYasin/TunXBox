@@ -37,6 +37,7 @@ class SpeedTestInstance(
     private val speedUrl: String = DEFAULT_SPEED_URL,
     private val maxBytes: Int = DEFAULT_MAX_BYTES,
     private val timeoutMs: Int = DEFAULT_TIMEOUT_MS,
+    private val byeDpiOverridePresetId: String? = null,
 ) : BoxInstance(profile) {
 
     private var socksPort: Int = 0
@@ -99,7 +100,7 @@ class SpeedTestInstance(
     }
 
     override fun buildConfig() {
-        val base = buildConfig(profile, true)
+        val base = buildConfig(profile, true, byeDpiOverridePresetId = byeDpiOverridePresetId)
         val root = JSONObject(base.config)
         val inbounds = root.optJSONArray("inbounds") ?: JSONArray()
         val socks = JSONObject()

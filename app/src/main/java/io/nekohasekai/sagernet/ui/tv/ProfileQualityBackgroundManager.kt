@@ -8,6 +8,9 @@ import android.os.Build
 import android.os.SystemClock
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.proto.SpeedTestInstance
+import io.nekohasekai.sagernet.byedpi.ByeDpiAutoTuner
+import io.nekohasekai.sagernet.byedpi.ByeDpiPresets
+import io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProxyEntity
@@ -200,6 +203,53 @@ object ProfileQualityBackgroundManager {
         return job
     }
 
+    fun startExplicitGroupByeDpiTune(
+        context: Context,
+        groupId: Long,
+        onComplete: ((Int, Int) -> Unit)? = null,
+    ): Job {
+        val appContext = context.applicationContext ?: context
+        activeGroupJob?.cancel()
+        val job = scope.launch {
+            if (!runMutex.tryLock()) return@launch
+            var tunedCount = 0
+            var improvedCount = 0
+            try {
+                val targets = SagerDatabase.proxyDao.getByGroup(groupId).filter { entity ->
+                    ByeDpiPresets.supportsByeDpiBean(runCatching { entity.requireBean() }.getOrNull())
+                }
+                targets.forEachIndexed { index, profile ->
+                    currentProgress = ProfileQualityMonitorProgress(
+                        groupId = groupId,
+                        completed = index,
+                        total = targets.size,
+                        currentProfileName = profile.displayName(),
+                        stage = "BYEDPI_TUNE",
+                    )
+                    notifyListeners(appContext)
+                    val report = ByeDpiAutoTuner.tuneProfile(profile, quickMode = true)
+                    if (report != null) {
+                        tunedCount++
+                        if (report.decision.chosenModeOrPresetId != ByeDpiPresets.MODE_OFF) {
+                            improvedCount++
+                        }
+                    }
+                    delay(100L)
+                }
+                GroupManager.postReload(groupId)
+            } finally {
+                currentProgress = null
+                notifyListeners(appContext)
+                runMutex.unlock()
+            }
+            withContext(Dispatchers.Main) {
+                onComplete?.invoke(tunedCount, improvedCount)
+            }
+        }
+        activeGroupJob = job
+        return job
+    }
+
     private suspend fun runAutomaticDueGroups(context: Context, forceAll: Boolean = false) {
         if (!runMutex.tryLock()) return
         try {
@@ -333,6 +383,7 @@ object ProfileQualityBackgroundManager {
             TvQualityResult(profile.id, List(TvGroupQuality.SAMPLES) { -1 }, null, failCat, System.currentTimeMillis())
         }
         val existing = ProfileQualityStore.read(profile.id)
+        var measuredSpeedBps = existing?.ewmaRxBps ?: 0L
         if (ProfileQualityMonitorPolicy.shouldRunSpeedProbe(
                 stats = existing,
                 passedUrlProbe = resolved.successes > 0,
@@ -344,6 +395,7 @@ object ProfileQualityBackgroundManager {
         ) {
             val speed = SpeedTestInstance(profile).measure()
             if (speed != null && speed.bytesPerSecond > 0L) {
+                measuredSpeedBps = speed.bytesPerSecond
                 ProfileQualityStore.recordBandwidth(
                     profileId = profile.id,
                     rxRateBps = speed.bytesPerSecond,
@@ -352,6 +404,21 @@ object ProfileQualityBackgroundManager {
                     deltaTxBytes = 0L,
                 )
             }
+        }
+        val tunedReport = ByeDpiAutoTuner.maybeAutoTuneSlowOrBlockedProfile(
+            profile = profile,
+            directPassed = resolved.successes > 0,
+            directLatencyMs = resolved.medianMs,
+            directSpeedBps = measuredSpeedBps,
+        )
+        if (tunedReport != null && tunedReport.decision.chosenLatencyMs > 0) {
+            return TvQualityResult(
+                profile.id,
+                listOf(tunedReport.decision.chosenLatencyMs),
+                resolved.tcpMs,
+                null,
+                System.currentTimeMillis(),
+            )
         }
         return resolved
     }

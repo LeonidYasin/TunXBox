@@ -152,6 +152,9 @@ jobs:
           fi
           python3 buildScript/verify_native_alignment.py --require-64bit app/libs/libcore.aar
 
+      - name: Build ByeDPI native executable from pinned source
+        run: bash buildScript/lib/byedpi.sh
+
       - name: Save verified 16KB libcore cache
         if: steps.core_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

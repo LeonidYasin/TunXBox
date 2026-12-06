@@ -683,6 +683,28 @@ class ConfigurationFragment @JvmOverloads constructor(
                     .show()
             }
 
+            R.id.action_byedpi_group_tune -> {
+                val groupId = DataStore.currentGroupId()
+                snackbar(getString(R.string.byedpi_group_tune_started)).show()
+                io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.startExplicitGroupByeDpiTune(
+                    requireContext(),
+                    groupId,
+                ) { tuned, improved ->
+                    if (isAdded) {
+                        snackbar(getString(R.string.byedpi_group_tune_done, tuned, improved)).show()
+                    }
+                }
+            }
+
+            R.id.action_byedpi_create_standalone -> {
+                runOnDefaultDispatcher {
+                    io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.createOrGetStandaloneProfile(
+                        requireContext(),
+                        DataStore.currentGroupId(),
+                    )
+                }
+            }
+
             R.id.action_connection_tcp_ping -> {
                 pingTest(false)
             }
@@ -1657,8 +1679,28 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
 
                 profileName.text = proxyEntity.displayName()
-                profileType.text = proxyEntity.displayType()
+                val byeDpiBadge = io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.formatStatusLabel(proxyEntity.id, proxyEntity)
+                profileType.text = if (byeDpiBadge != null) {
+                    "${proxyEntity.displayType()} · $byeDpiBadge"
+                } else {
+                    proxyEntity.displayType()
+                }
                 profileType.setTextColor(requireContext().getProtocolColor(proxyEntity.type))
+                if (!select && io.nekohasekai.sagernet.byedpi.ByeDpiPresets.supportsByeDpiBean(runCatching { proxyEntity.requireBean() }.getOrNull())) {
+                    view.setOnLongClickListener {
+                        val active = DataStore.serviceState.started && DataStore.currentProfile == proxyEntity.id
+                        io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.openProfileByeDpiDialog(
+                            activity = requireActivity(),
+                            entity = proxyEntity,
+                            isActiveProfile = active,
+                        ) {
+                            adapter?.notifyItemChanged(bindingAdapterPosition)
+                        }
+                        true
+                    }
+                } else {
+                    view.setOnLongClickListener(null)
+                }
 
                 var rx = proxyEntity.rx
                 var tx = proxyEntity.tx

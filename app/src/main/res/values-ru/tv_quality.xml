@@ -28,4 +28,25 @@
     <string name="tv_quality_check_all_now">Проверить все группы в фоне сейчас</string>
     <string name="tv_profile_check_now">Проверить профиль (пинг + скорость)</string>
     <string name="tv_profile_check_result">Пинг: %1$s · Скорость: %2$s</string>
+    <string name="byedpi_profile_action">ByeDPI (обход DPI и скорость)</string>
+    <string name="byedpi_dialog_title">ByeDPI: %1$s</string>
+    <string name="byedpi_action_auto_tune">✨ Подобрать ByeDPI и измерить скорость</string>
+    <string name="byedpi_mode_auto_label">Авто (лучший найденный режим)</string>
+    <string name="byedpi_mode_off_label">Выключен (напрямую без ByeDPI)</string>
+    <string name="byedpi_direct_short">Напрямую</string>
+    <string name="byedpi_unsupported_protocol">ByeDPI работает для TCP-профилей (VLESS, Trojan, VMess, Shadowsocks, SOCKS, ByeDPI), а не для UDP/QUIC (Hysteria, TUIC, WireGuard).</string>
+    <string name="byedpi_tuning_title">Подбор ByeDPI и скорости: %1$s</string>
+    <string name="byedpi_tuning_preparing">Запуск изолированного теста…</string>
+    <string name="byedpi_tuning_step">Проверка %1$d / %2$d: %3$s</string>
+    <string name="byedpi_tuning_done_title">Итог ByeDPI: %1$s</string>
+    <string name="byedpi_applied">Режим ByeDPI сохранён</string>
+    <string name="byedpi_applied_reloaded">Режим ByeDPI применён (VPN перезагружен)</string>
+    <string name="byedpi_group_tune_action">Подобрать ByeDPI и скорость для группы</string>
+    <string name="byedpi_group_auto_bg_on">Автоподбор ByeDPI при замедлении: Включён</string>
+    <string name="byedpi_group_auto_bg_off">Автоподбор ByeDPI при замедлении: Выключен</string>
+    <string name="byedpi_group_tune_started">Фоновый подбор ByeDPI и замер скорости запущен</string>
+    <string name="byedpi_group_tune_done">ByeDPI проверен для %1$d профилей (ускорен/активирован: %2$d)</string>
+    <string name="byedpi_create_standalone">Создать локальный профиль ByeDPI (без VPN)</string>
+    <string name="byedpi_standalone_created">Локальный профиль ByeDPI готов: %1$s</string>
+    <string name="byedpi_bg_progress">ByeDPI: %1$d / %2$d</string>
 </resources>

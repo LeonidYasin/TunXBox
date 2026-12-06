@@ -14,8 +14,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-class TestInstance(profile: ProxyEntity, val link: String, private val timeout: Int) :
-    BoxInstance(profile) {
+class TestInstance(
+    profile: ProxyEntity,
+    val link: String,
+    private val timeout: Int,
+    private val byeDpiOverridePresetId: String? = null,
+) : BoxInstance(profile) {
 
     suspend fun doTest(): Int {
         return suspendCancellableCoroutine { c ->
@@ -58,7 +62,7 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
     }
 
     override fun buildConfig() {
-        config = buildConfig(profile, true)
+        config = buildConfig(profile, true, byeDpiOverridePresetId = byeDpiOverridePresetId)
     }
 
     override suspend fun loadConfig() {

@@ -28,4 +28,25 @@
     <string name="tv_quality_check_all_now">Check all groups in background now</string>
     <string name="tv_profile_check_now">Check profile (ping + speed)</string>
     <string name="tv_profile_check_result">Ping: %1$s · Speed: %2$s</string>
+    <string name="byedpi_profile_action">ByeDPI (DPI bypass &amp; speed)</string>
+    <string name="byedpi_dialog_title">ByeDPI: %1$s</string>
+    <string name="byedpi_action_auto_tune">Auto-pick ByeDPI preset &amp; test speed</string>
+    <string name="byedpi_mode_auto_label">Auto (use best tuned preset)</string>
+    <string name="byedpi_mode_off_label">Off (direct without ByeDPI)</string>
+    <string name="byedpi_direct_short">Direct</string>
+    <string name="byedpi_unsupported_protocol">ByeDPI TCP desync applies to TCP/TLS/V2Ray/Trojan/Shadowsocks/SOCKS profiles (not QUIC/UDP protocols).</string>
+    <string name="byedpi_tuning_title">ByeDPI speed test: %1$s</string>
+    <string name="byedpi_tuning_preparing">Starting isolated core benchmark…</string>
+    <string name="byedpi_tuning_step">Candidate %1$d / %2$d: %3$s</string>
+    <string name="byedpi_tuning_done_title">ByeDPI result: %1$s</string>
+    <string name="byedpi_applied">ByeDPI setting saved</string>
+    <string name="byedpi_applied_reloaded">ByeDPI setting applied (VPN reloaded)</string>
+    <string name="byedpi_group_tune_action">Auto-pick ByeDPI &amp; speed for group</string>
+    <string name="byedpi_group_auto_bg_on">Auto-pick ByeDPI for slow/blocked profiles: On</string>
+    <string name="byedpi_group_auto_bg_off">Auto-pick ByeDPI for slow/blocked profiles: Off</string>
+    <string name="byedpi_group_tune_started">ByeDPI auto-tuning &amp; speed verification started in background</string>
+    <string name="byedpi_group_tune_done">ByeDPI tuned for %1$d profiles (improved %2$d)</string>
+    <string name="byedpi_create_standalone">Create local ByeDPI profile (no VPN)</string>
+    <string name="byedpi_standalone_created">Local ByeDPI profile ready: %1$s</string>
+    <string name="byedpi_bg_progress">ByeDPI: %1$d / %2$d</string>
 </resources>

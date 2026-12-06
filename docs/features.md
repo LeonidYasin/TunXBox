@@ -63,6 +63,7 @@ mindmap
 | F10 | Явные QR receive/send; копия целой группы | [TvTransferServer](../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvTransferServer.kt), [TvTransferClient](../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvTransferClient.kt), [TvGroupTransfer](../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvGroupTransfer.kt), [TransferSelection](../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TransferSelection.kt). Группа не сводится к одному выбранному профилю. Обычная группа копируется beans/порядком/внутренними ссылками; группа-подписка переносится как обновляемая HTTP(S)-ссылка. Глобальные настройки не копируются. Клиент привязан к физической LAN-сети (работает при активном VPN). |
 
 | F19 | Ручной LAN-поиск: кандидат 1.6.0, не stable 1.5.0 | [Scope/архитектура/приёмка](lan-discovery.md). Shared TV/Phone; opt-in, физическая сеть, protocol evidence, cancel/deadline, ручной save/dedupe. Не Internet-health test и не auto-connect. |
+| F20 | Встроенный ByeDPI (`ciadpi` v0.17.3): локальные профили и detour для TCP VPN + автоподбор по скорости | [ByeDpiPresets](../app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresets.kt), [ByeDpiAutoTuner](../app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiAutoTuner.kt), [byedpi build](../buildScript/lib/byedpi.sh). Компилируется из pinned MIT-исходников в `libbyedpi.so` с `protect_path`. Автоподбор проверяет URL-доступность и итоговую скорость загрузки (`SpeedTestInstance`). Применяется к TCP-профилям, не к QUIC/UDP (Hysteria, TUIC, WireGuard). |
 
 ### Форматы и протоколы
 

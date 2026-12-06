@@ -1207,4 +1207,59 @@ class LaunchRegressionTest {
         }
     }
 
+    @Test
+    fun `config builder wires ByeDPI detour for TCP VPN profiles and standalone SOCKS profiles`() {
+        kotlinx.coroutines.runBlocking {
+            val group = io.nekohasekai.sagernet.database.GroupManager.createGroup(
+                io.nekohasekai.sagernet.database.ProxyGroup().apply { name = "ByeDpiTest" },
+            )
+            val tcpBean = io.nekohasekai.sagernet.fmt.v2ray.VMessBean().apply {
+                name = "VmessNode"
+                serverAddress = "vpn.example.org"
+                serverPort = 443
+                uuid = "11111111-1111-1111-1111-111111111111"
+            }
+            val tcpEntity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, tcpBean)
+
+            val directConfig = io.nekohasekai.sagernet.fmt.buildConfig(
+                tcpEntity,
+                forTest = true,
+                byeDpiOverridePresetId = io.nekohasekai.sagernet.byedpi.ByeDpiPresets.MODE_OFF,
+            )
+            assertTrue(directConfig.byeDpiServices.isEmpty())
+
+            val tunedConfig = io.nekohasekai.sagernet.fmt.buildConfig(
+                tcpEntity,
+                forTest = true,
+                byeDpiOverridePresetId = "oob_disorder",
+            )
+            assertEquals(1, tunedConfig.byeDpiServices.size)
+            val spec = tunedConfig.byeDpiServices.single()
+            assertEquals("oob_disorder", spec.presetId)
+            val outbounds = org.json.JSONObject(tunedConfig.config).getJSONArray("outbounds")
+            var proxyDetour: String? = null
+            var hasByeDpiSocks = false
+            for (i in 0 until outbounds.length()) {
+                val ob = outbounds.getJSONObject(i)
+                if (ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_PROXY) {
+                    proxyDetour = ob.optString("detour", "")
+                }
+                if (ob.optString("type") == "socks" && ob.optInt("server_port") == spec.port) {
+                    hasByeDpiSocks = ob.optString("tag").startsWith("byedpi-oob_disorder-")
+                }
+            }
+            assertTrue(hasByeDpiSocks)
+            assertTrue(proxyDetour!!.startsWith("byedpi-oob_disorder-"))
+
+            val standaloneBean = io.nekohasekai.sagernet.fmt.socks.SOCKSBean().apply {
+                name = "StandaloneByeDpi"
+                serverAddress = io.nekohasekai.sagernet.byedpi.ByeDpiPresets.STANDALONE_HOST
+                serverPort = io.nekohasekai.sagernet.byedpi.ByeDpiPresets.STANDALONE_PORT
+            }
+            val standaloneEntity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, standaloneBean)
+            val standaloneConfig = io.nekohasekai.sagernet.fmt.buildConfig(standaloneEntity, forTest = true)
+            assertEquals(1, standaloneConfig.byeDpiServices.size)
+        }
+    }
+
 }
