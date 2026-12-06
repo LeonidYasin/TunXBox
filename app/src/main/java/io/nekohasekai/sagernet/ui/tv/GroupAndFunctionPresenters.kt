@@ -8,7 +8,7 @@ class GroupCardPresenter: Presenter() {
  override fun onBindViewHolder(holder: ViewHolder,item: Any?) {
   val group=item as TvGroupCard;val context=holder.view.context
   val count=context.getString(if(group.collapsed)R.string.tv_group_row_count_collapsed else R.string.tv_group_row_count,group.count)
-  val action=context.getString(if(group.selected)R.string.tv_group_row_selected else R.string.tv_group_row_choose)
+  val action=group.progressText ?: context.getString(if(group.selected)R.string.tv_group_row_selected else R.string.tv_group_row_choose)
   delegate.onBindViewHolder(holder,TvAction(group.id,group.name,count+"\n"+action,R.drawable.ic_remote_groups))
   holder.view.isActivated=group.selected
   holder.view.contentDescription=group.name+". "+count+". "+action

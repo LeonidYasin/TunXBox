@@ -11,4 +11,21 @@
     <string name="tv_quality_changed">Group or network changed; ranking was not saved. Repeat the check.</string>
     <string name="tv_quality_incomplete">Check incomplete, timed out or worker busy. Ranking not saved; VPN unchanged. Retry after the current probe finishes.</string>
     <string name="tv_quality_scope">One TCP endpoint probe where applicable and three URL requests through each temporary profile core. Ranked by passed URL requests, then median latency and URL latency spread; ties retain order. TCP alone never proves Internet access. Not a speed, YouTube, separate DNS or UDP loss test. No VPN switching. Cancel or a changed group/network prevents saving. Per-profile limit 25 seconds, whole group 5 minutes. Test traffic may not appear in the running VPN session counters.</string>
+    <string name="tv_quality_bg_started">Background quality &amp; speed check started (you can keep using VPN)</string>
+    <string name="tv_quality_bg_stopped">Background quality check stopped</string>
+    <string name="tv_quality_bg_progress">Checking: %1$d / %2$d</string>
+    <string name="tv_quality_auto_title">Background checks &amp; speed</string>
+    <string name="tv_quality_auto_interval">Frequency: %1$s</string>
+    <string name="tv_quality_interval_off">Disabled</string>
+    <string name="tv_quality_interval_15m">Every 15 min</string>
+    <string name="tv_quality_interval_30m">Every 30 min</string>
+    <string name="tv_quality_interval_1h">Every 1 hour</string>
+    <string name="tv_quality_interval_3h">Every 3 hours</string>
+    <string name="tv_quality_interval_6h">Every 6 hours</string>
+    <string name="tv_quality_interval_24h">Every 24 hours</string>
+    <string name="tv_quality_speed_on">Speed benchmark during check: Enabled</string>
+    <string name="tv_quality_speed_off">Speed benchmark during check: Disabled</string>
+    <string name="tv_quality_check_all_now">Check all groups in background now</string>
+    <string name="tv_profile_check_now">Check profile (ping + speed)</string>
+    <string name="tv_profile_check_result">Ping: %1$s · Speed: %2$s</string>
 </resources>

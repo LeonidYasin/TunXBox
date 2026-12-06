@@ -6,6 +6,8 @@
     <string name="tv_group_actions_title">Группа: %1$s</string>
     <string name="tv_group_action_select">Выбрать группу</string>
     <string name="tv_group_action_check">Проверить группу (пинг)</string>
+    <string name="tv_group_action_stop_check">Остановить фоновую проверку</string>
+    <string name="tv_group_action_auto_check">Автопроверка и тест скорости</string>
     <string name="tv_group_action_update">Обновить подписку</string>
     <string name="tv_group_action_sort">Сортировка профилей</string>
     <string name="tv_group_action_collapse">Свернуть профили</string>

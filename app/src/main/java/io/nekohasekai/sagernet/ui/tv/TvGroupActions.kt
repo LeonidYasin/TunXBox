@@ -6,7 +6,7 @@ import io.nekohasekai.sagernet.GroupOrder
  * Actions offered by the group tile menu. The catalog is pure so the availability rules stay
  * covered by JVM tests; the fragment only maps entries to strings and executes them.
  */
-enum class TvGroupAction { SELECT, CHECK, UPDATE, SORT, TOGGLE_PROFILES, RENAME, DELETE }
+enum class TvGroupAction { SELECT, CHECK, AUTO_CHECK, UPDATE, SORT, TOGGLE_PROFILES, RENAME, DELETE }
 
 data class TvGroupActionState(
     val subscription: Boolean,
@@ -23,6 +23,7 @@ object TvGroupActionCatalog {
     fun entries(state: TvGroupActionState): List<TvGroupAction> = buildList {
         if (!state.selected) add(TvGroupAction.SELECT)
         if (state.profileCount > 0) add(TvGroupAction.CHECK)
+        add(TvGroupAction.AUTO_CHECK)
         if (state.subscription) add(TvGroupAction.UPDATE)
         add(TvGroupAction.SORT)
         add(TvGroupAction.TOGGLE_PROFILES)

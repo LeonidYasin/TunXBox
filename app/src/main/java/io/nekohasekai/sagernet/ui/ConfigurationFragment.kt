@@ -640,6 +640,49 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
             }
 
+            R.id.action_connection_quality_bg -> {
+                val groupId = DataStore.currentGroupId()
+                snackbar(getString(R.string.tv_quality_bg_started)).show()
+                io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.startExplicitGroupCheck(
+                    requireContext(),
+                    groupId,
+                )
+            }
+
+            R.id.action_connection_auto_check -> {
+                val ctx = requireContext()
+                val options = io.nekohasekai.sagernet.ui.tv.ProfileQualityMonitorPolicy.SUPPORTED_INTERVALS_MINUTES
+                val labels = options.map { min ->
+                    when (min) {
+                        0 -> getString(R.string.tv_quality_interval_off)
+                        15 -> getString(R.string.tv_quality_interval_15m)
+                        30 -> getString(R.string.tv_quality_interval_30m)
+                        60 -> getString(R.string.tv_quality_interval_1h)
+                        180 -> getString(R.string.tv_quality_interval_3h)
+                        360 -> getString(R.string.tv_quality_interval_6h)
+                        else -> getString(R.string.tv_quality_interval_24h)
+                    }
+                }.toTypedArray()
+                val current = options.indexOf(io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.intervalMinutes(ctx))
+                MaterialAlertDialogBuilder(ctx)
+                    .setTitle(R.string.tv_quality_auto_title)
+                    .setSingleChoiceItems(labels, current) { d, which ->
+                        io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.setIntervalMinutes(ctx, options[which])
+                        d.dismiss()
+                    }
+                    .setNeutralButton(
+                        if (io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.measureSpeedEnabled(ctx)) R.string.tv_quality_speed_on
+                        else R.string.tv_quality_speed_off,
+                    ) { _, _ ->
+                        io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.setMeasureSpeedEnabled(
+                            ctx,
+                            !io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.measureSpeedEnabled(ctx),
+                        )
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+
             R.id.action_connection_tcp_ping -> {
                 pingTest(false)
             }

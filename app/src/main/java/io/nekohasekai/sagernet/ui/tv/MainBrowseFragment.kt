@@ -75,12 +75,28 @@ class MainBrowseFragment : BrowseSupportFragment() {
     private var restoreAfterLoad = true
     private var lastCommand = -750L
     private var pendingAutoUpdateInstall = false
+    private var explicitQualityProgress: ProfileQualityMonitorProgress? = null
     private val autoUpdateListener: (io.nekohasekai.sagernet.ui.update.AutoUpdateSnapshot) -> Unit = {
         view?.post { if (view != null && isAdded) refreshCards() }
     }
+    private val qualityMonitorListener: (ProfileQualityMonitorProgress?) -> Unit = { progress ->
+        view?.post {
+            if (view != null && isAdded) {
+                refreshCards()
+                if (progress == null) requestSnapshot()
+            }
+        }
+    }
     private val autoUpdateReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: Intent?) {
-            if (view != null && isAdded) refreshCards()
+            if (view != null && isAdded) {
+                refreshCards()
+                if (intent?.action == ProfileQualityBackgroundManager.ACTION_PROGRESS &&
+                    ProfileQualityBackgroundManager.currentProgress == null
+                ) {
+                    requestSnapshot()
+                }
+            }
         }
     }
     private val connection = SagerConnection(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND, true)
@@ -97,7 +113,6 @@ class MainBrowseFragment : BrowseSupportFragment() {
         private const val MORE = 6L
         private const val PHONE_MODE = 7L
         private const val STATUS = 8L
-        private const val TESTS = 9L
         private const val FULL_TOOLS = 10L
         private const val HOME = 11L
         private const val YOUTUBE = 12L
@@ -277,7 +292,11 @@ class MainBrowseFragment : BrowseSupportFragment() {
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
         ProfileManager.addListener(profileListener); GroupManager.addListener(groupListener)
         io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.addListener(autoUpdateListener)
-        val updateFilter = android.content.IntentFilter(io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.ACTION_STATE_CHANGED)
+        ProfileQualityBackgroundManager.addListener(qualityMonitorListener)
+        val updateFilter = android.content.IntentFilter().apply {
+            addAction(io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.ACTION_STATE_CHANGED)
+            addAction(ProfileQualityBackgroundManager.ACTION_PROGRESS)
+        }
         val servicePerm = "${requireContext().packageName}.SERVICE"
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             requireContext().registerReceiver(
@@ -302,6 +321,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         requestSnapshot()
         maybeAutoCheck()
         io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.maybeCheckOnResume(requireContext())
+        ProfileQualityBackgroundManager.ensureScheduled(requireContext())
         if (pendingAutoUpdateInstall && isAdded && view != null) {
             val updater = io.nekohasekai.sagernet.ui.update.GitHubUpdater(requireContext().applicationContext)
             if (updater.canInstall()) {
@@ -314,6 +334,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
     override fun onStop() {
         ProfileManager.removeListener(profileListener); GroupManager.removeListener(groupListener)
         io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.removeListener(autoUpdateListener)
+        ProfileQualityBackgroundManager.removeListener(qualityMonitorListener)
         runCatching { requireContext().unregisterReceiver(autoUpdateReceiver) }
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_BACKGROUND)
         subscriptionJob?.cancel(); testJob?.cancel(); healthJob?.cancel(); extendedJob?.cancel()
@@ -429,7 +450,6 @@ class MainBrowseFragment : BrowseSupportFragment() {
             TvAction(PROFILE_ACTIONS, getString(R.string.tv_actions), getString(R.string.tv_actions_hint), R.drawable.ic_image_edit, DataStore.selectedProxy > 0),
             TvAction(UPDATE, getString(R.string.tv_update_group), getString(if (updating) R.string.tv_updating else if (group?.type != GroupType.SUBSCRIPTION) R.string.tv_not_subscription else R.string.tv_update_group), R.drawable.ic_social_share, group?.type == GroupType.SUBSCRIPTION && !updating),
             TvAction(SUBSCRIPTION_DIAGNOSTICS, getString(R.string.subscription_attempt_title), getString(R.string.subscription_attempt_description), R.drawable.ic_baseline_bug_report_24, group?.type == GroupType.SUBSCRIPTION),
-            TvAction(TESTS, getString(R.string.tv_tests_title), getString(R.string.tv_tests_hint), R.drawable.ic_baseline_transform_24),
             TvAction(HOME, getString(R.string.tv_home), getString(R.string.tv_home_hint), R.drawable.ic_maps_directions),
             TvAction(MORE, getString(R.string.tv_more_import), getString(R.string.tv_more_hint), R.drawable.ic_action_note_add),
             TvAction(RESTART_APP, getString(R.string.app_restart), getString(R.string.app_restart_hint), R.drawable.ic_baseline_refresh_24),
@@ -444,7 +464,10 @@ class MainBrowseFragment : BrowseSupportFragment() {
                 .addClassPresenter(TvProfileCard::class.java,ProfileCardPresenter {openProfileActions(it)})
                 .addClassPresenter(TvEmptyHint::class.java,ProfileCardPresenter {openProfileActions(it)}))}
             val collapsed=TvGroupViewPreferences.isCollapsed(g.id)
-            val cards=mutableListOf<Any>(TvGroupCard(g.id,g.displayName(),groupProfiles[g.id].orEmpty().size,g.id==DataStore.selectedGroup,collapsed))
+            val activeProg = explicitQualityProgress?.takeIf { it.groupId == g.id }
+                ?: ProfileQualityBackgroundManager.currentProgress?.takeIf { it.groupId == g.id }
+            val progText = activeProg?.let { getString(R.string.tv_quality_bg_progress, it.completed, it.total) }
+            val cards=mutableListOf<Any>(TvGroupCard(g.id,g.displayName(),groupProfiles[g.id].orEmpty().size,g.id==DataStore.selectedGroup,collapsed,progText))
             if (!collapsed) {
                 if(groupProfiles[g.id].isNullOrEmpty())cards.add(TvEmptyHint(getString(R.string.tv_empty),g.id))
                 else cards.addAll(groupProfiles[g.id].orEmpty().map {it.copy(selected=it.id==DataStore.selectedProxy,
@@ -581,18 +604,21 @@ class MainBrowseFragment : BrowseSupportFragment() {
             collapsed = collapsed,
             profileCount = count))
         var menu: AlertDialog? = null
+        val groupRunning = (explicitQualityProgress?.groupId == group.id && testJob?.isActive == true) ||
+            ProfileQualityBackgroundManager.isRunning(group.id)
         menu = show(AlertDialog.Builder(requireContext())
             .setTitle(getString(R.string.tv_group_actions_title, group.displayName()))
-            .setItems(actions.map { getString(groupActionLabel(it, collapsed)) }.toTypedArray()) { _, index ->
+            .setItems(actions.map { getString(groupActionLabel(it, collapsed, groupRunning)) }.toTypedArray()) { _, index ->
                 // A list dialog does not dismiss itself; close it before the action may open another one.
                 menu?.dismiss()
                 try { runGroupAction(group, actions[index]) } catch (_: Exception) { toast(R.string.tv_operation_failed) }
             }
             .setNegativeButton(android.R.string.cancel, null))
     }
-    private fun groupActionLabel(action: TvGroupAction, collapsed: Boolean): Int = when (action) {
+    private fun groupActionLabel(action: TvGroupAction, collapsed: Boolean, groupRunning: Boolean): Int = when (action) {
         TvGroupAction.SELECT -> R.string.tv_group_action_select
-        TvGroupAction.CHECK -> R.string.tv_group_action_check
+        TvGroupAction.CHECK -> if (groupRunning) R.string.tv_group_action_stop_check else R.string.tv_group_action_check
+        TvGroupAction.AUTO_CHECK -> R.string.tv_group_action_auto_check
         TvGroupAction.UPDATE -> R.string.tv_group_action_update
         TvGroupAction.SORT -> R.string.tv_group_action_sort
         TvGroupAction.TOGGLE_PROFILES -> if (collapsed) R.string.tv_group_action_expand else R.string.tv_group_action_collapse
@@ -602,7 +628,20 @@ class MainBrowseFragment : BrowseSupportFragment() {
     private fun runGroupAction(group: ProxyGroup, action: TvGroupAction) {
         when (action) {
             TvGroupAction.SELECT -> selectGroupKeepingFocus(group.id)
-            TvGroupAction.CHECK -> runGroupQuality(group.id)
+            TvGroupAction.CHECK -> {
+                val runningHere = (explicitQualityProgress?.groupId == group.id && testJob?.isActive == true) ||
+                    ProfileQualityBackgroundManager.isRunning(group.id)
+                if (runningHere) {
+                    testJob?.cancel()
+                    ProfileQualityBackgroundManager.stopCurrentCheck()
+                    explicitQualityProgress = null
+                    refreshCards()
+                    toast(R.string.tv_quality_bg_stopped)
+                } else {
+                    runGroupQuality(group.id)
+                }
+            }
+            TvGroupAction.AUTO_CHECK -> showGroupAutoCheckSettings(group)
             TvGroupAction.UPDATE -> updateSubscription(group.id)
             TvGroupAction.SORT -> showGroupSort(group)
             TvGroupAction.TOGGLE_PROFILES -> toggleGroupCollapsed(group.id)
@@ -781,7 +820,6 @@ class MainBrowseFragment : BrowseSupportFragment() {
         APP_UPDATE -> handleAppUpdateTile()
         AUTO_FAILOVER -> showAutoFailover()
         PHONE_MODE -> switchPhoneMode()
-        TESTS -> showTests()
         FULL_TOOLS -> showAllFunctions()
         HOME -> openHome()
         YOUTUBE -> openYoutube()
@@ -796,10 +834,11 @@ class MainBrowseFragment : BrowseSupportFragment() {
         val profile=if(phase==TvVpnPhase.CONNECTED)activeProfileId() else DataStore.selectedProxy
         val record=io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnosticJournal.read(profile)
         val counters=phase==TvVpnPhase.CONNECTED&&statsAt>0L
+        val ext=extendedReport?.takeIf {it.profile==profile}
         val report=io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnosticReport.text(requireContext(),record,
-            if(counters)stats.txTotal else null,if(counters)stats.rxTotal else null)
-        io.nekohasekai.sagernet.ui.diagnostics.DiagnosticDialog.open(parentFragmentManager,report+(extendedReport?.takeIf {it.profile==profile}?.let {"\n\n"+it.text(requireContext())}?:""),phase==TvVpnPhase.CONNECTED,profile>0,
-            io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnosticReport.offlineText(record,extendedReport?.takeIf {it.profile==profile}))
+            if(counters)stats.txTotal else null,if(counters)stats.rxTotal else null,ext)
+        io.nekohasekai.sagernet.ui.diagnostics.DiagnosticDialog.open(parentFragmentManager,report+(ext?.let {"\n\n"+it.text(requireContext())}?:""),phase==TvVpnPhase.CONNECTED,profile>0,
+            io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnosticReport.offlineText(record,ext))
     }
     fun handlePlayPause() = execute(TvInteractionPolicy.media(phase, DataStore.selectedProxy, serviceReady))
     fun showFocusedActions() {
@@ -893,6 +932,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         options.add(R.string.tv_connect_profile to {
             if (TvInteractionPolicy.canSelect(phase)) { selectProfile(id); execute(TvInteractionPolicy.connectOnly(phase, id, activeProfileId(), serviceReady)) } else toast(R.string.tv_wait)
         })
+        options.add(R.string.tv_profile_check_now to { checkSingleProfile(entity) })
         options.add(R.string.tv_details to {
             val qualitySummary = ProfileQualityStore.formatSummary(requireContext(), entity)
             show(AlertDialog.Builder(requireContext())
@@ -1355,30 +1395,114 @@ class MainBrowseFragment : BrowseSupportFragment() {
             .setItems(entries.map { it.title }.toTypedArray()) { _, index -> openFullScreen(entries[index].id) }
             .setNegativeButton(android.R.string.cancel, null))
     }
-    private fun showTests() {
-        val options = listOf(R.string.tv_test_tcp, R.string.tv_test_url, R.string.tv_test_clear, R.string.tv_test_sort, R.string.tv_test_advanced)
-        show(AlertDialog.Builder(requireContext()).setTitle(R.string.tv_tests_title).setItems(options.map { getString(it) }.toTypedArray()) { _, index ->
-            when (index) {
-                0, 1 -> runGroupTest(index == 1)
-                2 -> launchWork {
-                    if (DataStore.runningTest) { toast(R.string.tv_wait); return@launchWork }
-                    withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getByGroup(DataStore.selectedGroup).forEach { it.status = 0; it.ping = 0; it.error = null; ProfileManager.updateProfile(it) } }; requestSnapshot()
-                }
-                3 -> launchWork { withContext(Dispatchers.IO) { val group = DataStore.currentGroup(); group.order = GroupOrder.BY_DELAY; GroupManager.updateGroup(group) }; requestSnapshot() }
-                else -> openFullScreen(R.id.nav_configuration)
+    private fun showGroupAutoCheckSettings(group: ProxyGroup) {
+        val ctx = requireContext()
+        val intervals = ProfileQualityMonitorPolicy.SUPPORTED_INTERVALS_MINUTES
+        val labels = intervals.map { min ->
+            when (min) {
+                0 -> getString(R.string.tv_quality_interval_off)
+                15 -> getString(R.string.tv_quality_interval_15m)
+                30 -> getString(R.string.tv_quality_interval_30m)
+                60 -> getString(R.string.tv_quality_interval_1h)
+                180 -> getString(R.string.tv_quality_interval_3h)
+                360 -> getString(R.string.tv_quality_interval_6h)
+                else -> getString(R.string.tv_quality_interval_24h)
             }
-        }.setNegativeButton(android.R.string.cancel, null))
+        }.toTypedArray()
+        val selectedIdx = intervals.indexOf(ProfileQualityBackgroundManager.intervalMinutes(ctx))
+        val speedEnabled = ProfileQualityBackgroundManager.measureSpeedEnabled(ctx)
+        show(
+            AlertDialog.Builder(ctx)
+                .setTitle(R.string.tv_quality_auto_title)
+                .setSingleChoiceItems(labels, selectedIdx) { dialog, index ->
+                    ProfileQualityBackgroundManager.setIntervalMinutes(ctx, intervals[index])
+                    dialog.dismiss()
+                    requestSnapshot()
+                }
+                .setPositiveButton(R.string.tv_quality_check_all_now) { _, _ ->
+                    toast(R.string.tv_quality_bg_started)
+                    ProfileQualityBackgroundManager.triggerAllDueNow(ctx, force = true)
+                }
+                .setNeutralButton(if (speedEnabled) R.string.tv_quality_speed_on else R.string.tv_quality_speed_off) { _, _ ->
+                    ProfileQualityBackgroundManager.setMeasureSpeedEnabled(ctx, !speedEnabled)
+                    showGroupAutoCheckSettings(group)
+                }
+                .setNegativeButton(R.string.tv_test_clear) { _, _ ->
+                    launchWork {
+                        if (DataStore.runningTest) { toast(R.string.tv_wait); return@launchWork }
+                        withContext(Dispatchers.IO) {
+                            SagerDatabase.proxyDao.getByGroup(group.id).forEach {
+                                it.status = 0; it.ping = 0; it.error = null
+                                ProfileManager.updateProfile(it)
+                            }
+                        }
+                        requestSnapshot()
+                    }
+                },
+        )
     }
-    /** Explicit group action. Temporary test cores do not change the running VPN.
-     * A single isolated worker prevents abandoned native calls from spawning more tests.
-     * Cancellation prevents the next probe; a blocked native call may finish later.
+
+    private fun checkSingleProfile(entity: ProxyEntity) {
+        if (DataStore.runningTest) { toast(R.string.tv_wait); return }
+        toast(R.string.tv_quality_bg_started)
+        launchWork {
+            val ctx = requireContext()
+            val tcp = if (phase != TvVpnPhase.CONNECTED && entity.requireBean().canTCPing()) {
+                runCatching { TvDiagnostics.tcp(entity) }.getOrNull()
+            } else null
+            var rtt = -1
+            var failure: io.nekohasekai.sagernet.group.SubscriptionFailureCategory? = null
+            try {
+                rtt = withContext(Dispatchers.IO) { TvDiagnostics.url(entity) }
+                ProfileQualityStore.recordProbeResult(entity.id, available = true, latencyMs = rtt, tcpMs = tcp)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                failure = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(error)
+                ProfileQualityStore.recordProbeResult(entity.id, available = false, latencyMs = -1, tcpMs = tcp, failureCategory = failure.name)
+            }
+            val speed = if (rtt >= 0 && ProfileQualityBackgroundManager.measureSpeedEnabled(ctx)) {
+                io.nekohasekai.sagernet.bg.proto.SpeedTestInstance(entity).measure()?.also {
+                    ProfileQualityStore.recordBandwidth(entity.id, it.bytesPerSecond, 0L, it.bytesTransferred, 0L)
+                }
+            } else null
+            withContext(Dispatchers.IO) {
+                val fresh = SagerDatabase.proxyDao.getById(entity.id)
+                if (fresh != null) {
+                    fresh.status = if (rtt >= 0) 1 else 2
+                    fresh.ping = if (rtt >= 0) rtt else 0
+                    fresh.error = failure?.code
+                    ProfileManager.updateProfile(fresh)
+                }
+            }
+            requestSnapshot()
+            if (!isAdded || !isResumed || view == null) return@launchWork
+            val pingText = if (rtt >= 0) "$rtt ms" else (failure?.let { TvHealthReason.short(ctx, it) } ?: getString(R.string.tv_test_unavailable))
+            val speedText = if (speed != null) android.text.format.Formatter.formatFileSize(ctx, speed.bytesPerSecond) + "/s" else "—"
+            val summary = getString(R.string.tv_profile_check_result, pingText, speedText) + "\n\n" +
+                io.nekohasekai.sagernet.ui.diagnostics.DiagnosticFaultAttribution.format(
+                    ctx,
+                    io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnostic.capture(
+                        entity,
+                        entity.id,
+                        io.nekohasekai.sagernet.ui.diagnostics.DiagnosticStage.URL_TEST,
+                        failure,
+                        elapsed = rtt,
+                    ),
+                )
+            show(AlertDialog.Builder(ctx).setTitle(entity.displayName()).setMessage(summary).setPositiveButton(android.R.string.ok, null))
+        }
+    }
+
+    /** Non-blocking background quality + optional speed check. Temporary test cores never alter running VPN.
+     * Single isolated worker prevents abandoned native calls from queueing duplicates.
      */
     private class GroupQualityFailure(val category: io.nekohasekai.sagernet.group.SubscriptionFailureCategory): Exception()
     private fun showGroupQualityFailure(category: io.nekohasekai.sagernet.group.SubscriptionFailureCategory) {
         if(!isAdded||view==null)return
         // Only canonical codes; never log provider names, endpoints or exception text.
         android.util.Log.i("TunXBoxGroupQuality","Group stopped: NET_${category.name}; ranking not saved")
-        show(AlertDialog.Builder(requireContext()).setTitle(R.string.tv_tests_title)
+        show(AlertDialog.Builder(requireContext()).setTitle(R.string.tv_quality_title)
             .setMessage(getString(if(category==io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED)R.string.tv_quality_changed else R.string.tv_quality_incomplete)+"\nNET_${category.name}")
             .setPositiveButton(android.R.string.ok,null))
     }
@@ -1386,13 +1510,11 @@ class MainBrowseFragment : BrowseSupportFragment() {
         if(DataStore.runningTest){toast(R.string.tv_wait);return}
         DataStore.runningTest=true
         val cancelled=java.util.concurrent.atomic.AtomicBoolean(false)
-        val progress=show(AlertDialog.Builder(requireContext()).setTitle(R.string.tv_quality_title)
-            .setMessage(R.string.tv_test_starting).setNegativeButton(android.R.string.cancel){_,_->cancelled.set(true);testJob?.cancel()})
-        progress.setOnCancelListener {cancelled.set(true);testJob?.cancel()}
+        explicitQualityProgress = ProfileQualityMonitorProgress(groupId, 0, 0)
+        refreshCards()
+        if (qualityWorkerOverride == null) toast(R.string.tv_quality_bg_started)
         testJob=viewLifecycleOwner.lifecycleScope.launch {
             val started=SystemClock.elapsedRealtime()
-            // Initial callback registration is asynchronous; null -> initial physical
-            // network must not be mistaken for a handover after probes have started.
             var network: android.net.Network?=null
             val results=mutableListOf<TvQualityResult>()
             var ticker: Job?=null
@@ -1407,15 +1529,18 @@ class MainBrowseFragment : BrowseSupportFragment() {
                 val original=withContext(Dispatchers.IO){SagerDatabase.groupDao.getById(groupId)}?:return@launch
                 val targets=withContext(Dispatchers.IO){SagerDatabase.proxyDao.getByGroup(groupId)}
                 if(targets.isEmpty()){toast(R.string.tv_empty);return@launch}
+                explicitQualityProgress = ProfileQualityMonitorProgress(groupId, 0, targets.size)
+                refreshCards()
                 // These fingerprints stay in memory, never in reports or logs.
                 fun fingerprint(profile: ProxyEntity)=java.security.MessageDigest.getInstance("SHA-256")
                     .digest(byteArrayOf(profile.type.toByte())+io.nekohasekai.sagernet.fmt.KryoConverters.serialize(profile.requireBean())).toList()
                 val fingerprints=targets.associate {it.id to fingerprint(it)}
                 ticker=launch {while(isActive){
-                    progress.setMessage(getString(R.string.tv_quality_progress,results.size,targets.size,
-                        (SystemClock.elapsedRealtime()-started)/1000)+"\n"+step)
-                    delay(250)
+                    explicitQualityProgress = ProfileQualityMonitorProgress(groupId, results.size, targets.size, stage = step)
+                    refreshCards()
+                    delay(500)
                 }}
+                val measureSpeed = qualityWorkerOverride == null && ProfileQualityBackgroundManager.measureSpeedEnabled(requireContext())
                 withTimeout(TvGroupQuality.GROUP_LIMIT_MS) {
                     for(profile in targets) {
                         ensureActive()
@@ -1464,6 +1589,12 @@ class MainBrowseFragment : BrowseSupportFragment() {
                             ProfileQualityStore.recordProbeResult(profile.id, available = false, latencyMs = -1, failureCategory = failCat.name)
                             TvQualityResult(profile.id, List(TvGroupQuality.SAMPLES) { -1 }, null, failCat, System.currentTimeMillis())
                         }
+                        if (measureSpeed && resolved.successes > 0 && !cancelled.get()) {
+                            val speed = io.nekohasekai.sagernet.bg.proto.SpeedTestInstance(profile).measure()
+                            if (speed != null && speed.bytesPerSecond > 0L) {
+                                ProfileQualityStore.recordBandwidth(profile.id, speed.bytesPerSecond, 0L, speed.bytesTransferred, 0L)
+                            }
+                        }
                         results.add(resolved)
                     }
                 }
@@ -1490,7 +1621,8 @@ class MainBrowseFragment : BrowseSupportFragment() {
                 }
                 if(!committed){showGroupQualityFailure(io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED);return@launch}
                 qualityByProfile=qualityByProfile.filterKeys {id->targets.none {it.id==id}}+results.associateBy {it.id}
-                progress.dismiss();requestSnapshot()
+                explicitQualityProgress = null
+                requestSnapshot()
                 val report=ranked.joinToString("\n\n") {r->
                     val name=targets.first {it.id==r.id}.displayName()
                     name+"\n"+getString(R.string.tv_quality_profile,r.successes,TvGroupQuality.SAMPLES)+
@@ -1498,60 +1630,14 @@ class MainBrowseFragment : BrowseSupportFragment() {
                         getString(R.string.tv_quality_tcp,r.tcpMs?.let {"$it ms"}?:getString(R.string.tv_test_unavailable))+
                         (r.spreadMs?.let {" · "+getString(R.string.tv_quality_spread,it)}?:"")
                 }
-                show(AlertDialog.Builder(requireContext()).setTitle(R.string.tv_test_complete)
-                    .setMessage(report+"\n\n"+getString(R.string.tv_quality_scope)).setPositiveButton(android.R.string.ok,null))
+                if (isAdded && isResumed && view != null) {
+                    show(AlertDialog.Builder(requireContext()).setTitle(R.string.tv_test_complete)
+                        .setMessage(report+"\n\n"+getString(R.string.tv_quality_scope)).setPositiveButton(android.R.string.ok,null))
+                }
             } catch(error: CancellationException){
                 if(error is TimeoutCancellationException)showGroupQualityFailure(io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TIMEOUT) else throw error
             } catch(error: Exception){showGroupQualityFailure(if(error is GroupQualityFailure)error.category else io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(error))}
-            finally {cancelled.set(true);ticker?.cancel();DataStore.runningTest=false;if(progress.isShowing)progress.dismiss()}
-        }
-    }
-
-    private fun runGroupTest(url: Boolean) {
-        if (DataStore.runningTest) { toast(R.string.tv_wait); return }
-        val groupId = DataStore.selectedGroup
-        DataStore.runningTest = true
-        val progress = show(AlertDialog.Builder(requireContext()).setTitle(if (url) R.string.tv_test_url else R.string.tv_test_tcp)
-            .setMessage(R.string.tv_test_starting).setNegativeButton(android.R.string.cancel) { _, _ -> testJob?.cancel() })
-        progress.setOnCancelListener { testJob?.cancel() }
-        testJob = viewLifecycleOwner.lifecycleScope.launch {
-            var done = 0; var passed = 0; var failed = 0
-            try {
-                val targets = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getByGroup(groupId).filter { url || it.requireBean().canTCPing() } }
-                val semaphore = kotlinx.coroutines.sync.Semaphore(DataStore.connectionTestConcurrent.coerceIn(1, 16))
-                coroutineScope {
-                    targets.map { profile -> launch {
-                        semaphore.acquire()
-                        try {
-                            profile.error = null
-                            try {
-                                profile.ping = if (url) TvDiagnostics.url(profile) else TvDiagnostics.tcp(profile)
-                                ensureActive()
-                                profile.status = 1
-                                passed++
-                                if (url) ProfileQualityStore.recordProbeResult(profile.id, available = true, latencyMs = profile.ping)
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (err: Exception) {
-                                profile.status = 2
-                                profile.ping = 0
-                                profile.error = getString(R.string.tv_test_unavailable)
-                                failed++
-                                if (url) ProfileQualityStore.recordProbeResult(profile.id, available = false, latencyMs = -1, failureCategory = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.fromThrowable(err).name)
-                            }
-                            withContext(Dispatchers.IO) { ProfileManager.updateProfile(profile) }
-                            done++
-                            progress.setMessage(getString(R.string.tv_test_progress, done, targets.size, passed, failed))
-                        } finally { semaphore.release() }
-                    } }.joinAll()
-                }
-                progress.dismiss(); requestSnapshot()
-                show(AlertDialog.Builder(requireContext()).setTitle(R.string.tv_test_complete)
-                    .setMessage(getString(R.string.tv_test_progress, done, targets.size, passed, failed) + "\n\n" + getString(R.string.tv_test_scope))
-                    .setPositiveButton(android.R.string.ok, null))
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { toast(R.string.tv_operation_failed) }
-            finally { DataStore.runningTest = false; if (progress.isShowing) progress.dismiss() }
+            finally {cancelled.set(true);ticker?.cancel();explicitQualityProgress=null;DataStore.runningTest=false;if(view!=null&&isAdded)refreshCards()}
         }
     }
 

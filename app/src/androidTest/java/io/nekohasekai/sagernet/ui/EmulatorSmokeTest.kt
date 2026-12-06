@@ -220,7 +220,7 @@ class EmulatorSmokeTest {
                 assertEquals(text(R.string.tv_all_functions),(rows[rows.size()-1] as androidx.leanback.widget.ListRow).headerItem.name)
                 val operations=rows[rows.size()-2] as androidx.leanback.widget.ListRow
                 assertEquals(4L,operations.headerItem.id)
-                assertEquals(listOf(4L,5L,15L,9L,11L,6L,13L,14L),(0 until operations.adapter.size()).map {(operations.adapter[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
+                assertEquals(listOf(4L,5L,15L,11L,6L,13L,14L),(0 until operations.adapter.size()).map {(operations.adapter[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
             }
             // The group tile opens the actions menu; selecting is an explicit entry now.
             openGroupMenuAndClick("Smoke row collection", R.string.tv_group_action_select)

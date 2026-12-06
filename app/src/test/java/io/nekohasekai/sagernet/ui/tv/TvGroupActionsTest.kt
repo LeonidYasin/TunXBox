@@ -17,6 +17,7 @@ class TvGroupActionsTest {
             listOf(
                 TvGroupAction.SELECT,
                 TvGroupAction.CHECK,
+                TvGroupAction.AUTO_CHECK,
                 TvGroupAction.UPDATE,
                 TvGroupAction.SORT,
                 TvGroupAction.TOGGLE_PROFILES,

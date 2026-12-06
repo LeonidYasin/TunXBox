@@ -100,10 +100,10 @@
       "confirm": 1
     },
     {
-      "from": "TV",
+      "from": "GROUP_ACTIONS",
       "to": "GROUP_TESTS",
-      "action": "TESTS",
-      "confirm": 1
+      "confirm": 1,
+      "label": "Фоновая проверка и частота"
     },
     {
       "from": "TV",
@@ -308,7 +308,6 @@
       "PROFILE_ACTIONS",
       "UPDATE",
       "SUBSCRIPTION_DIAGNOSTICS",
-      "TESTS",
       "HOME",
       "MORE",
       "RESTART_APP",
