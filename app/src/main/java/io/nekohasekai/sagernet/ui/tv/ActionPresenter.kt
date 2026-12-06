@@ -65,10 +65,16 @@ class ActionPresenter : Presenter() {
         holder.subtitle.minLines = lines
         holder.subtitle.maxLines = lines
         holder.title.text = action.title; holder.subtitle.text = action.subtitle; holder.icon.setImageResource(action.icon)
+        holder.icon.setColorFilter(action.iconTint ?: Color.WHITE)
+        holder.view.isActivated = action.highlighted
         holder.view.alpha = if (action.available) 1f else 0.65f
         // Keep stable focus even when an operation is temporarily unavailable. Click handler
         // checks availability and explains why; the subtitle states the current busy condition.
         holder.view.contentDescription = action.title + ". " + action.subtitle
     }
-    override fun onUnbindViewHolder(viewHolder: ViewHolder) {}
+    override fun onUnbindViewHolder(viewHolder: ViewHolder) {
+        val holder = viewHolder as ActionViewHolder
+        holder.view.isActivated = false
+        holder.icon.setColorFilter(Color.WHITE)
+    }
 }

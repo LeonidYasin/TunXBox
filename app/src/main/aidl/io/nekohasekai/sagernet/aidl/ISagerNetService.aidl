@@ -14,4 +14,5 @@ interface ISagerNetService {
   String getDiagnosticSnapshotJson();
   String getRecentCoreLogsJson(int maxLines);
   void resetUpstreamConnections();
+  void resetFailoverChain();
 }

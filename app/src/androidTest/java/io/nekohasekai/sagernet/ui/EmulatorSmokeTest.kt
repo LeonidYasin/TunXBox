@@ -470,6 +470,7 @@ class EmulatorSmokeTest {
                     override fun getDiagnosticSnapshotJson()="{}"
                     override fun getRecentCoreLogsJson(maxLines: Int)="[]"
                     override fun resetUpstreamConnections() {}
+                    override fun resetFailoverChain() {}
                 }
                 browse.javaClass.getDeclaredMethod("testActiveConnection",Boolean::class.javaPrimitiveType).apply {isAccessible=true}.invoke(browse,false)
             }
