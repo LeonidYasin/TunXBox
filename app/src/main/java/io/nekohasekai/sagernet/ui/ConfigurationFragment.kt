@@ -705,6 +705,10 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
             }
 
+            R.id.action_tv_overlay -> {
+                io.nekohasekai.sagernet.ui.tv.TvOverlayUiHelper.openSettingsDialog(requireActivity())
+            }
+
             R.id.action_connection_tcp_ping -> {
                 pingTest(false)
             }

@@ -124,6 +124,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         private const val AUTO_FAILOVER = 18L
         private const val LAN_PROXY = 19L
         private const val YOUTUBE_RESTART = 20L
+        private const val TV_OVERLAY = 21L
         // Replaced by instrumentation before a fixture ranking. A cancelled screen must not
         // leave its unfinished probe occupying the next explicit test in the same process.
         internal var qualityWorker=io.nekohasekai.sagernet.group.BoundedConnectionCheck()
@@ -553,6 +554,17 @@ class MainBrowseFragment : BrowseSupportFragment() {
             highlighted = failoverEnabled,
             iconTint = if (failoverEnabled) android.graphics.Color.rgb(56, 189, 248) else null))
         statusCards.add(TvAction(YOUTUBE_RESTART, getString(R.string.tv_youtube_restart), getString(R.string.tv_youtube_restart_hint), R.drawable.ic_baseline_refresh_24))
+        val overlayEnabled = TvOverlayPreferences.isEnabled()
+        statusCards.add(
+            TvAction(
+                TV_OVERLAY,
+                getString(R.string.tv_overlay_tile_title),
+                TvOverlayUiHelper.formatTileSubtitle(requireContext()),
+                R.drawable.ic_baseline_tv_24,
+                highlighted = overlayEnabled,
+                iconTint = if (overlayEnabled) android.graphics.Color.rgb(56, 189, 248) else null,
+            ),
+        )
         connectionAdapter.setItems(statusCards, diff)
     }
     private fun showAutoFailover() = launchWork {
@@ -843,6 +855,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         MORE -> showImportMethods()
         APP_UPDATE -> handleAppUpdateTile()
         AUTO_FAILOVER -> showAutoFailover()
+        TV_OVERLAY -> TvOverlayUiHelper.openSettingsDialog(requireActivity()) { refreshConnectionCards() }
         PHONE_MODE -> switchPhoneMode()
         FULL_TOOLS -> showAllFunctions()
         HOME -> openHome()

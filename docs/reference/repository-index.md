@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **914**.
+Всего tracked файлов: **919**.
 
 | Раздел | Файлов |
 |---|---|
@@ -143,7 +143,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 15 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 37 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 41 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/update` | 10 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/Commandline.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/CrashHandler.kt` | 1 |
@@ -211,7 +211,7 @@
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 40 |
+| `app/src/test` | 41 |
 | `buildScript` | 52 |
 | `buildSrc` | 2 |
 | `docs` | 49 |
@@ -877,11 +877,15 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvHealthSession.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvHealthSession.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvInteractionPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvInteractionPolicy.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvLayoutPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvLayoutPolicy.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvOverlayPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvOverlayPolicy.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvOverlayPreferences.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvOverlayPreferences.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvOverlayUiHelper.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvOverlayUiHelper.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvPointerScrollController.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvPointerScrollController.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvProfileAddCatalog.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvProfileAddCatalog.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvProfileImporter.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvProfileImporter.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvRowDiff.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvRowDiff.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvScannerFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvScannerFragment.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvStatusOverlayManager.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvStatusOverlayManager.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvTransferClient.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvTransferClient.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvTransferServer.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvTransferServer.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvUiPreferences.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvUiPreferences.kt)
@@ -1500,6 +1504,7 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvHealthSessionTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvHealthSessionTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvInteractionPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvInteractionPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvLayoutPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvLayoutPolicyTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvOverlayPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvOverlayPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvPointerScrollControllerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvPointerScrollControllerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvProfileQualityScorerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvProfileQualityScorerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/AutoAppUpdateManagerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/AutoAppUpdateManagerTest.kt)

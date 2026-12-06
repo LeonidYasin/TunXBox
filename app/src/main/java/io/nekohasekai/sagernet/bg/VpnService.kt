@@ -211,7 +211,14 @@ class VpnService : BaseVpnService(),
         }
     }
 
-    override fun onRevoke() = stopRunner()
+    override fun onRevoke() {
+        io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyCoreError(
+            this,
+            data.proxy?.profile?.displayName(),
+            "Системное разрешение VPN отозвано",
+        )
+        stopRunner()
+    }
 
     override fun onDestroy() {
         DataStore.vpnService = null

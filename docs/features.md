@@ -64,6 +64,7 @@ mindmap
 
 | F19 | Ручной LAN-поиск: кандидат 1.6.0, не stable 1.5.0 | [Scope/архитектура/приёмка](lan-discovery.md). Shared TV/Phone; opt-in, физическая сеть, protocol evidence, cancel/deadline, ручной save/dedupe. Не Internet-health test и не auto-connect. |
 | F20 | Встроенный ByeDPI (`ciadpi` v0.17.3): локальные профили и detour для TCP VPN + автоподбор по скорости | [ByeDpiPresets](../app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresets.kt), [ByeDpiAutoTuner](../app/src/main/java/io/nekohasekai/sagernet/byedpi/ByeDpiAutoTuner.kt), [byedpi build](../buildScript/lib/byedpi.sh). Компилируется из pinned MIT-исходников в `libbyedpi.so` с `protect_path`. Автоподбор проверяет URL-доступность и итоговую скорость загрузки (`SpeedTestInstance`). Применяется к TCP-профилям, не к QUIC/UDP (Hysteria, TUIC, WireGuard). |
+| F21 | Нижний ТВ-оверлей поверх YouTube и сторонних приложений (opt-in) | [TvStatusOverlayManager](../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvStatusOverlayManager.kt), [TvOverlayPolicy](../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvOverlayPolicy.kt), [TvOverlayUiHelper](../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvOverlayUiHelper.kt). Не перехватывает фокус пульта (`FLAG_NOT_FOCUSABLE` и `FLAG_NOT_TOUCHABLE`); сообщает об обрывах, причинах сбоев, потере сети, сбоях ядра/ByeDPI, автопереключениях, высокой задержке/зависании потока; имеет Toast fallback без `SYSTEM_ALERT_WINDOW`. |
 
 ### Форматы и протоколы
 

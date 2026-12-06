@@ -32,7 +32,7 @@ class NavigationTest(unittest.TestCase):
   for kind,next_marker in [('actions','val updating'),('tools','operationsAdapter.setItems'),('operations','val rows=')]:
    body=s.split(kind+'Adapter.setItems(listOf(')[1].split(next_marker)[0]
    self.assertEqual(graph()['rows'][kind],re.findall(r'TvAction\(([A-Z_]+),',body))
-  self.assertEqual(['STATUS','LAN_PROXY','DIAGNOSTICS','YOUTUBE','AUTO_FAILOVER','YOUTUBE_RESTART'],graph()['rows']['connection'])
+  self.assertEqual(['STATUS','LAN_PROXY','DIAGNOSTICS','YOUTUBE','AUTO_FAILOVER','YOUTUBE_RESTART','TV_OVERLAY'],graph()['rows']['connection'])
   body=s.split('private fun refreshConnectionCards()')[1].split('private fun restoreFocus(')[0]
   self.assertLess(body.index('TvConnectionCard(STATUS'),body.index('TvQualityCard(DIAGNOSTICS'))
  def test_dynamic_group_rows_and_direct_catalog_match_runtime(self):

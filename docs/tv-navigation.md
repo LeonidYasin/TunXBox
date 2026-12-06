@@ -31,6 +31,7 @@ flowchart LR
     DIAGNOSTICS["Полный отчёт соединения"]
     REPORT_PHONE["QR → TXT на смартфон"]
     AUTO_FAILOVER["Автопереключение при сбое (список профилей)"]
+    TV_OVERLAY["Нижний ТВ-оверлей (поверх YouTube)"]
     GROUP_ACTIONS["Меню действий группы"]
     GROUP_SORT["Сортировка профилей группы"]
     GROUP_DELETE["Подтверждение удаления группы"]
@@ -68,6 +69,7 @@ flowchart LR
     TV -->|"APP_UPDATE / OK 1"| UPDATER
     TV -->|"AUTO_FAILOVER / OK 1"| AUTO_FAILOVER
     TV -->|"YOUTUBE_RESTART / OK 1"| YOUTUBE_RESTART
+    TV -->|"TV_OVERLAY / OK 1"| TV_OVERLAY
     TV -->|"OK на плитке группы / OK 1"| GROUP_ACTIONS
     GROUP_ACTIONS -->|"Сортировка профилей / OK 1"| GROUP_SORT
     GROUP_ACTIONS -->|"Удалить группу / OK 1"| GROUP_DELETE

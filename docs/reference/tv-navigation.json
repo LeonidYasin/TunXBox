@@ -28,6 +28,7 @@
     "DIAGNOSTICS": "Полный отчёт соединения",
     "REPORT_PHONE": "QR → TXT на смартфон",
     "AUTO_FAILOVER": "Автопереключение при сбое (список профилей)",
+    "TV_OVERLAY": "Нижний ТВ-оверлей (поверх YouTube)",
     "GROUP_ACTIONS": "Меню действий группы",
     "GROUP_SORT": "Сортировка профилей группы",
     "GROUP_DELETE": "Подтверждение удаления группы",
@@ -235,6 +236,12 @@
     },
     {
       "from": "TV",
+      "to": "TV_OVERLAY",
+      "action": "TV_OVERLAY",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
       "to": "GROUP_ACTIONS",
       "confirm": 1,
       "label": "OK на плитке группы"
@@ -290,7 +297,8 @@
       "DIAGNOSTICS",
       "YOUTUBE",
       "AUTO_FAILOVER",
-      "YOUTUBE_RESTART"
+      "YOUTUBE_RESTART",
+      "TV_OVERLAY"
     ],
     "tools": [
       "FULL_TOOLS"

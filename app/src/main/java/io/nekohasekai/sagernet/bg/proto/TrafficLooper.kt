@@ -166,6 +166,15 @@ class TrafficLooper
 
             peakWindowRxRate = maxOf(peakWindowRxRate, mainRxRate)
             peakWindowTxRate = maxOf(peakWindowTxRate, mainTxRate)
+            if (data.state == BaseService.State.Connected &&
+                io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.isEnabled() &&
+                data.stallDetector.onTrafficSample(mainTxRate, mainRxRate, android.os.SystemClock.elapsedRealtime())
+            ) {
+                io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyTrafficStall(
+                    io.nekohasekai.sagernet.SagerNet.application,
+                    proxy.displayProfileName,
+                )
+            }
             val nowMs = System.currentTimeMillis()
             val deltaRx = (mainRx - lastFlushedRx).coerceAtLeast(0L)
             val deltaTx = (mainTx - lastFlushedTx).coerceAtLeast(0L)

@@ -41,4 +41,27 @@
     <string name="tv_auto_failover_switched">Auto-switch: %1$s</string>
     <string name="tv_auto_failover_disabled">Auto-switching is off</string>
     <string name="tv_auto_failover_exhausted">Auto-switching: every profile in the list failed — check manually</string>
+    <string name="tv_overlay_tile_title">TV overlay (YouTube)</string>
+    <string name="tv_overlay_hint_off">Off · OK for bottom outage &amp; stall alerts over YouTube</string>
+    <string name="tv_overlay_hint_alerts_perm">Outages only · overlay ready ✓</string>
+    <string name="tv_overlay_hint_alerts_fallback">Outages only · no overlay perm (Toast fallback)</string>
+    <string name="tv_overlay_hint_all_perm">All alerts · overlay ready ✓</string>
+    <string name="tv_overlay_hint_all_fallback">All alerts · no overlay perm (Toast fallback)</string>
+    <string name="tv_overlay_dialog_title">TV overlay: %1$s (%2$s)</string>
+    <string name="tv_overlay_short_off">off</string>
+    <string name="tv_overlay_short_alerts">alerts only</string>
+    <string name="tv_overlay_short_all">all events</string>
+    <string name="tv_overlay_perm_ok_short">overlay permitted</string>
+    <string name="tv_overlay_perm_missing_short">overlay permission needed</string>
+    <string name="tv_overlay_mode_all">All events (outages, auto-switch, high latency/stalls, recovery)</string>
+    <string name="tv_overlay_mode_alerts">Outages, network loss, core errors &amp; auto-switch only</string>
+    <string name="tv_overlay_mode_off">Disabled</string>
+    <string name="tv_overlay_perm_granted">Display over other apps permission: granted ✓</string>
+    <string name="tv_overlay_perm_grant">Grant “Display over other apps” permission</string>
+    <string name="tv_overlay_test_now">Show test banner now</string>
+    <string name="tv_overlay_disabled_toast">TV overlay disabled</string>
+    <string name="tv_overlay_perm_needed_title">Overlay permission recommended</string>
+    <string name="tv_overlay_perm_needed_body">To show bottom alerts directly on top of YouTube, grant “Display over other apps” to TunXBox (%1$s). Without it, Toast fallback is used.</string>
+    <string name="tv_overlay_perm_open_settings">Open permission settings</string>
+    <string name="tv_overlay_perm_unavailable_tv">This TV firmware hides the “Display over other apps” settings screen. Toast fallback still works, or grant via ADB: appops set %1$s SYSTEM_ALERT_WINDOW allow</string>
 </resources>

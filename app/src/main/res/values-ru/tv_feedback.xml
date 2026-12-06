@@ -41,4 +41,27 @@
     <string name="tv_auto_failover_switched">Автопереключение: %1$s</string>
     <string name="tv_auto_failover_disabled">Автопереключение выключено</string>
     <string name="tv_auto_failover_exhausted">Автопереключение: все профили из списка не отвечают — нужна ручная проверка</string>
+    <string name="tv_overlay_tile_title">ТВ-оверлей (YouTube)</string>
+    <string name="tv_overlay_hint_off">Выкл · OK — баннеры обрывов и тормозов поверх YouTube</string>
+    <string name="tv_overlay_hint_alerts_perm">Только сбои · поверх всех окон ✓</string>
+    <string name="tv_overlay_hint_alerts_fallback">Только сбои · без права окон (Toast)</string>
+    <string name="tv_overlay_hint_all_perm">Все события · поверх всех окон ✓</string>
+    <string name="tv_overlay_hint_all_fallback">Все события · без права окон (Toast)</string>
+    <string name="tv_overlay_dialog_title">ТВ-оверлей: %1$s (%2$s)</string>
+    <string name="tv_overlay_short_off">выкл</string>
+    <string name="tv_overlay_short_alerts">только сбои</string>
+    <string name="tv_overlay_short_all">все события</string>
+    <string name="tv_overlay_perm_ok_short">оверлей разрешён</string>
+    <string name="tv_overlay_perm_missing_short">нужно разрешение окон</string>
+    <string name="tv_overlay_mode_all">Все события (обрывы, автопереключение, тормоза, восстановление)</string>
+    <string name="tv_overlay_mode_alerts">Только обрывы, ошибки сети и автопереключение</string>
+    <string name="tv_overlay_mode_off">Выключено</string>
+    <string name="tv_overlay_perm_granted">Разрешение «Поверх других окон»: выдано ✓</string>
+    <string name="tv_overlay_perm_grant">Выдать разрешение «Поверх других окон»</string>
+    <string name="tv_overlay_test_now">Показать тестовый баннер сейчас</string>
+    <string name="tv_overlay_disabled_toast">ТВ-оверлей выключен</string>
+    <string name="tv_overlay_perm_needed_title">Нужно разрешение «Поверх других окон»</string>
+    <string name="tv_overlay_perm_needed_body">Чтобы баннеры обрывов и автопереключения были видны прямо поверх YouTube, выдайте TunXBox (%1$s) разрешение «Поверх других окон». Без него используется запасной системный Toast.</string>
+    <string name="tv_overlay_perm_open_settings">Открыть разрешение</string>
+    <string name="tv_overlay_perm_unavailable_tv">На этой ТВ-прошивке системный экран «Поверх других окон» скрыт производителем. Можно использовать Toast-режим или выдать разрешение по ADB: appops set %1$s SYSTEM_ALERT_WINDOW allow</string>
 </resources>
