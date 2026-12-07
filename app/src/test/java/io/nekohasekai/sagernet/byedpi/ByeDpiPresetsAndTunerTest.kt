@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.byedpi
 
+import io.nekohasekai.sagernet.bg.proto.SpeedTestInstance
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
@@ -141,5 +142,30 @@ class ByeDpiPresetsAndTunerTest {
         )
         assertNotNull(decision)
         assertEquals(ByeDpiPresets.DEFAULT_STANDALONE_PRESET_ID, decision!!.chosenModeOrPresetId)
+    }
+
+    @Test
+    fun `presets omit rmspace HTTP flag so standard HTTP 204 health checks succeed`() {
+        ByeDpiPresets.PRESETS.forEach { preset ->
+            val modIndex = preset.args.indexOf("-M")
+            if (modIndex >= 0 && modIndex + 1 < preset.args.size) {
+                val flags = preset.args[modIndex + 1].split(",")
+                assertFalse(
+                    "Preset ${preset.id} must not enable 'r' (rmspace), which breaks HTTP/1.1 Host headers",
+                    flags.contains("r"),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `speed test timeout returns null instead of throwing TimeoutCancellationException`() {
+        val timedOut = kotlinx.coroutines.runBlocking {
+            SpeedTestInstance.runWithTimeoutOrNull(40L) {
+                kotlinx.coroutines.delay(500L)
+                error("should have timed out")
+            }
+        }
+        assertNull(timedOut)
     }
 }

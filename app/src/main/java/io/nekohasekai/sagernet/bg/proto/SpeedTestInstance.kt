@@ -7,6 +7,7 @@ import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.ktx.Logs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -47,6 +48,16 @@ class SpeedTestInstance(
         const val DEFAULT_MAX_BYTES = 256 * 1024
         const val DEFAULT_TIMEOUT_MS = 2_500
         private const val MIN_MEANINGFUL_BYTES = 16 * 1024L
+
+        internal suspend fun <T> runWithTimeoutOrNull(timeoutMs: Long, block: suspend () -> T?): T? {
+            return try {
+                withTimeout(timeoutMs) { block() }
+            } catch (_: TimeoutCancellationException) {
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            }
+        }
     }
 
     suspend fun measure(): SpeedBenchmarkResult? = withContext(Dispatchers.IO) {
@@ -54,7 +65,7 @@ class SpeedTestInstance(
         processes = GuardedProcessPool { Logs.w(it) }
         var conn: HttpURLConnection? = null
         try {
-            withTimeout(timeoutMs.toLong() + 1_500L) {
+            runWithTimeoutOrNull(timeoutMs.toLong() + 1_500L) {
                 init()
                 launch()
                 if (processes.processCount > 0) delay(350)
@@ -69,7 +80,7 @@ class SpeedTestInstance(
                 }
                 conn = opened
                 val code = opened.responseCode
-                if (code !in 200..299) return@withTimeout null
+                if (code !in 200..299) return@runWithTimeoutOrNull null
                 val buffer = ByteArray(16_384)
                 var total = 0L
                 val started = SystemClock.elapsedRealtime()
@@ -82,7 +93,7 @@ class SpeedTestInstance(
                     }
                 }
                 val elapsed = (SystemClock.elapsedRealtime() - started).coerceAtLeast(1L)
-                if (total < MIN_MEANINGFUL_BYTES) return@withTimeout null
+                if (total < MIN_MEANINGFUL_BYTES) return@runWithTimeoutOrNull null
                 SpeedBenchmarkResult(
                     bytesPerSecond = (total * 1000L) / elapsed,
                     bytesTransferred = total,

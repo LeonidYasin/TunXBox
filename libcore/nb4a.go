@@ -29,6 +29,11 @@ func NekoLogClear() {
 	neko_log.LogWriter.Truncate()
 }
 
+// SetLogEnabled toggles neko.log writer dynamically after InitCore.
+func SetLogEnabled(enabled bool) {
+	neko_log.LogWriterDisable = !enabled
+}
+
 func ForceGc() {
 	go debug.FreeOSMemory()
 }

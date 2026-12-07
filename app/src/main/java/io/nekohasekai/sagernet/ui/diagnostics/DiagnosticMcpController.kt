@@ -538,6 +538,17 @@ object DiagnosticMcpController {
                 put("byeDpiServiceCount", built?.byeDpiServices?.size ?: 0)
                 put("dnsFinal", configObj?.optJSONObject("dns")?.optString("final") ?: JSONObject.NULL)
                 put("fakeIpEnabled", configObj?.optJSONObject("dns")?.optJSONObject("fakeip")?.optBoolean("enabled") == true)
+                if (bean is StandardV2RayBean) {
+                    val trimmedPath = bean.path.orEmpty().trim()
+                    if (bean.type == "xhttp" || bean.type == "splithttp") {
+                        put("xhttpMode", bean.earlyDataHeaderName?.takeIf { it.isNotBlank() } ?: "auto")
+                    }
+                    put("pathIsRoot", trimmedPath.isEmpty() || trimmedPath == "/")
+                    put("pathTrailingSlash", trimmedPath.endsWith("/"))
+                    put("pathHasQuery", trimmedPath.contains("?"))
+                    put("hasExplicitHost", !bean.host.isNullOrBlank())
+                    put("alpn", bean.alpn?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+                }
                 put("outboundsSummary", outboundsSummary)
             }
         }
@@ -707,6 +718,7 @@ object DiagnosticMcpController {
         override fun updateRuntimeSettings(settings: JSONObject): JSONObject {
             if (settings.has("log_level")) {
                 DataStore.logLevel = settings.getInt("log_level").coerceIn(0, 4)
+                Libcore.setLogEnabled(DataStore.logLevel > 0)
             }
             if (settings.has("overlay_duration_seconds")) {
                 TvOverlayPreferences.durationSeconds = settings.getInt("overlay_duration_seconds")

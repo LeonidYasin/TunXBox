@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **930**.
+Всего tracked файлов: **931**.
 
 | Раздел | Файлов |
 |---|---|
@@ -218,7 +218,7 @@
 | `fastlane` | 8 |
 | `fdroid` | 3 |
 | `gradle` | 2 |
-| `libcore` | 44 |
+| `libcore` | 45 |
 | `scripts` | 1 |
 | `website` | 50 |
 | `Корень` | 19 |
@@ -1686,6 +1686,7 @@
 - [`libcore/interface_monitor.go`](../../libcore/interface_monitor.go)
 - [`libcore/io.go`](../../libcore/io.go)
 - [`libcore/nb4a.go`](../../libcore/nb4a.go)
+- [`libcore/nb4a_log_test.go`](../../libcore/nb4a_log_test.go)
 - [`libcore/platform_box.go`](../../libcore/platform_box.go)
 - [`libcore/platform_java.go`](../../libcore/platform_java.go)
 - [`libcore/procfs/procfs.go`](../../libcore/procfs/procfs.go)
