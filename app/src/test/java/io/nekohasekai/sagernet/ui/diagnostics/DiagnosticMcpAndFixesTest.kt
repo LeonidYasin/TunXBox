@@ -392,7 +392,11 @@ class DiagnosticMcpAndFixesTest {
         val json = LanDiscoveryService.buildAnnouncementJson(8766, filtered, "1.7.0-test", "TestTV")
         assertEquals("tunxbox-mcp", json.getString("service"))
         assertEquals(8766, json.getInt("port"))
-        assertEquals("[\"http://10.214.252.42:8766\",\"http://192.168.43.1:8766\"]", json.getJSONArray("urls").toString())
+        val urls = json.getJSONArray("urls")
+        assertEquals(
+            listOf("http://10.214.252.42:8766", "http://192.168.43.1:8766"),
+            (0 until urls.length()).map { urls.getString(it) },
+        )
         assertFalse(json.toString().contains("token", ignoreCase = true))
     }
 }
