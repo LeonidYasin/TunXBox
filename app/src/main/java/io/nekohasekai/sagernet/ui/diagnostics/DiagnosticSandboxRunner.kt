@@ -17,10 +17,12 @@ import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.group.BoundedConnectionCheck
+import io.nekohasekai.sagernet.group.ConnectionTestResult
 import io.nekohasekai.sagernet.group.SubscriptionFailureCategory
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.byedpi.ByeDpiPresets
 import io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore
+import io.nekohasekai.sagernet.ui.tv.ProfileQualityStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -504,16 +506,18 @@ object DiagnosticSandboxRunner {
             var category = "UNKNOWN"
             synchronized(probeLock) {
                 runBlocking(Dispatchers.IO) {
-                    BoundedConnectionCheck.shared.check(entity.id) {
+                    val result = BoundedConnectionCheck.shared.check(entity.id) {
+                        val startedAt = System.currentTimeMillis()
                         try {
-                            latencyMs = UrlTest().doTest(entity)
-                            available = latencyMs > 0
-                            category = if (available) "OK" else "SUB_TIMEOUT"
+                            val elapsed = runBlocking { UrlTest().doTest(entity) }
+                            ConnectionTestResult(entity.id, startedAt, elapsed)
                         } catch (t: Throwable) {
-                            available = false
-                            category = SubscriptionFailureCategory.fromThrowable(t).code
+                            ConnectionTestResult(entity.id, startedAt, -1, SubscriptionFailureCategory.fromThrowable(t))
                         }
                     }
+                    available = result.available
+                    latencyMs = result.elapsedMs
+                    category = result.category?.code ?: if (available) "OK" else "SUB_UNKNOWN"
                     if (available && measureSpeed) {
                         val sp = runCatching { SpeedTestInstance(entity).measure() }.getOrNull()
                         if (sp != null) speedBps = sp.bytesPerSecond

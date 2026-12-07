@@ -132,13 +132,16 @@ object DiagnosticCliEngine {
             val trimmed = rawLine.trim()
             if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
             val expanded = expandVariables(trimmed, vars)
-            val tokens = runCatching { tokenize(expanded) }.getOrElse { err ->
+            val parsedResult = runCatching { tokenize(expanded) }
+            if (parsedResult.isFailure) {
+                val err = parsedResult.exceptionOrNull()
                 exitCode = 2
-                outputs += "ERR: ${err.message}"
-                results.put(JSONObject().put("line", trimmed).put("ok", false).put("error", err.message))
+                outputs += "ERR: ${err?.message}"
+                results.put(JSONObject().put("line", trimmed).put("ok", false).put("error", err?.message))
                 if (stopOnError) break
                 continue
             }
+            val tokens = parsedResult.getOrNull().orEmpty()
             if (tokens.isEmpty()) continue
             executedCount++
 
