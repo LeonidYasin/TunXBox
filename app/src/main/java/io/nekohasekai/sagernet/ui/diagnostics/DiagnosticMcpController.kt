@@ -861,6 +861,11 @@ object DiagnosticMcpController {
             }
         }
 
+        override fun runDiagnosticSandbox(args: JSONObject): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            return DiagnosticSandboxRunner.execute(ctx, args, probeLock)
+        }
+
         private fun sanitizedProfile(entity: io.nekohasekai.sagernet.database.ProxyEntity): JSONObject {
             val bean = runCatching { entity.requireBean() }.getOrNull()
             val v2 = bean as? StandardV2RayBean

@@ -31,6 +31,7 @@ object DiagnosticMcpProtocol {
         "update_runtime_settings",
         "manage_profile",
         "upload_apk_update",
+        "run_diagnostic_sandbox",
     )
 
     data class HttpResponseData(
@@ -67,6 +68,7 @@ object DiagnosticMcpProtocol {
         fun updateRuntimeSettings(settings: JSONObject): JSONObject
         fun manageProfile(action: String, args: JSONObject): JSONObject
         fun uploadApkUpdate(args: JSONObject): JSONObject
+        fun runDiagnosticSandbox(args: JSONObject): JSONObject
     }
 
     fun isAllowedClientIp(ip: String?): Boolean {
@@ -211,6 +213,11 @@ object DiagnosticMcpProtocol {
                     val gid = req.optLong("group_id", -1L)
                     if (gid <= 0) return jsonError(400, "group_id must be positive")
                     jsonOk(backend.updateSubscription(gid))
+                }
+                uri == "/api/v1/actions/sandbox" && method == "POST" -> {
+                    if (!backend.isRemoteControlAllowed()) return jsonError(403, "Remote control is disabled")
+                    val req = parseJsonOrEmpty(body)
+                    jsonOk(backend.runDiagnosticSandbox(req))
                 }
                 else -> jsonError(404, "Not found")
             }
@@ -378,6 +385,7 @@ object DiagnosticMcpProtocol {
                     backend.manageProfile(action, args)
                 }
                 "upload_apk_update" -> backend.uploadApkUpdate(args)
+                "run_diagnostic_sandbox" -> backend.runDiagnosticSandbox(args)
                 else -> return mcpError(id, -32602, "Unknown tool: $name")
             }
         } catch (t: Throwable) {
@@ -541,6 +549,30 @@ object DiagnosticMcpProtocol {
                     .put("sha256", JSONObject().put("type", "string"))
                     .put("url", JSONObject().put("type", "string"))
                     .put("install", JSONObject().put("type", "boolean")),
+                listOf("action")
+            )))
+            arr.put(tool("run_diagnostic_sandbox", "Run allowlisted on-device diagnostic sandbox probes (runtime_env, dns_lookup, tcp_tls_probe, url_probe, byedpi_probe, inspect_built_config, protocol_matrix_benchmark)", schema(
+                JSONObject()
+                    .put("action", JSONObject().put("type", "string").put("enum", JSONArray(DiagnosticSandboxPolicy.ALLOWED_ACTIONS.sorted())))
+                    .put("host", JSONObject().put("type", "string"))
+                    .put("port", JSONObject().put("type", "integer"))
+                    .put("tls", JSONObject().put("type", "boolean"))
+                    .put("sni", JSONObject().put("type", "string"))
+                    .put("alpn", JSONObject().put("type", "string"))
+                    .put("via_socks_port", JSONObject().put("type", "integer"))
+                    .put("url", JSONObject().put("type", "string"))
+                    .put("urls", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")))
+                    .put("via", JSONObject().put("type", "string").put("enum", JSONArray(listOf("direct", "active_tunnel", "socks_port", "isolated_profile"))))
+                    .put("socks_port", JSONObject().put("type", "integer"))
+                    .put("profile_id", JSONObject().put("type", "integer"))
+                    .put("profile_ids", JSONObject().put("type", "array").put("items", JSONObject().put("type", "integer")))
+                    .put("preset_id", JSONObject().put("type", "string"))
+                    .put("bye_dpi_preset", JSONObject().put("type", "string"))
+                    .put("args", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")))
+                    .put("for_test", JSONObject().put("type", "boolean"))
+                    .put("timeout_ms", JSONObject().put("type", "integer"))
+                    .put("read_body_bytes", JSONObject().put("type", "integer"))
+                    .put("measure_speed", JSONObject().put("type", "boolean")),
                 listOf("action")
             )))
         }

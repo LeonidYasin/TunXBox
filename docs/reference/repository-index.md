@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **931**.
+Всего tracked файлов: **934**.
 
 | Раздел | Файлов |
 |---|---|
@@ -140,7 +140,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ToolsFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/VpnRequestActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/WebviewFragment.kt` | 1 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 17 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 19 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 42 |
@@ -211,7 +211,7 @@
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 42 |
+| `app/src/test` | 43 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
 | `docs` | 49 |
@@ -812,6 +812,8 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpProtocol.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpProtocol.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpServer.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpServer.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPresentation.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPresentation.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticSandboxPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticSandboxPolicy.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticSandboxRunner.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticSandboxRunner.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServer.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServer.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticUiBridge.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticUiBridge.kt)
@@ -1493,6 +1495,7 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpAndFixesTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpAndFixesTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpConfigHelperTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpConfigHelperTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPureUnitTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPureUnitTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticSandboxPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticSandboxPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidenceTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidenceTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/lan/GatewayProfileTargetsTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/lan/GatewayProfileTargetsTest.kt)

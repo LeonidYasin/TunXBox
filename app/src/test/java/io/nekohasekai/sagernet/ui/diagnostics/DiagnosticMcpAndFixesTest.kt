@@ -117,6 +117,11 @@ class DiagnosticMcpAndFixesTest {
             actions += "apk:${args.optString("action")}"
             return JSONObject().put("verified", true).put("action", args.optString("action"))
         }
+        override fun runDiagnosticSandbox(args: JSONObject): JSONObject {
+            val action = DiagnosticSandboxPolicy.normalizeAction(args.optString("action"))
+            actions += "sandbox:$action"
+            return JSONObject().put("action", action).put("ok", true)
+        }
     }
 
     @Test
@@ -312,5 +317,32 @@ class DiagnosticMcpAndFixesTest {
         } catch (_: IllegalArgumentException) {
             // Expected
         }
+    }
+
+    @Test
+    fun mcpSandboxToolRequiresRemoteControlAndRoutesValidAction() {
+        val deniedBackend = FakeBackend(remoteControl = false)
+        val headers = mapOf("host" to "192.168.1.10:8766", "authorization" to "Bearer secret123")
+        val deniedBody = """{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"run_diagnostic_sandbox","arguments":{"action":"runtime_env"}}}"""
+        val deniedResp = DiagnosticMcpProtocol.handle(
+            "POST", "/mcp", emptyMap(), headers, "192.168.1.50", 8766, "secret123", deniedBody, deniedBackend
+        ) { "<html/>" }
+        assertTrue(JSONObject(deniedResp.body).getJSONObject("result").getBoolean("isError"))
+
+        val okBackend = FakeBackend(remoteControl = true)
+        val okBody = """{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"run_diagnostic_sandbox","arguments":{"action":"dns_lookup","host":"cp.cloudflare.com"}}}"""
+        val okResp = DiagnosticMcpProtocol.handle(
+            "POST", "/mcp", emptyMap(), headers, "192.168.1.50", 8766, "secret123", okBody, okBackend
+        ) { "<html/>" }
+        val resultJson = JSONObject(okResp.body).getJSONObject("result")
+        assertFalse(resultJson.getBoolean("isError"))
+        assertTrue(okBackend.actions.contains("sandbox:dns_lookup"))
+
+        val restResp = DiagnosticMcpProtocol.handle(
+            "POST", "/api/v1/actions/sandbox", emptyMap(), headers, "192.168.1.50", 8766, "secret123",
+            """{"action":"runtime_env"}""", okBackend
+        ) { "<html/>" }
+        assertEquals(200, restResp.status)
+        assertTrue(okBackend.actions.contains("sandbox:runtime_env"))
     }
 }
