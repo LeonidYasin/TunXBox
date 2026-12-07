@@ -204,14 +204,14 @@ class DiagnosticMcpAndFixesTest {
         assertTrue(JSONObject(deniedCall.body).getJSONObject("result").getBoolean("isError"))
         assertTrue(backend.actions.isEmpty())
 
-        // All 24 tools exposed and control allowed when enabled
+        // All 25 tools exposed and control allowed when enabled
         backend.remoteControl = true
         val fullToolsResp = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
             """{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{}}""", backend
         ) { "" }
         val fullTools = JSONObject(fullToolsResp.body).getJSONObject("result").getJSONArray("tools")
-        assertEquals(24, fullTools.length())
+        assertEquals(25, fullTools.length())
 
         val okCall = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
