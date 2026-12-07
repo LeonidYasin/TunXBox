@@ -10,8 +10,10 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.databinding.LayoutRemoteDiagnosticsBinding
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
+import io.nekohasekai.sagernet.ktx.showAllowingStateLoss
 import io.nekohasekai.sagernet.ui.ToolbarFragment
 import io.nekohasekai.sagernet.widget.ListListener
+import io.nekohasekai.sagernet.widget.QRCodeDialog
 
 class RemoteDiagnosticServerFragment : ToolbarFragment(R.layout.layout_remote_diagnostics) {
 
@@ -55,26 +57,33 @@ class RemoteDiagnosticServerFragment : ToolbarFragment(R.layout.layout_remote_di
         }
 
         binding.mcpCopyConfigButton.setOnClickListener {
-            val urls = DiagnosticMcpController.lanUrls()
-            val primaryUrl = urls.firstOrNull { !it.contains("127.0.0.1") }
-                ?: urls.firstOrNull()
-                ?: "http://127.0.0.1:${DiagnosticMcpPreferences.preferredPort}"
-            val token = DiagnosticMcpPreferences.token()
-            val snippet = """
-                {
-                  "mcpServers": {
-                    "tunxbox": {
-                      "type": "http",
-                      "url": "$primaryUrl/mcp",
-                      "headers": {
-                        "Authorization": "Bearer $token"
-                      }
-                    }
-                  }
-                }
-            """.trimIndent()
+            val primaryUrl = DiagnosticMcpConfigHelper.selectPrimaryBaseUrl(
+                DiagnosticMcpController.lanUrls(),
+                DiagnosticMcpPreferences.preferredPort,
+            )
+            val snippet = DiagnosticMcpConfigHelper.buildPrettyMcpConfigJson(
+                primaryUrl,
+                DiagnosticMcpPreferences.token(),
+            )
             copyToClipboard("tunxbox-mcp-config", snippet)
             Toast.makeText(requireContext(), R.string.remote_diag_config_copied, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.mcpShowQrButton.setOnClickListener {
+            if (!DiagnosticMcpController.isRunning()) {
+                Toast.makeText(requireContext(), R.string.remote_diag_qr_stopped, Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val primaryUrl = DiagnosticMcpConfigHelper.selectPrimaryBaseUrl(
+                DiagnosticMcpController.lanUrls(),
+                DiagnosticMcpPreferences.preferredPort,
+            )
+            val compactJson = DiagnosticMcpConfigHelper.buildCompactMcpConfigJson(
+                primaryUrl,
+                DiagnosticMcpPreferences.token(),
+            )
+            QRCodeDialog(compactJson, "TunXBox MCP\n$primaryUrl/mcp")
+                .showAllowingStateLoss(parentFragmentManager, "mcp_connect_qr")
         }
 
         binding.mcpRotateTokenButton.setOnClickListener {
@@ -150,6 +159,29 @@ class RemoteDiagnosticServerFragment : ToolbarFragment(R.layout.layout_remote_di
         binding.mcpToggleTokenButton.setText(
             if (tokenVisible) R.string.remote_diag_hide_token else R.string.remote_diag_show_token
         )
+        renderInlineQr(token)
+    }
+
+    private fun renderInlineQr(token: String) {
+        val running = DiagnosticMcpController.isRunning()
+        if (!tokenVisible || !running) {
+            binding.mcpQrContainer.visibility = View.GONE
+            return
+        }
+        val primaryUrl = DiagnosticMcpConfigHelper.selectPrimaryBaseUrl(
+            DiagnosticMcpController.lanUrls(),
+            DiagnosticMcpPreferences.preferredPort,
+        )
+        val payload = DiagnosticMcpConfigHelper.buildCompactMcpConfigJson(primaryUrl, token)
+        val sizePx = (220 * resources.displayMetrics.density).toInt().coerceAtLeast(220)
+        val bmp = runCatching { QRCodeDialog.encodeBitmap(payload, sizePx) }.getOrNull()
+        if (bmp == null) {
+            binding.mcpQrContainer.visibility = View.GONE
+            return
+        }
+        binding.mcpQrImage.setImageBitmap(bmp)
+        binding.mcpQrCaption.text = "$primaryUrl/mcp"
+        binding.mcpQrContainer.visibility = View.VISIBLE
     }
 
     private fun copyToClipboard(label: String, text: String) {

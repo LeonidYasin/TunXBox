@@ -143,23 +143,80 @@
                             android:text="@string/remote_diag_copy_mcp_json" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/mcp_rotate_token_button"
+                            android:id="@+id/mcp_show_qr_button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:focusable="true"
                             android:minHeight="48dp"
-                            android:text="@string/remote_diag_rotate_token" />
+                            android:text="@string/remote_diag_show_qr" />
                     </LinearLayout>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/mcp_refresh_button"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:focusable="true"
-                        android:minHeight="48dp"
-                        android:text="@string/remote_diag_refresh_snapshot" />
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/mcp_rotate_token_button"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:focusable="true"
+                            android:minHeight="48dp"
+                            android:text="@string/remote_diag_rotate_token" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/mcp_refresh_button"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:focusable="true"
+                            android:minHeight="48dp"
+                            android:text="@string/remote_diag_refresh_snapshot" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/mcp_qr_container"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/remote_diag_qr_title"
+                            android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+                        <FrameLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@android:color/white"
+                            android:padding="12dp">
+
+                            <ImageView
+                                android:id="@+id/mcp_qr_image"
+                                android:layout_width="220dp"
+                                android:layout_height="220dp"
+                                android:contentDescription="@string/remote_diag_show_qr"
+                                android:scaleType="fitCenter" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/mcp_qr_caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:fontFamily="monospace"
+                            android:gravity="center"
+                            android:textAppearance="?attr/textAppearanceBodySmall" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

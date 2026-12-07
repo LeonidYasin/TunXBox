@@ -36,6 +36,23 @@ class QRCodeDialog() : DialogFragment() {
         private const val KEY_URL = "io.nekohasekai.sagernet.QRCodeDialog.KEY_URL"
         private const val KEY_NAME = "io.nekohasekai.sagernet.QRCodeDialog.KEY_NAME"
         private val iso88591 = StandardCharsets.ISO_8859_1.newEncoder()
+
+        fun encodeBitmap(content: String, sizePx: Int, quietZoneMargin: Int = 2): Bitmap {
+            val hints = mutableMapOf<EncodeHintType, Any>(
+                EncodeHintType.MARGIN to quietZoneMargin,
+            )
+            if (!iso88591.canEncode(content)) {
+                hints[EncodeHintType.CHARACTER_SET] = StandardCharsets.UTF_8.name()
+            }
+            val qrBits = MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
+            return Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565).apply {
+                for (x in 0 until sizePx) {
+                    for (y in 0 until sizePx) {
+                        setPixel(x, y, if (qrBits.get(x, y)) Color.BLACK else Color.WHITE)
+                    }
+                }
+            }
+        }
     }
 
     constructor(url: String, displayName: String) : this() {
@@ -72,31 +89,28 @@ class QRCodeDialog() : DialogFragment() {
         val url = arguments?.getString(KEY_URL)!!
         val displayName = arguments?.getString(KEY_NAME)!!
 
-        val hints = mutableMapOf<EncodeHintType, Any>()
-        if (!iso88591.canEncode(url)) hints[EncodeHintType.CHARACTER_SET] = StandardCharsets.UTF_8.name()
-        val qrBits = MultiFormatWriter().encode(url, BarcodeFormat.QR_CODE, size, size, hints)
+        val qrBitmap = encodeBitmap(url, size)
+        val density = requireContext().resources.displayMetrics.density
+        val quietPad = (14 * density).roundToInt()
         LinearLayout(context).apply {
             // Layout
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            setBackgroundColor(Color.WHITE)
+            setPadding(quietPad, quietPad, quietPad, quietPad)
 
             // QR Code Image View
             addView(ImageView(context).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                )
                 layoutParams = ViewGroup.LayoutParams(size, size)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageBitmap(Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565).apply {
-                    for (x in 0 until size) for (y in 0 until size) {
-                        setPixel(x, y, if (qrBits.get(x, y)) Color.BLACK else Color.WHITE)
-                    }
-                })
+                setImageBitmap(qrBitmap)
             })
 
             // Text View
             addView(TextView(context).apply {
                 gravity = Gravity.CENTER
+                setTextColor(Color.BLACK)
+                setPadding(0, (10 * density).roundToInt(), 0, 0)
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 )

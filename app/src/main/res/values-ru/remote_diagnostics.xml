@@ -11,6 +11,9 @@
     <string name="remote_diag_hide_token">Скрыть токен</string>
     <string name="remote_diag_copy_token">Копировать токен</string>
     <string name="remote_diag_copy_mcp_json">Копировать MCP JSON</string>
+    <string name="remote_diag_show_qr">Показать QR-код MCP</string>
+    <string name="remote_diag_qr_title">QR-код подключения MCP (камера или фото)</string>
+    <string name="remote_diag_qr_stopped">Включите LAN MCP сервер для генерации QR-кода</string>
     <string name="remote_diag_rotate_token">Обновить токен</string>
     <string name="remote_diag_refresh_snapshot">Обновить снимок</string>
     <string name="remote_diag_live_snapshot_title">Живой снимок состояния</string>
