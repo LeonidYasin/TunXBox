@@ -64,4 +64,13 @@
     <string name="tv_overlay_perm_needed_body">Чтобы баннеры обрывов и автопереключения были видны прямо поверх YouTube, выдайте TunXBox (%1$s) разрешение «Поверх других окон». Без него используется запасной системный Toast.</string>
     <string name="tv_overlay_perm_open_settings">Открыть разрешение</string>
     <string name="tv_overlay_perm_unavailable_tv">На этой ТВ-прошивке системный экран «Поверх других окон» скрыт производителем. Можно использовать Toast-режим или выдать разрешение по ADB: appops set %1$s SYSTEM_ALERT_WINDOW allow</string>
+    <string name="tv_overlay_duration_menu">Длительность toast / баннеров: %1$d с</string>
+    <string name="tv_overlay_duration_title">Время показа toast-сообщений</string>
+    <string name="tv_overlay_duration_option">%1$d с</string>
+    <string name="tv_overlay_duration_option_default">%1$d с (по умолчанию)</string>
+    <string name="tv_overlay_duration_saved">Длительность сообщений: %1$d с</string>
+    <string name="tv_auto_failover_smart_on">Умная сортировка и выбор лучшего: Вкл</string>
+    <string name="tv_auto_failover_smart_off">Умная сортировка и выбор лучшего: Выкл (по списку)</string>
+    <string name="tv_auto_failover_rerank_now">Пересортировать список по качеству и скорости</string>
+    <string name="tv_auto_failover_reranked">Список автопереключения отсортирован (%1$d)</string>
 </resources>

@@ -175,6 +175,7 @@ class MainActivity : ThemedActivity(),
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }
+        io.nekohasekai.sagernet.ui.update.ApkPushUpdater.handleInstallIntent(this, intent)
     }
 
     fun refreshNavMenu(clashApi: Boolean) {
@@ -187,6 +188,7 @@ class MainActivity : ThemedActivity(),
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (io.nekohasekai.sagernet.ui.update.ApkPushUpdater.handleInstallIntent(this, intent)) return
         if (intent.getBooleanExtra("tv_tools", false)) {
             val allowed = io.nekohasekai.sagernet.ui.tv.TvFunctionCatalog.entries(this, DataStore.enableClashAPI, isPlay).map { it.id }.toSet()
             val destination = intent.getIntExtra("tv_destination", R.id.nav_configuration)

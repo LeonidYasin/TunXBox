@@ -43,6 +43,12 @@ object TvOverlayUiHelper {
                     Toast.makeText(activity, R.string.tv_overlay_disabled_toast, Toast.LENGTH_SHORT).show()
                 },
             activity.getString(
+                R.string.tv_overlay_duration_menu,
+                TvOverlayPreferences.durationSeconds,
+            ) to {
+                openDurationPickerDialog(activity, onChanged)
+            },
+            activity.getString(
                 if (hasPerm) R.string.tv_overlay_perm_granted else R.string.tv_overlay_perm_grant,
             ) to {
                 requestOverlayPermission(activity)
@@ -68,10 +74,42 @@ object TvOverlayUiHelper {
             .show()
     }
 
+    fun openDurationPickerDialog(
+        activity: FragmentActivity,
+        onChanged: () -> Unit = {},
+    ) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val currentSec = TvOverlayPreferences.durationSeconds
+        val options = TvOverlayDurationPolicy.SUPPORTED_SECONDS
+        val labels = options.map { sec ->
+            val mark = if (sec == currentSec) "✓ " else ""
+            val label = if (sec == TvOverlayDurationPolicy.DEFAULT_SECONDS) {
+                activity.getString(R.string.tv_overlay_duration_option_default, sec)
+            } else {
+                activity.getString(R.string.tv_overlay_duration_option, sec)
+            }
+            mark + label
+        }.toTypedArray()
+
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.tv_overlay_duration_title)
+            .setItems(labels) { _, which ->
+                val chosen = options[which]
+                TvOverlayPreferences.durationSeconds = chosen
+                onChanged()
+                TvStatusOverlayManager.showAppToast(
+                    activity,
+                    activity.getString(R.string.tv_overlay_duration_saved, chosen),
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     fun formatTileSubtitle(context: Context): String {
         val mode = TvOverlayPreferences.mode
         val hasPerm = TvOverlayPreferences.canDrawSystemOverlays(context)
-        return when (mode) {
+        val base = when (mode) {
             TvOverlayMode.OFF -> context.getString(R.string.tv_overlay_hint_off)
             TvOverlayMode.ALERTS_ONLY -> if (hasPerm) {
                 context.getString(R.string.tv_overlay_hint_alerts_perm)
@@ -84,6 +122,7 @@ object TvOverlayUiHelper {
                 context.getString(R.string.tv_overlay_hint_all_fallback)
             }
         }
+        return "$base · ${TvOverlayPreferences.durationSeconds}s"
     }
 
     private fun formatModeShort(context: Context, mode: TvOverlayMode): String = when (mode) {

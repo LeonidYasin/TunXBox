@@ -66,4 +66,14 @@ class TvOverlayPolicyTest {
         }
         assertTrue(TvOverlayFailureText.describeCategoryRu(null).isNotBlank())
     }
+
+    @Test
+    fun `overlay duration defaults to 5s and clamps cleanly`() {
+        org.junit.Assert.assertEquals(5, TvOverlayDurationPolicy.DEFAULT_SECONDS)
+        org.junit.Assert.assertEquals(2, TvOverlayDurationPolicy.normalizeSeconds(0))
+        org.junit.Assert.assertEquals(7, TvOverlayDurationPolicy.normalizeSeconds(7))
+        org.junit.Assert.assertEquals(15, TvOverlayDurationPolicy.normalizeSeconds(99))
+        org.junit.Assert.assertEquals(TvOverlayMode.ALERTS_ONLY, TvOverlayMode.fromId("alerts_only"))
+        org.junit.Assert.assertEquals(TvOverlayMode.ALERTS_ONLY, TvOverlayMode.fromId("alerts"))
+    }
 }

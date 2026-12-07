@@ -8,8 +8,11 @@ enum class TvOverlayMode(val id: String) {
     ALL("all");
 
     companion object {
-        fun fromId(raw: String?): TvOverlayMode =
-            entries.firstOrNull { it.id == raw } ?: OFF
+        fun fromId(raw: String?): TvOverlayMode = when (raw?.trim()?.lowercase()) {
+            "alerts", "alerts_only" -> ALERTS_ONLY
+            "all" -> ALL
+            else -> OFF
+        }
     }
 }
 
@@ -44,8 +47,17 @@ data class TvOverlayMessage(
     val severity: TvOverlaySeverity,
     val title: String,
     val detail: String,
-    val durationMs: Long = kind.defaultDurationMs,
+    val durationMs: Long = 0L,
 )
+
+object TvOverlayDurationPolicy {
+    const val DEFAULT_SECONDS = 5
+    const val MIN_SECONDS = 2
+    const val MAX_SECONDS = 15
+    val SUPPORTED_SECONDS = listOf(2, 3, 5, 7, 10, 15)
+
+    fun normalizeSeconds(raw: Int): Int = raw.coerceIn(MIN_SECONDS, MAX_SECONDS)
+}
 
 /**
  * Pure JVM policy gating overlay notifications by user mode, per-kind cooldown, and duplicate suppression.

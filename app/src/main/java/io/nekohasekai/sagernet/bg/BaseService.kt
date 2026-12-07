@@ -94,6 +94,7 @@ class BaseService {
         var overlayConnectedAfterFailover: Boolean = false
         val failoverTracker = io.nekohasekai.sagernet.ui.tv.TvFailoverHealthTracker()
         val stallDetector = io.nekohasekai.sagernet.ui.tv.TvYoutubeStallDetector()
+        @Volatile var pendingTrafficStall: Boolean = false
 
         fun resetFailoverChain() {
             failoverSwitches = 0
@@ -103,6 +104,7 @@ class BaseService {
             failoverProfileId = 0L
             failoverExhaustedRecorded = false
             hadConnectionAlert = false
+            pendingTrafficStall = false
             failoverTracker.reset()
             stallDetector.reset()
         }
@@ -630,7 +632,7 @@ class BaseService {
             val order = io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPreferences.fallbackOrder
             if (order.isEmpty()) return null
             data.failoverTried += failedId
-            val choice = io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPolicy.selectNextFallback(order, failedId, data.failoverTried)
+            val choice = io.nekohasekai.sagernet.ui.tv.TvAutoFailoverCoordinator.selectBestTarget(failedId, data.failoverTried)
             if (choice == null) {
                 if (!data.failoverExhaustedRecorded) {
                     data.failoverExhaustedRecorded = true
@@ -684,6 +686,7 @@ class BaseService {
             val reasonText = when (stage) {
                 "STARTUP_SWITCH" -> "Ошибка запуска — пробуем $toName"
                 "CRASH_SWITCH" -> "Сбой ядра/ByeDPI — переключаемся на $toName"
+                "QUALITY_OPTIMIZE" -> "Низкое качество / застой — переходим на лучший: $toName"
                 else -> "Соединение не отвечает 10 с — переход на $toName"
             }
             io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyFailoverSwitching(
@@ -724,6 +727,7 @@ class BaseService {
             data.failoverMonitorJob = runOnDefaultDispatcher {
                 delay(io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPolicy.INITIAL_CHECK_DELAY_MS)
                 var checkedProfileOnce = 0L
+                var healthyTicks = 0
                 while (isActive && data.state == State.Connected) {
                     val failoverEnabled = io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPreferences.enabled
                     if (!failoverEnabled) {
@@ -749,8 +753,13 @@ class BaseService {
                                     failureCategory = result.category?.name,
                                 )
                             }
+                            var optimizeSwitchTriggered = false
                             if (result.available) {
                                 flushSessionUptime()
+                                healthyTicks++
+                                if (failoverEnabled && io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPreferences.smartRankingEnabled && healthyTicks % 6 == 0) {
+                                    io.nekohasekai.sagernet.ui.tv.TvAutoFailoverCoordinator.reRankCheckedProfiles()
+                                }
                                 if (data.hadConnectionAlert) {
                                     data.hadConnectionAlert = false
                                     io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyRecovered(
@@ -759,15 +768,39 @@ class BaseService {
                                         result.elapsedMs,
                                     )
                                 }
-                                if (data.stallDetector.onUrlProbe(true, result.elapsedMs)) {
+                                val highLatency = data.stallDetector.onUrlProbe(true, result.elapsedMs)
+                                val trafficStall = data.pendingTrafficStall
+                                data.pendingTrafficStall = false
+                                if (highLatency) {
                                     io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyHighLatency(
                                         this@Interface as Context,
                                         capturedProxy.displayProfileName,
                                         result.elapsedMs,
                                     )
                                 }
+                                if ((highLatency || trafficStall) &&
+                                    failoverEnabled &&
+                                    io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPreferences.smartRankingEnabled
+                                ) {
+                                    val upgradeId = io.nekohasekai.sagernet.ui.tv.TvAutoFailoverCoordinator.findUpgradeCandidateOnDegradation(
+                                        activeId = activeId,
+                                        activeLatencyMs = if (trafficStall) maxOf(result.elapsedMs, io.nekohasekai.sagernet.ui.tv.TvYoutubeStallDetector.DEFAULT_HIGH_LATENCY_MS) else result.elapsedMs,
+                                        triedIds = data.failoverTried,
+                                    )
+                                    if (upgradeId != null && selectFailoverTarget(activeId, minimumDelayMs = 0L, stage = "QUALITY_OPTIMIZE") != null) {
+                                        optimizeSwitchTriggered = true
+                                        if (data.state == State.Connected && DataStore.currentProfile == activeId) {
+                                            runOnMainDispatcher { reload() }
+                                        }
+                                    }
+                                }
                             } else {
+                                data.pendingTrafficStall = false
                                 data.stallDetector.onUrlProbe(false, -1)
+                            }
+                            if (optimizeSwitchTriggered) {
+                                delay(io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPolicy.DEFAULT_CHECK_INTERVAL_MS)
+                                continue
                             }
                             val now = SystemClock.elapsedRealtime()
                             val eval = data.failoverTracker.onResult(

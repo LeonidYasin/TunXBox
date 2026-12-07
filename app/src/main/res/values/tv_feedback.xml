@@ -64,4 +64,13 @@
     <string name="tv_overlay_perm_needed_body">To show bottom alerts directly on top of YouTube, grant “Display over other apps” to TunXBox (%1$s). Without it, Toast fallback is used.</string>
     <string name="tv_overlay_perm_open_settings">Open permission settings</string>
     <string name="tv_overlay_perm_unavailable_tv">This TV firmware hides the “Display over other apps” settings screen. Toast fallback still works, or grant via ADB: appops set %1$s SYSTEM_ALERT_WINDOW allow</string>
+    <string name="tv_overlay_duration_menu">Toast / banner duration: %1$d s</string>
+    <string name="tv_overlay_duration_title">Toast &amp; banner duration</string>
+    <string name="tv_overlay_duration_option">%1$d seconds</string>
+    <string name="tv_overlay_duration_option_default">%1$d seconds (default)</string>
+    <string name="tv_overlay_duration_saved">Toast duration set to %1$d s</string>
+    <string name="tv_auto_failover_smart_on">Smart rating &amp; best profile pick: On</string>
+    <string name="tv_auto_failover_smart_off">Smart rating &amp; best profile pick: Off (fixed order)</string>
+    <string name="tv_auto_failover_rerank_now">Re-rank failover list by quality &amp; speed now</string>
+    <string name="tv_auto_failover_reranked">Failover list re-ranked (%1$d profiles)</string>
 </resources>

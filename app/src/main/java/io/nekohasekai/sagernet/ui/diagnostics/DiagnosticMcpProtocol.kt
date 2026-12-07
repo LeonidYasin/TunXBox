@@ -12,6 +12,7 @@ import java.security.MessageDigest
  */
 object DiagnosticMcpProtocol {
     const val MAX_BODY_BYTES = 256 * 1024
+    const val MAX_MCP_BODY_BYTES = 2 * 1024 * 1024
     const val MCP_PROTOCOL_VERSION = "2024-11-05"
 
     private const val IMAGE_PAYLOAD_KEY = "_mcp_image_base64"
@@ -29,6 +30,7 @@ object DiagnosticMcpProtocol {
         "configure_tv_overlay",
         "update_runtime_settings",
         "manage_profile",
+        "upload_apk_update",
     )
 
     data class HttpResponseData(
@@ -43,7 +45,7 @@ object DiagnosticMcpProtocol {
         fun connectionDiagnostics(): JSONObject
         fun timeline(): JSONArray
         fun activeConnections(): JSONObject
-        fun recentLogs(maxLines: Int): JSONArray
+        fun recentLogs(maxLines: Int, source: String = "all"): JSONArray
         fun profilesAndGroups(): JSONObject
         fun subscriptionDiagnostics(): JSONArray
         fun runUrlTest(profileId: Long?): JSONObject
@@ -60,10 +62,11 @@ object DiagnosticMcpProtocol {
         fun configureProfileByeDpi(profileId: Long, mode: String, reload: Boolean): JSONObject
         fun tuneByeDpiProfile(profileId: Long?, groupId: Long?, quickMode: Boolean): JSONObject
         fun runGroupQualityCheck(groupId: Long?, profileId: Long?, measureSpeed: Boolean): JSONObject
-        fun configureAutoFailover(enabled: Boolean?, profileIds: List<Long>?, useRecommendedOrder: Boolean): JSONObject
-        fun configureTvOverlay(mode: String?, testBanner: Boolean): JSONObject
+        fun configureAutoFailover(enabled: Boolean?, profileIds: List<Long>?, useRecommendedOrder: Boolean, smartRanking: Boolean? = null, rerankNow: Boolean = false): JSONObject
+        fun configureTvOverlay(mode: String?, testBanner: Boolean, durationSeconds: Int? = null): JSONObject
         fun updateRuntimeSettings(settings: JSONObject): JSONObject
         fun manageProfile(action: String, args: JSONObject): JSONObject
+        fun uploadApkUpdate(args: JSONObject): JSONObject
     }
 
     fun isAllowedClientIp(ip: String?): Boolean {
@@ -118,6 +121,28 @@ object DiagnosticMcpProtocol {
         )
     }
 
+    fun authorizeRequest(
+        headers: Map<String, String>,
+        remoteIp: String?,
+        expectedPort: Int,
+        expectedToken: String,
+    ): HttpResponseData? {
+        if (!isAllowedClientIp(remoteIp)) {
+            return jsonError(403, "LAN or localhost access only")
+        }
+        val hostHeader = headers["host"]
+        if (!isAllowedHostHeader(hostHeader, expectedPort)) {
+            return jsonError(403, "Invalid host")
+        }
+        if (!isAllowedOrigin(headers["origin"], hostHeader)) {
+            return jsonError(403, "Cross-origin access denied")
+        }
+        if (!tokenMatches(expectedToken, headers)) {
+            return jsonError(401, "Missing or invalid Bearer token")
+        }
+        return null
+    }
+
     fun handle(
         method: String,
         uri: String,
@@ -130,22 +155,14 @@ object DiagnosticMcpProtocol {
         backend: Backend,
         dashboardHtml: () -> String
     ): HttpResponseData {
-        if (!isAllowedClientIp(remoteIp)) {
-            return jsonError(403, "LAN or localhost access only")
-        }
-        val hostHeader = headers["host"]
-        if (!isAllowedHostHeader(hostHeader, expectedPort)) {
-            return jsonError(403, "Invalid host")
-        }
-        if (!isAllowedOrigin(headers["origin"], hostHeader)) {
-            return jsonError(403, "Cross-origin access denied")
-        }
         if (uri == "/" && method == "GET") {
+            if (!isAllowedClientIp(remoteIp)) return jsonError(403, "LAN or localhost access only")
+            val hostHeader = headers["host"]
+            if (!isAllowedHostHeader(hostHeader, expectedPort)) return jsonError(403, "Invalid host")
+            if (!isAllowedOrigin(headers["origin"], hostHeader)) return jsonError(403, "Cross-origin access denied")
             return HttpResponseData(200, "text/html; charset=utf-8", dashboardHtml())
         }
-        if (!tokenMatches(expectedToken, headers)) {
-            return jsonError(401, "Missing or invalid Bearer token")
-        }
+        authorizeRequest(headers, remoteIp, expectedPort, expectedToken)?.let { return it }
         return try {
             when {
                 uri == "/mcp" && method == "POST" -> handleMcp(body.orEmpty(), backend)
@@ -258,7 +275,15 @@ object DiagnosticMcpProtocol {
                 "get_app_status" -> backend.appStatus()
                 "get_connection_diagnostics" -> backend.connectionDiagnostics()
                 "get_active_connections" -> backend.activeConnections()
-                "get_recent_logs" -> JSONObject().put("logs", backend.recentLogs(args.optInt("max_lines", 100).coerceIn(1, 300)))
+                "get_recent_logs" -> {
+                    val limit = when {
+                        args.has("max_lines") -> args.optInt("max_lines", 100)
+                        args.has("lines") -> args.optInt("lines", 100)
+                        else -> 100
+                    }.coerceIn(1, 300)
+                    val source = args.optString("source", "all").ifBlank { "all" }
+                    JSONObject().put("logs", backend.recentLogs(limit, source))
+                }
                 "list_profiles_and_groups" -> backend.profilesAndGroups()
                 "get_subscription_diagnostics" -> JSONObject().put("subscriptions", backend.subscriptionDiagnostics())
                 "run_url_test" -> backend.runUrlTest(args.optLong("profile_id", -1L).takeIf { it > 0 })
@@ -326,6 +351,7 @@ object DiagnosticMcpProtocol {
                 }
                 "configure_auto_failover" -> {
                     val enabled = if (args.has("enabled")) args.getBoolean("enabled") else null
+                    val smartRanking = if (args.has("smart_ranking")) args.getBoolean("smart_ranking") else null
                     val ids = args.optJSONArray("profile_ids")?.let { arr ->
                         (0 until arr.length()).mapNotNull { i -> arr.optLong(i, -1L).takeIf { it > 0 } }
                     }
@@ -333,12 +359,16 @@ object DiagnosticMcpProtocol {
                         enabled = enabled,
                         profileIds = ids,
                         useRecommendedOrder = args.optBoolean("use_recommended_order", false),
+                        smartRanking = smartRanking,
+                        rerankNow = args.optBoolean("rerank_now", false),
                     )
                 }
                 "configure_tv_overlay" -> {
+                    val dur = if (args.has("duration_seconds")) args.getInt("duration_seconds") else null
                     backend.configureTvOverlay(
                         mode = args.optString("mode", "").takeIf { it.isNotBlank() },
                         testBanner = args.optBoolean("test_banner", false),
+                        durationSeconds = dur,
                     )
                 }
                 "update_runtime_settings" -> backend.updateRuntimeSettings(args)
@@ -347,6 +377,7 @@ object DiagnosticMcpProtocol {
                     require(action in setOf("import_link", "rename", "delete", "clear_errors")) { "Unsupported action: $action" }
                     backend.manageProfile(action, args)
                 }
+                "upload_apk_update" -> backend.uploadApkUpdate(args)
                 else -> return mcpError(id, -32602, "Unknown tool: $name")
             }
         } catch (t: Throwable) {
@@ -396,8 +427,10 @@ object DiagnosticMcpProtocol {
         arr.put(tool("get_app_status", "Get TunXBox version, VPN state, active/selected profile summary, network and settings"))
         arr.put(tool("get_connection_diagnostics", "Get latest connection diagnostic, :bg core snapshot, and lifecycle timeline"))
         arr.put(tool("get_active_connections", "Get active and recently closed connections tracked by sing-box core"))
-        arr.put(tool("get_recent_logs", "Get sanitized core and neko.log entries", schema(
-            JSONObject().put("max_lines", JSONObject().put("type", "integer").put("description", "Max log lines (1..300)"))
+        arr.put(tool("get_recent_logs", "Get sanitized core, neko.log, timeline, and app logcat entries", schema(
+            JSONObject()
+                .put("max_lines", JSONObject().put("type", "integer").put("description", "Max log lines (1..300)"))
+                .put("source", JSONObject().put("type", "string").put("enum", JSONArray(listOf("all", "core", "neko", "logcat", "timeline"))))
         )))
         arr.put(tool("list_profiles_and_groups", "List sanitized groups, profiles (id, name, type, ping), and failover order"))
         arr.put(tool("get_subscription_diagnostics", "Get last subscription update attempt results and NET_* error categories"))
@@ -462,20 +495,24 @@ object DiagnosticMcpProtocol {
                     .put("profile_id", JSONObject().put("type", "integer"))
                     .put("measure_speed", JSONObject().put("type", "boolean"))
             )))
-            arr.put(tool("configure_auto_failover", "Enable/disable TV auto-failover and update fallback profile order", schema(
+            arr.put(tool("configure_auto_failover", "Enable/disable TV auto-failover, toggle smart quality+speed ranking, or re-rank checked profiles", schema(
                 JSONObject()
                     .put("enabled", JSONObject().put("type", "boolean"))
                     .put("profile_ids", JSONObject().put("type", "array").put("items", JSONObject().put("type", "integer")))
                     .put("use_recommended_order", JSONObject().put("type", "boolean"))
+                    .put("smart_ranking", JSONObject().put("type", "boolean"))
+                    .put("rerank_now", JSONObject().put("type", "boolean"))
             )))
-            arr.put(tool("configure_tv_overlay", "Configure TV status overlay mode (off, alerts_only, all) and optionally trigger a test banner", schema(
+            arr.put(tool("configure_tv_overlay", "Configure TV status overlay mode (off, alerts_only, all), banner/toast duration_seconds (2..15, default 5), and test banner", schema(
                 JSONObject()
                     .put("mode", JSONObject().put("type", "string").put("enum", JSONArray(listOf("off", "alerts_only", "all"))))
+                    .put("duration_seconds", JSONObject().put("type", "integer"))
                     .put("test_banner", JSONObject().put("type", "boolean"))
             )))
-            arr.put(tool("update_runtime_settings", "Update log_level (0..4), enable_fake_dns, allow_lan_access, bypass_lan, mtu, ipv6_mode, or enable_dns_routing", schema(
+            arr.put(tool("update_runtime_settings", "Update log_level (0..4), overlay_duration_seconds (2..15), enable_fake_dns, allow_lan_access, bypass_lan, mtu, ipv6_mode, or enable_dns_routing", schema(
                 JSONObject()
                     .put("log_level", JSONObject().put("type", "integer"))
+                    .put("overlay_duration_seconds", JSONObject().put("type", "integer"))
                     .put("enable_fake_dns", JSONObject().put("type", "boolean"))
                     .put("allow_lan_access", JSONObject().put("type", "boolean"))
                     .put("bypass_lan", JSONObject().put("type", "boolean"))
@@ -491,6 +528,19 @@ object DiagnosticMcpProtocol {
                     .put("profile_id", JSONObject().put("type", "integer"))
                     .put("group_id", JSONObject().put("type", "integer"))
                     .put("name", JSONObject().put("type", "string")),
+                listOf("action")
+            )))
+            arr.put(tool("upload_apk_update", "Transfer and verify a signed TunXBox APK update from smartphone/LAN (chunked start/append/finish or LAN/GitHub pull_url or HTTP stream status) and launch Android installer", schema(
+                JSONObject()
+                    .put("action", JSONObject().put("type", "string").put("enum", JSONArray(listOf("status", "start", "append", "finish", "pull_url"))))
+                    .put("session_id", JSONObject().put("type", "string"))
+                    .put("file_name", JSONObject().put("type", "string"))
+                    .put("total_size", JSONObject().put("type", "integer"))
+                    .put("offset", JSONObject().put("type", "integer"))
+                    .put("chunk_base64", JSONObject().put("type", "string"))
+                    .put("sha256", JSONObject().put("type", "string"))
+                    .put("url", JSONObject().put("type", "string"))
+                    .put("install", JSONObject().put("type", "boolean")),
                 listOf("action")
             )))
         }

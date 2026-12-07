@@ -43,11 +43,45 @@ class DiagnosticMcpServer private constructor(
             return jsonResponse(400, JSONObject().put("error", "Chunked transfer-encoding not supported").toString())
         }
         val methodName = session.method.name
+        if (methodName == "POST" && session.uri == "/api/v1/update/apk") {
+            val authError = DiagnosticMcpProtocol.authorizeRequest(
+                headers = session.headers,
+                remoteIp = session.remoteIpAddress,
+                expectedPort = listeningPort,
+                expectedToken = expectedToken,
+            )
+            if (authError != null) return buildResponse(authError)
+            if (!backend.isRemoteControlAllowed()) {
+                return jsonResponse(403, JSONObject().put("error", "Remote control is disabled by user settings").toString())
+            }
+            val length = session.headers["content-length"]?.toLongOrNull()
+                ?: return jsonResponse(400, JSONObject().put("error", "Content-Length required").toString())
+            val query = session.parms ?: emptyMap()
+            val result = try {
+                val resJson = io.nekohasekai.sagernet.ui.update.ApkPushUpdater.receiveRawStream(
+                    context = app,
+                    input = session.inputStream,
+                    contentLength = length,
+                    fileName = query["file_name"],
+                    expectedSha256 = query["sha256"],
+                    install = query["install"]?.equals("false", ignoreCase = true) != true,
+                )
+                DiagnosticMcpProtocol.HttpResponseData(200, "application/json; charset=utf-8", resJson.toString())
+            } catch (t: Throwable) {
+                DiagnosticMcpProtocol.HttpResponseData(
+                    400,
+                    "application/json; charset=utf-8",
+                    JSONObject().put("error", DiagnosticLogRedactor.redactLine(t.message ?: t.javaClass.simpleName)).toString(),
+                )
+            }
+            return buildResponse(result)
+        }
         var bodyText: String? = null
+        val maxBody = if (session.uri == "/mcp") DiagnosticMcpProtocol.MAX_MCP_BODY_BYTES else DiagnosticMcpProtocol.MAX_BODY_BYTES
         if (methodName == "POST") {
             val length = session.headers["content-length"]?.toLongOrNull()
                 ?: return jsonResponse(400, JSONObject().put("error", "Content-Length required").toString())
-            if (length < 0 || length > DiagnosticMcpProtocol.MAX_BODY_BYTES) {
+            if (length < 0 || length > maxBody) {
                 return jsonResponse(413, JSONObject().put("error", "Request body too large").toString())
             }
             if (length > 0) {

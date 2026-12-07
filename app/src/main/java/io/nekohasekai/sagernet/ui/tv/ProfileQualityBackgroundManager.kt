@@ -236,6 +236,9 @@ object ProfileQualityBackgroundManager {
                     }
                     delay(100L)
                 }
+                if (TvAutoFailoverPreferences.enabled && TvAutoFailoverPreferences.smartRankingEnabled) {
+                    TvAutoFailoverCoordinator.reRankCheckedProfiles()
+                }
                 GroupManager.postReload(groupId)
             } finally {
                 currentProgress = null
@@ -320,6 +323,9 @@ object ProfileQualityBackgroundManager {
                 delay(if (vpnConnected) 250L else 60L)
             }
             markGroupChecked(context, groupId)
+            if (TvAutoFailoverPreferences.enabled && TvAutoFailoverPreferences.smartRankingEnabled) {
+                TvAutoFailoverCoordinator.reRankCheckedProfiles()
+            }
             GroupManager.postReload(groupId)
         } finally {
             currentProgress = null

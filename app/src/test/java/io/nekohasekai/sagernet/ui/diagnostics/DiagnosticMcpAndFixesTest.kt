@@ -46,7 +46,7 @@ class DiagnosticMcpAndFixesTest {
         override fun connectionDiagnostics() = JSONObject().put("profileId", 7L)
         override fun timeline() = JSONArray().put(JSONObject().put("stage", "VPN_START"))
         override fun activeConnections() = JSONObject().put("running", true).put("count", 2)
-        override fun recentLogs(maxLines: Int) = JSONArray().put(JSONObject().put("message", "line1"))
+        override fun recentLogs(maxLines: Int, source: String) = JSONArray().put(JSONObject().put("source", source).put("message", "line1"))
         override fun profilesAndGroups() = JSONObject().put("selectedProfileId", 7L)
         override fun subscriptionDiagnostics() = JSONArray()
         override fun runUrlTest(profileId: Long?) = JSONObject().put("elapsedMs", 142)
@@ -91,13 +91,19 @@ class DiagnosticMcpAndFixesTest {
             actions += "quality:$groupId:$profileId:$measureSpeed"
             return JSONObject().put("started", true)
         }
-        override fun configureAutoFailover(enabled: Boolean?, profileIds: List<Long>?, useRecommendedOrder: Boolean): JSONObject {
-            actions += "failover:$enabled:$useRecommendedOrder"
+        override fun configureAutoFailover(
+            enabled: Boolean?,
+            profileIds: List<Long>?,
+            useRecommendedOrder: Boolean,
+            smartRanking: Boolean?,
+            rerankNow: Boolean,
+        ): JSONObject {
+            actions += "failover:$enabled:$useRecommendedOrder:$smartRanking:$rerankNow"
             return JSONObject().put("autoFailoverEnabled", enabled ?: false)
         }
-        override fun configureTvOverlay(mode: String?, testBanner: Boolean): JSONObject {
-            actions += "overlay:$mode:$testBanner"
-            return JSONObject().put("mode", mode ?: "off")
+        override fun configureTvOverlay(mode: String?, testBanner: Boolean, durationSeconds: Int?): JSONObject {
+            actions += "overlay:$mode:$testBanner:$durationSeconds"
+            return JSONObject().put("mode", mode ?: "off").put("durationSeconds", durationSeconds ?: 5)
         }
         override fun updateRuntimeSettings(settings: JSONObject): JSONObject {
             actions += "settings:${settings.optInt("log_level", -1)}"
@@ -106,6 +112,10 @@ class DiagnosticMcpAndFixesTest {
         override fun manageProfile(action: String, args: JSONObject): JSONObject {
             actions += "manage:$action"
             return JSONObject().put("action", action)
+        }
+        override fun uploadApkUpdate(args: JSONObject): JSONObject {
+            actions += "apk:${args.optString("action")}"
+            return JSONObject().put("verified", true).put("action", args.optString("action"))
         }
     }
 
@@ -216,6 +226,20 @@ class DiagnosticMcpAndFixesTest {
         ) { "" }
         assertFalse(JSONObject(byedpiCall.body).getJSONObject("result").getBoolean("isError"))
         assertTrue(backend.actions.last().startsWith("byedpi_standalone:"))
+
+        val apkCall = DiagnosticMcpProtocol.handle(
+            "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
+            """{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"upload_apk_update","arguments":{"action":"status"}}}""", backend
+        ) { "" }
+        assertFalse(JSONObject(apkCall.body).getJSONObject("result").getBoolean("isError"))
+        assertEquals("apk:status", backend.actions.last())
+
+        val overlayCall = DiagnosticMcpProtocol.handle(
+            "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
+            """{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"configure_tv_overlay","arguments":{"mode":"alerts_only","duration_seconds":7}}}""", backend
+        ) { "" }
+        assertFalse(JSONObject(overlayCall.body).getJSONObject("result").getBoolean("isError"))
+        assertEquals("overlay:alerts_only:false:7", backend.actions.last())
     }
 
     @Test

@@ -35,7 +35,17 @@ object TvStatusOverlayManager {
     private var titleView: TextView? = null
     private var detailView: TextView? = null
     private var activeToast: Toast? = null
+    private var toastContinuationRunnable: Runnable? = null
     private var dismissRunnable: Runnable? = null
+
+    fun showAppToast(context: Context, text: String) {
+        if (text.isBlank()) return
+        val appContext = context.applicationContext ?: context
+        val durationMs = TvOverlayPreferences.durationMs
+        mainHandler.post {
+            showToastForDuration(appContext, text, durationMs)
+        }
+    }
 
     fun resetSessionGate() {
         gate.reset()
@@ -222,14 +232,15 @@ object TvStatusOverlayManager {
     }
 
     private fun renderOnMain(appContext: Context, message: TvOverlayMessage) {
+        val resolvedDurationMs = message.durationMs.takeIf { it > 0L } ?: TvOverlayPreferences.durationMs
         if (!TvOverlayPreferences.canDrawSystemOverlays(appContext)) {
-            showFallbackToast(appContext, message)
+            showFallbackToast(appContext, message, resolvedDurationMs)
             return
         }
 
         val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         if (wm == null) {
-            showFallbackToast(appContext, message)
+            showFallbackToast(appContext, message, resolvedDurationMs)
             return
         }
 
@@ -245,22 +256,50 @@ object TvStatusOverlayManager {
                 view.animate().withEndAction(null).cancel()
                 view.alpha = 1f
             }
-            scheduleDismiss(wm, view, message.durationMs)
+            scheduleDismiss(wm, view, resolvedDurationMs)
         } catch (t: Throwable) {
             Logs.w("TvStatusOverlayManager overlay failed: ${t.message}")
             cleanupViewImmediate(wm)
-            showFallbackToast(appContext, message)
+            showFallbackToast(appContext, message, resolvedDurationMs)
         }
     }
 
-    private fun showFallbackToast(context: Context, message: TvOverlayMessage) {
+    private fun showFallbackToast(context: Context, message: TvOverlayMessage, durationMs: Long) {
+        showToastForDuration(context, "TunXBox · ${message.title}: ${message.detail}", durationMs)
+    }
+
+    private fun showToastForDuration(context: Context, text: String, durationMs: Long) {
         runCatching {
+            toastContinuationRunnable?.let { mainHandler.removeCallbacks(it) }
+            toastContinuationRunnable = null
             activeToast?.cancel()
-            activeToast = Toast.makeText(
-                context,
-                "TunXBox · ${message.title}: ${message.detail}",
-                if (message.severity == TvOverlaySeverity.ERROR) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
-            ).also { it.show() }
+            val boundedMs = durationMs.coerceIn(1_500L, 15_000L)
+            val flag = if (boundedMs <= 2_500L) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+            activeToast = Toast.makeText(context, text, flag).also { it.show() }
+            if (boundedMs > 4_000L) {
+                val endAt = SystemClock.elapsedRealtime() + boundedMs
+                val repeater = object : Runnable {
+                    override fun run() {
+                        val remaining = endAt - SystemClock.elapsedRealtime()
+                        if (remaining <= 800L) {
+                            toastContinuationRunnable = null
+                            return
+                        }
+                        runCatching {
+                            activeToast?.cancel()
+                            val nextFlag = if (remaining <= 2_500L) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+                            activeToast = Toast.makeText(context, text, nextFlag).also { it.show() }
+                        }
+                        if (remaining > 3_500L) {
+                            mainHandler.postDelayed(this, 3_200L)
+                        } else {
+                            toastContinuationRunnable = null
+                        }
+                    }
+                }
+                toastContinuationRunnable = repeater
+                mainHandler.postDelayed(repeater, 3_200L)
+            }
         }
     }
 
@@ -396,7 +435,7 @@ object TvStatusOverlayManager {
                 .start()
         }
         dismissRunnable = r
-        mainHandler.postDelayed(r, durationMs.coerceIn(2_000L, 10_000L))
+        mainHandler.postDelayed(r, durationMs.coerceIn(1_500L, 30_000L))
     }
 
     private fun cleanupViewImmediate(wm: WindowManager?) {

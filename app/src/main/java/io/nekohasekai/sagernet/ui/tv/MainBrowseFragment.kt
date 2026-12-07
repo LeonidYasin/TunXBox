@@ -134,7 +134,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
 
     private val diff = TvRowDiff
     private fun itemId(item: Any?)=TvGroupRows.focus(item)
-    private fun toast(message: String) { if (isAdded && view != null) Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show() }
+    private fun toast(message: String) { if (isAdded && view != null) TvStatusOverlayManager.showAppToast(requireContext(), message) }
     private fun toast(resource: Int) = toast(getString(resource))
     private fun launchWork(work: suspend () -> Unit) { launchWorkJob(work) }
     // Failover must be revocable: turning the mode off cancels a switch that is still waiting out
@@ -569,36 +569,57 @@ class MainBrowseFragment : BrowseSupportFragment() {
         )
         connectionAdapter.setItems(statusCards, diff)
     }
-    private fun showAutoFailover() = launchWork {
-        val all = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getAll() }
-        // "Turn off" must stay reachable even after every profile was deleted, so the enabled
-        // mode opens its menu first; only opening the selection list requires profiles.
-        if (!TvAutoFailoverPreferences.enabled) {
-            if (all.isEmpty()) { toast(R.string.tv_auto_failover_no_profiles); return@launchWork }
-            showAutoFailoverProfiles(all); return@launchWork
-        }
-        // Two steps on purpose. The old dialog put a long multi-choice list and three buttons in
-        // one window, so on a 540dp-tall TV the button row slid off the bottom: only "Save" was
-        // visible and "Turn off" could not be reached at all.
-        var menu: AlertDialog? = null
-        menu = show(AlertDialog.Builder(requireContext())
-            .setTitle(R.string.tv_auto_failover_title)
-            .setItems(arrayOf(
-                getString(R.string.tv_auto_failover_edit),
-                getString(R.string.tv_auto_failover_disable),
-            )) { _, index ->
-                menu?.dismiss()
-                if (index == 0) {
-                    showAutoFailoverProfiles(all)
-                } else {
-                    TvAutoFailoverPreferences.reset()
-                    resetFailoverChain()
-                    toast(R.string.tv_auto_failover_disabled)
-                    refreshCards()
-                }
+    private fun showAutoFailover() {
+        launchWork {
+            val all = withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getAll() }
+            // "Turn off" must stay reachable even after every profile was deleted, so the enabled
+            // mode opens its menu first; only opening the selection list requires profiles.
+            if (!TvAutoFailoverPreferences.enabled) {
+                if (all.isEmpty()) { toast(R.string.tv_auto_failover_no_profiles); return@launchWork }
+                showAutoFailoverProfiles(all); return@launchWork
             }
-            .setNegativeButton(android.R.string.cancel, null))
-        menu.listView?.requestFocus()
+            // Two steps on purpose. The old dialog put a long multi-choice list and three buttons in
+            // one window, so on a 540dp-tall TV the button row slid off the bottom: only "Save" was
+            // visible and "Turn off" could not be reached at all.
+            val smartOn = TvAutoFailoverPreferences.smartRankingEnabled
+            val smartTitle = getString(
+                if (smartOn) R.string.tv_auto_failover_smart_on else R.string.tv_auto_failover_smart_off,
+            )
+            var menu: AlertDialog? = null
+            menu = show(AlertDialog.Builder(requireContext())
+                .setTitle(R.string.tv_auto_failover_title)
+                .setItems(arrayOf(
+                    getString(R.string.tv_auto_failover_edit),
+                    smartTitle,
+                    getString(R.string.tv_auto_failover_rerank_now),
+                    getString(R.string.tv_auto_failover_disable),
+                )) { _, index ->
+                    menu?.dismiss()
+                    when (index) {
+                        0 -> showAutoFailoverProfiles(all)
+                        1 -> launchWork {
+                            val nextSmart = !smartOn
+                            TvAutoFailoverPreferences.smartRankingEnabled = nextSmart
+                            if (nextSmart) withContext(Dispatchers.IO) { TvAutoFailoverCoordinator.reRankCheckedProfiles() }
+                            refreshCards()
+                            showAutoFailover()
+                        }
+                        2 -> launchWork {
+                            val ranked = withContext(Dispatchers.IO) { TvAutoFailoverCoordinator.reRankCheckedProfiles(forceSort = true) }
+                            toast(getString(R.string.tv_auto_failover_reranked, ranked.size))
+                            refreshCards()
+                        }
+                        else -> {
+                            TvAutoFailoverPreferences.reset()
+                            resetFailoverChain()
+                            toast(R.string.tv_auto_failover_disabled)
+                            refreshCards()
+                        }
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel, null))
+            menu.listView?.requestFocus()
+        }
     }
 
     /**
@@ -607,8 +628,23 @@ class MainBrowseFragment : BrowseSupportFragment() {
      */
     private fun showAutoFailoverProfiles(all: List<ProxyEntity>) {
         val context = requireContext()
-        val names = all.map { it.displayName().orEmpty() }.toTypedArray()
-        val selected = all.map { it.id in TvAutoFailoverPreferences.fallbackOrder }
+        val ordered = if (TvAutoFailoverPreferences.smartRankingEnabled) {
+            ProfileQualityStore.sortEntities(all)
+        } else {
+            all
+        }
+        val names = ordered.map { entity ->
+            val q = ProfileQualityStore.read(entity.id)
+            val base = entity.displayName().orEmpty()
+            if (q != null && q.checksTotal > 0) {
+                val sc = TvProfileQualityScorer.score(q, entity.ping, entity.status, System.currentTimeMillis())
+                val pingPart = entity.ping.takeIf { it > 0 }?.let { " · ${it}ms" } ?: ""
+                "$base ($sc ★$pingPart)"
+            } else {
+                base
+            }
+        }.toTypedArray()
+        val selected = ordered.map { it.id in TvAutoFailoverPreferences.fallbackOrder }
         val list = ListView(context).apply {
             choiceMode = ListView.CHOICE_MODE_MULTIPLE
             adapter = ArrayAdapter(context, android.R.layout.simple_list_item_multiple_choice, names)
@@ -622,9 +658,12 @@ class MainBrowseFragment : BrowseSupportFragment() {
             .setView(frame)
             .setPositiveButton(R.string.tv_auto_failover_save) { _, _ ->
                 val checked = list.checkedItemPositions
-                val ids = all.filterIndexed { index, _ -> checked?.get(index, false) == true }.map { it.id }
+                val ids = ordered.filterIndexed { index, _ -> checked?.get(index, false) == true }.map { it.id }
                 TvAutoFailoverPreferences.fallbackOrder = ids
                 TvAutoFailoverPreferences.enabled = ids.isNotEmpty()
+                if (TvAutoFailoverPreferences.smartRankingEnabled && ids.isNotEmpty()) {
+                    TvAutoFailoverCoordinator.reRankCheckedProfiles()
+                }
                 resetFailoverChain()
                 refreshCards()
             }

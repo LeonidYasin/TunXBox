@@ -176,7 +176,11 @@ object DiagnosticMcpController {
                     put("enableDnsRouting", DataStore.enableDnsRouting)
                     put("logLevel", DataStore.logLevel)
                     put("autoFailoverEnabled", TvAutoFailoverPreferences.enabled)
+                    put("autoFailoverSmartRanking", TvAutoFailoverPreferences.smartRankingEnabled)
                     put("autoFailoverOrder", JSONArray(TvAutoFailoverPreferences.fallbackOrder))
+                    put("tvOverlayMode", TvOverlayPreferences.mode.id)
+                    put("tvOverlayDurationSeconds", TvOverlayPreferences.durationSeconds)
+                    put("canRequestPackageInstalls", io.nekohasekai.sagernet.ui.update.GitHubUpdater(SagerNet.application).canInstall())
                     put("mcpPort", currentPort() ?: -1)
                     put("mcpRemoteControl", DiagnosticMcpPreferences.allowRemoteControl)
                 })
@@ -206,34 +210,76 @@ object DiagnosticMcpController {
             return core.put("serviceState", obj.optString("state", "Unknown"))
         }
 
-        override fun recentLogs(maxLines: Int): JSONArray {
+        override fun recentLogs(maxLines: Int, source: String): JSONArray {
             val out = JSONArray()
-            val svc = service()
-            val coreArr = runCatching { svc?.getRecentCoreLogsJson(maxLines)?.let { JSONArray(it) } }.getOrNull()
-            if (coreArr != null) {
-                for (i in 0 until coreArr.length()) {
-                    val item = coreArr.optJSONObject(i) ?: continue
-                    out.put(JSONObject()
-                        .put("source", "core")
-                        .put("timeMs", item.optLong("timeMs", 0L))
-                        .put("level", item.optInt("level", 0))
-                        .put("message", DiagnosticLogRedactor.redactLine(item.optString("message", ""))))
+            val normalized = source.trim().lowercase()
+            val includeAll = normalized.isBlank() || normalized == "all"
+            if (includeAll || normalized == "core") {
+                val svc = service()
+                val coreArr = runCatching { svc?.getRecentCoreLogsJson(maxLines)?.let { JSONArray(it) } }.getOrNull()
+                if (coreArr != null) {
+                    for (i in 0 until coreArr.length()) {
+                        val item = coreArr.optJSONObject(i) ?: continue
+                        out.put(JSONObject()
+                            .put("source", "core")
+                            .put("timeMs", item.optLong("timeMs", 0L))
+                            .put("level", item.optInt("level", 0))
+                            .put("message", DiagnosticLogRedactor.redactLine(item.optString("message", ""))))
+                    }
                 }
             }
-            val nekoTail = runCatching { String(SendLog.getNekoLog(64 * 1024), Charsets.UTF_8) }.getOrDefault("")
-            if (nekoTail.isNotBlank()) {
-                nekoTail.lineSequence()
-                    .filter { it.isNotBlank() }
-                    .toList()
-                    .takeLast(maxLines)
-                    .forEach { line ->
-                        out.put(JSONObject()
-                            .put("source", "neko.log")
-                            .put("message", DiagnosticLogRedactor.redactLine(line)))
-                    }
+            if (includeAll || normalized == "neko" || normalized == "neko.log" || normalized == "app") {
+                val nekoTail = runCatching {
+                    val file = java.io.File(SagerNet.application.cacheDir, "neko.log")
+                    if (file.isFile) String(SendLog.getNekoLog(64 * 1024), Charsets.UTF_8) else ""
+                }.getOrDefault("")
+                if (nekoTail.isNotBlank()) {
+                    nekoTail.lineSequence()
+                        .filter { it.isNotBlank() }
+                        .toList()
+                        .takeLast(maxLines)
+                        .forEach { line ->
+                            out.put(JSONObject()
+                                .put("source", "neko.log")
+                                .put("message", DiagnosticLogRedactor.redactLine(line)))
+                        }
+                }
+            }
+            if (includeAll || normalized == "timeline") {
+                val events = DiagnosticTimeline.toJsonArray()
+                val start = maxOf(0, events.length() - maxLines)
+                for (i in start until events.length()) {
+                    val ev = events.optJSONObject(i) ?: continue
+                    out.put(JSONObject()
+                        .put("source", "timeline")
+                        .put("timeMs", ev.optLong("at", 0L))
+                        .put("message", DiagnosticLogRedactor.redactLine(
+                            "${ev.optString("stage")}:${ev.optString("code")} p=${ev.optLong("profileId", 0L)} ${ev.optString("detail")}".trim()
+                        )))
+                }
+            }
+            if (includeAll || normalized == "logcat" || normalized == "app") {
+                val logcatLines = readAppLogcatLines(maxLines.coerceIn(1, 300))
+                logcatLines.forEach { line ->
+                    out.put(JSONObject()
+                        .put("source", "logcat")
+                        .put("message", DiagnosticLogRedactor.redactLine(line)))
+                }
             }
             return out
         }
+
+        private fun readAppLogcatLines(maxLines: Int): List<String> = runCatching {
+            val cmd = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                arrayOf("logcat", "-d", "-v", "time", "-t", maxLines.toString(), "--uid=${android.os.Process.myUid()}")
+            } else {
+                arrayOf("logcat", "-d", "-v", "time", "-t", maxLines.toString())
+            }
+            val proc = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+            val lines = proc.inputStream.bufferedReader().use { it.readLines() }
+            proc.waitFor()
+            lines.filter { it.isNotBlank() && !it.startsWith("--------- ") }.takeLast(maxLines)
+        }.getOrDefault(emptyList())
 
         override fun profilesAndGroups(): JSONObject {
             val groups = SagerDatabase.groupDao.allGroups()
@@ -256,6 +302,7 @@ object DiagnosticMcpController {
                 .put("selectedProfileId", DataStore.selectedProxy)
                 .put("activeProfileId", DataStore.currentProfile)
                 .put("autoFailoverEnabled", TvAutoFailoverPreferences.enabled)
+                .put("autoFailoverSmartRanking", TvAutoFailoverPreferences.smartRankingEnabled)
                 .put("autoFailoverOrder", JSONArray(TvAutoFailoverPreferences.fallbackOrder))
                 .put("groups", groupArray)
                 .put("profiles", profileArray)
@@ -604,30 +651,47 @@ object DiagnosticMcpController {
             return JSONObject().put("started", true).put("scope", "all_due")
         }
 
-        override fun configureAutoFailover(enabled: Boolean?, profileIds: List<Long>?, useRecommendedOrder: Boolean): JSONObject {
+        override fun configureAutoFailover(
+            enabled: Boolean?,
+            profileIds: List<Long>?,
+            useRecommendedOrder: Boolean,
+            smartRanking: Boolean?,
+            rerankNow: Boolean,
+        ): JSONObject {
             enabled?.let { TvAutoFailoverPreferences.enabled = it }
+            smartRanking?.let { TvAutoFailoverPreferences.smartRankingEnabled = it }
             if (useRecommendedOrder) {
                 val all = SagerDatabase.proxyDao.getAll()
                 val recommended = ProfileQualityStore.sortEntities(all).map { it.id }
                 TvAutoFailoverPreferences.fallbackOrder = recommended
             } else if (profileIds != null) {
                 TvAutoFailoverPreferences.fallbackOrder = profileIds
+                if (TvAutoFailoverPreferences.smartRankingEnabled) {
+                    io.nekohasekai.sagernet.ui.tv.TvAutoFailoverCoordinator.reRankCheckedProfiles()
+                }
+            } else if (rerankNow || smartRanking == true) {
+                io.nekohasekai.sagernet.ui.tv.TvAutoFailoverCoordinator.reRankCheckedProfiles(forceSort = rerankNow)
             }
             return JSONObject()
                 .put("autoFailoverEnabled", TvAutoFailoverPreferences.enabled)
+                .put("autoFailoverSmartRanking", TvAutoFailoverPreferences.smartRankingEnabled)
                 .put("autoFailoverOrder", JSONArray(TvAutoFailoverPreferences.fallbackOrder))
         }
 
-        override fun configureTvOverlay(mode: String?, testBanner: Boolean): JSONObject {
+        override fun configureTvOverlay(mode: String?, testBanner: Boolean, durationSeconds: Int?): JSONObject {
             val ctx = appContext ?: error("App context unavailable")
             if (!mode.isNullOrBlank()) {
                 TvOverlayPreferences.mode = TvOverlayMode.fromId(mode)
+            }
+            if (durationSeconds != null) {
+                TvOverlayPreferences.durationSeconds = durationSeconds
             }
             if (testBanner) {
                 TvStatusOverlayManager.showTestOverlay(ctx)
             }
             return JSONObject()
                 .put("mode", TvOverlayPreferences.mode.id)
+                .put("durationSeconds", TvOverlayPreferences.durationSeconds)
                 .put("canDrawSystemOverlays", TvOverlayPreferences.canDrawSystemOverlays(ctx))
                 .put("testBannerTriggered", testBanner)
         }
@@ -635,6 +699,9 @@ object DiagnosticMcpController {
         override fun updateRuntimeSettings(settings: JSONObject): JSONObject {
             if (settings.has("log_level")) {
                 DataStore.logLevel = settings.getInt("log_level").coerceIn(0, 4)
+            }
+            if (settings.has("overlay_duration_seconds")) {
+                TvOverlayPreferences.durationSeconds = settings.getInt("overlay_duration_seconds")
             }
             if (settings.has("enable_fake_dns")) {
                 DataStore.enableFakeDns = settings.getBoolean("enable_fake_dns")
@@ -660,6 +727,7 @@ object DiagnosticMcpController {
             }
             return JSONObject()
                 .put("logLevel", DataStore.logLevel)
+                .put("overlayDurationSeconds", TvOverlayPreferences.durationSeconds)
                 .put("enableFakeDns", DataStore.enableFakeDns)
                 .put("allowLanAccess", DataStore.allowAccess)
                 .put("bypassLan", DataStore.bypassLan)
@@ -667,6 +735,38 @@ object DiagnosticMcpController {
                 .put("ipv6Mode", DataStore.ipv6Mode)
                 .put("enableDnsRouting", DataStore.enableDnsRouting)
                 .put("reloaded", reload)
+        }
+
+        override fun uploadApkUpdate(args: JSONObject): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            val action = args.optString("action", "status").trim()
+            return when (action) {
+                "status" -> io.nekohasekai.sagernet.ui.update.ApkPushUpdater.status(ctx)
+                "start" -> io.nekohasekai.sagernet.ui.update.ApkPushUpdater.startSession(
+                    context = ctx,
+                    fileName = args.optString("file_name", "").takeIf { it.isNotBlank() },
+                    totalSize = args.optLong("total_size", -1L),
+                    expectedSha256 = args.optString("sha256", "").takeIf { it.isNotBlank() },
+                )
+                "append" -> io.nekohasekai.sagernet.ui.update.ApkPushUpdater.appendChunk(
+                    sessionId = args.optString("session_id", "").trim().also { require(it.isNotBlank()) { "session_id is required" } },
+                    chunkBase64 = args.optString("chunk_base64", "").also { require(it.isNotBlank()) { "chunk_base64 is required" } },
+                    offset = args.optLong("offset", -1L),
+                )
+                "finish" -> io.nekohasekai.sagernet.ui.update.ApkPushUpdater.finishSession(
+                    context = ctx,
+                    sessionId = args.optString("session_id", "").trim().also { require(it.isNotBlank()) { "session_id is required" } },
+                    expectedSha256 = args.optString("sha256", "").takeIf { it.isNotBlank() },
+                    install = args.optBoolean("install", true),
+                )
+                "pull_url" -> io.nekohasekai.sagernet.ui.update.ApkPushUpdater.pullFromUrl(
+                    context = ctx,
+                    rawUrl = args.optString("url", "").trim().also { require(it.isNotBlank()) { "url is required" } },
+                    expectedSha256 = args.optString("sha256", "").takeIf { it.isNotBlank() },
+                    install = args.optBoolean("install", true),
+                )
+                else -> error("Unsupported upload_apk_update action: $action")
+            }
         }
 
         override fun manageProfile(action: String, args: JSONObject): JSONObject {

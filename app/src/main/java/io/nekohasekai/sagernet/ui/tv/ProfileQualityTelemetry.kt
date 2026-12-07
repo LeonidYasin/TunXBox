@@ -179,12 +179,12 @@ object TvProfileQualityScorer {
         val spread = stats?.lastSpreadMs ?: 0
         val jitterScore = if (effectiveRtt > 0) 80.0 / (1.0 + (spread / 80.0)) else 40.0
 
-        val rxBps = stats?.ewmaRxBps ?: 0L
-        val speedScore = if (rxBps > 0L) {
-            val mbps = rxBps * 8.0 / 1_000_000.0
-            200.0 * minOf(1.0, log10(1.0 + mbps * 2.0) / log10(1.0 + 80.0))
+        val effectiveRxBps = maxOf(stats?.ewmaRxBps ?: 0L, (stats?.peakRxBps ?: 0L) / 2L)
+        val speedScore = if (effectiveRxBps > 0L) {
+            val mbps = effectiveRxBps * 8.0 / 1_000_000.0
+            25.0 + 195.0 * minOf(1.0, log10(1.0 + mbps * 3.0) / log10(1.0 + 90.0))
         } else {
-            90.0
+            20.0
         }
 
         var raw = passScore + stabilityScore + uptimeScore + latencyScore + jitterScore + speedScore

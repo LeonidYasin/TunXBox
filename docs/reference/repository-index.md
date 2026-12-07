@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **925**.
+Всего tracked файлов: **927**.
 
 | Раздел | Файлов |
 |---|---|
@@ -143,8 +143,8 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 17 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 41 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/update` | 10 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 42 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/update` | 11 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/Commandline.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/CrashHandler.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/DefaultNetworkListener.kt` | 1 |
@@ -866,6 +866,7 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TransferImportInput.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TransferImportInput.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TransferProtocol.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TransferProtocol.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TransferSelection.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TransferSelection.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvAutoFailoverCoordinator.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvAutoFailoverCoordinator.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvAutoFailoverPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvAutoFailoverPolicy.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvAutoFailoverPreferences.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvAutoFailoverPreferences.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvCardMetrics.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/TvCardMetrics.kt)
@@ -895,6 +896,7 @@
 ## app/src/main/java/io/nekohasekai/sagernet/ui/update
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/update/ApkInstallIntents.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/update/ApkInstallIntents.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/update/ApkPushUpdater.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/update/ApkPushUpdater.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/update/AutoAppUpdateManager.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/update/AutoAppUpdateManager.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/update/DownloadFeedback.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/update/DownloadFeedback.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/update/GitHubUpdater.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/update/GitHubUpdater.kt)

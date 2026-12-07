@@ -74,6 +74,43 @@ object TvAutoFailoverPolicy {
         return rotated.firstOrNull { it != currentId && it !in triedIds }
     }
 
+    /**
+     * Smart selection over a rating-sorted fallback list (highest quality + speed first):
+     * skips [currentId] and [triedIds], prefers healthy/untested profiles over known [failingIds],
+     * and falls back to the top-ranked untried failing entry only if no healthy candidate remains.
+     */
+    fun selectBestFallback(
+        rankedOrder: List<Long>,
+        currentId: Long,
+        triedIds: Set<Long>,
+        failingIds: Set<Long> = emptySet(),
+    ): Long? {
+        if (rankedOrder.isEmpty()) return null
+        val eligible = rankedOrder.filter { it != currentId && it !in triedIds }
+        if (eligible.isEmpty()) return null
+        return eligible.firstOrNull { it !in failingIds } ?: eligible.first()
+    }
+
+    /**
+     * Returns true when a degraded/stalled active profile should proactively switch to a
+     * clearly superior healthy candidate from the user's checked failover list.
+     */
+    fun shouldOptimizeDegradedProfile(
+        currentScore: Int,
+        currentLatencyMs: Int,
+        candidateId: Long?,
+        candidateScore: Int,
+        candidateTier: Int,
+        minScoreLead: Int = 80,
+    ): Boolean {
+        if (candidateId == null || candidateId <= 0L) return false
+        if (candidateTier < 2) return false
+        if (currentLatencyMs >= TvYoutubeStallDetector.DEFAULT_HIGH_LATENCY_MS && candidateScore > currentScore) {
+            return true
+        }
+        return candidateScore >= currentScore + minScoreLead
+    }
+
     /** Stable preference encoding: positive profile ids only, user order preserved, no duplicates. */
     fun encodeFallbackOrder(ids: List<Long>): String = ids.filter { it > 0L }.distinct().joinToString(",")
 

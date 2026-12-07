@@ -207,4 +207,71 @@ class TvAutoFailoverPolicyTest {
         assertEquals(1, tracker.consecutiveFailures)
         assertEquals(now, tracker.firstFailureAtMs)
     }
+
+    @Test fun smartBestFallbackPicksHighestRatedHealthyCheckedProfile() {
+        val ranked = listOf(10L, 20L, 30L, 40L)
+        // Even if current failing profile is 20L (index 1), smart selection picks top-rated 10L
+        assertEquals(10L, TvAutoFailoverPolicy.selectBestFallback(ranked, currentId = 20L, triedIds = setOf(20L), failingIds = setOf(30L)))
+        // If 10L is currently failing/dead (tier 0) and 30L already tried, skips 10L and picks healthy 40L
+        assertEquals(40L, TvAutoFailoverPolicy.selectBestFallback(ranked, currentId = 20L, triedIds = setOf(20L, 30L), failingIds = setOf(10L)))
+        // Falls back to untried failing entry only when no healthy candidate remains
+        assertEquals(10L, TvAutoFailoverPolicy.selectBestFallback(ranked, currentId = 20L, triedIds = setOf(20L, 30L, 40L), failingIds = setOf(10L)))
+    }
+
+    @Test fun degradedOrSlowProfileSwitchesOnlyToHealthyHigherRatedCandidate() {
+        assertTrue(
+            TvAutoFailoverPolicy.shouldOptimizeDegradedProfile(
+                currentScore = 410,
+                currentLatencyMs = 1_500,
+                candidateId = 34L,
+                candidateScore = 620,
+                candidateTier = 2,
+            )
+        )
+        assertFalse(
+            TvAutoFailoverPolicy.shouldOptimizeDegradedProfile(
+                currentScore = 600,
+                currentLatencyMs = 90,
+                candidateId = 34L,
+                candidateScore = 620,
+                candidateTier = 2,
+            )
+        )
+        assertFalse(
+            TvAutoFailoverPolicy.shouldOptimizeDegradedProfile(
+                currentScore = 200,
+                currentLatencyMs = 2_000,
+                candidateId = 16L,
+                candidateScore = 300,
+                candidateTier = 0,
+            )
+        )
+    }
+
+    @Test fun speedScoreRewardsMeasuredThroughputOverUnmeasuredZero() {
+        val unmeasured = ProfileQualityStats(profileId = 1L, checksTotal = 20, checksPassed = 20, ewmaRttMs = 80, lastRttMs = 80, ewmaRxBps = 0L)
+        val fast = ProfileQualityStats(profileId = 1L, checksTotal = 20, checksPassed = 20, ewmaRttMs = 80, lastRttMs = 80, ewmaRxBps = 500_000L)
+        val faster = ProfileQualityStats(profileId = 1L, checksTotal = 20, checksPassed = 20, ewmaRttMs = 80, lastRttMs = 80, ewmaRxBps = 2_000_000L)
+        val s0 = TvProfileQualityScorer.score(unmeasured, 80, 1, now)
+        val s1 = TvProfileQualityScorer.score(fast, 80, 1, now)
+        val s2 = TvProfileQualityScorer.score(faster, 80, 1, now)
+        assertTrue("Expected fast ($s1) > unmeasured ($s0)", s1 > s0)
+        assertTrue("Expected faster ($s2) > fast ($s1)", s2 > s1)
+    }
+
+    @Test fun apkPushPolicyValidatesNamesHashesAndLanUrls() {
+        assertEquals("tunxbox-rc.apk", io.nekohasekai.sagernet.ui.update.ApkPushPolicy.sanitizeFileName("../dir/tunxbox-rc.apk"))
+        assertEquals("update.apk", io.nekohasekai.sagernet.ui.update.ApkPushPolicy.sanitizeFileName("update"))
+        val sha = io.nekohasekai.sagernet.ui.update.ApkPushPolicy.normalizeSha256("A".repeat(64))
+        assertEquals("a".repeat(64), sha)
+        io.nekohasekai.sagernet.ui.update.ApkPushPolicy.validatePullUrl("http://192.168.0.20:8080/app.apk")
+        io.nekohasekai.sagernet.ui.update.ApkPushPolicy.validatePullUrl("https://github.com/LeonidYasin/TunXBox/releases/download/v1.7.0-rc/a.apk")
+        var rejectedPublicHttp = false
+        try {
+            io.nekohasekai.sagernet.ui.update.ApkPushPolicy.validatePullUrl("http://8.8.8.8/evil.apk")
+        } catch (_: IllegalArgumentException) {
+            rejectedPublicHttp = true
+        }
+        assertTrue(rejectedPublicHttp)
+    }
 }

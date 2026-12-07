@@ -10,10 +10,15 @@ import io.nekohasekai.sagernet.database.DataStore
 object TvAutoFailoverPreferences {
     private const val KEY_ENABLED = "tv_auto_failover_enabled"
     private const val KEY_FALLBACK_ORDER = "tv_auto_failover_order"
+    private const val KEY_SMART_RANKING = "tv_auto_failover_smart_ranking"
 
     var enabled: Boolean
         get() = DataStore.configurationStore.getBoolean(KEY_ENABLED, false)
         set(value) = DataStore.configurationStore.putBoolean(KEY_ENABLED, value)
+
+    var smartRankingEnabled: Boolean
+        get() = DataStore.configurationStore.getBoolean(KEY_SMART_RANKING, true)
+        set(value) = DataStore.configurationStore.putBoolean(KEY_SMART_RANKING, value)
 
     var fallbackOrder: List<Long>
         get() = TvAutoFailoverPolicy.decodeFallbackOrder(

@@ -19,6 +19,7 @@ import android.widget.ListView
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ui.MainActivity
 import io.nekohasekai.sagernet.ui.MainActivityTv
@@ -381,5 +382,25 @@ object DiagnosticUiBridge {
         val out = mutableListOf<String>()
         collectTexts(view, out, limit = 3)
         return out.joinToString(" | ").takeIf { it.isNotBlank() }
+    }
+
+    const val EXTRA_MCP_INSTALL_APK_PATH = "mcp_install_apk_path"
+
+    fun launchApkInstaller(apkFile: java.io.File): Boolean {
+        val ctx = SagerNet.application
+        val res = onMainSync(ctx) { act ->
+            if (act != null && !act.isFinishing && !act.isDestroyed) {
+                io.nekohasekai.sagernet.ui.update.GitHubUpdater(act).install(act, apkFile)
+            } else {
+                val targetCls = if (TvUiPreferences.phoneMode) MainActivity::class.java else MainActivityTv::class.java
+                val intent = Intent(ctx, targetCls).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(EXTRA_MCP_INSTALL_APK_PATH, apkFile.absolutePath)
+                }
+                ctx.startActivity(intent)
+            }
+            JSONObject().put("launched", true)
+        }
+        return res.optBoolean("launched", false)
     }
 }
