@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **940**.
+Всего tracked файлов: **941**.
 
 | Раздел | Файлов |
 |---|---|
@@ -140,7 +140,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ToolsFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/VpnRequestActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/WebviewFragment.kt` | 1 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 22 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 23 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 42 |
@@ -820,6 +820,7 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticUiBridge.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticUiBridge.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ExtendedConnectionDiagnostics.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ExtendedConnectionDiagnostics.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/LanDiscoveryService.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/LanDiscoveryService.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/LanNanoHttpdSocket.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/LanNanoHttpdSocket.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/RemoteDiagnosticServerFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/RemoteDiagnosticServerFragment.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidence.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidence.kt)
