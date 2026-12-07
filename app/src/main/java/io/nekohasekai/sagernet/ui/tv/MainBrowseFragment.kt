@@ -125,6 +125,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         private const val LAN_PROXY = 19L
         private const val YOUTUBE_RESTART = 20L
         private const val TV_OVERLAY = 21L
+        private const val BYEDPI_STANDALONE = 22L
         // Replaced by instrumentation before a fixture ranking. A cancelled screen must not
         // leave its unfinished probe occupying the next explicit test in the same process.
         internal var qualityWorker=io.nekohasekai.sagernet.group.BoundedConnectionCheck()
@@ -470,6 +471,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
             TvAction(UPDATE, getString(R.string.tv_update_group), getString(if (updating) R.string.tv_updating else if (group?.type != GroupType.SUBSCRIPTION) R.string.tv_not_subscription else R.string.tv_update_group), R.drawable.ic_social_share, group?.type == GroupType.SUBSCRIPTION && !updating),
             TvAction(SUBSCRIPTION_DIAGNOSTICS, getString(R.string.subscription_attempt_title), getString(R.string.subscription_attempt_description), R.drawable.ic_baseline_bug_report_24, group?.type == GroupType.SUBSCRIPTION),
             TvAction(HOME, getString(R.string.tv_home), getString(R.string.tv_home_hint), R.drawable.ic_maps_directions),
+            TvAction(BYEDPI_STANDALONE, getString(R.string.byedpi_standalone_tile_title), getString(R.string.byedpi_standalone_tile_hint), R.drawable.ic_baseline_security_24),
             TvAction(MORE, getString(R.string.tv_more_import), getString(R.string.tv_more_hint), R.drawable.ic_action_note_add),
             TvAction(RESTART_APP, getString(R.string.app_restart), getString(R.string.app_restart_hint), R.drawable.ic_baseline_refresh_24),
             TvAction(CLOSE_APP, getString(R.string.app_close), getString(R.string.app_close_hint), R.drawable.ic_navigation_close)
@@ -853,6 +855,12 @@ class MainBrowseFragment : BrowseSupportFragment() {
             io.nekohasekai.sagernet.group.SubscriptionUpdatePresentation.focusClose(current)
         }
         MORE -> showImportMethods()
+        BYEDPI_STANDALONE -> launchWork {
+            val targetGroup = DataStore.selectedGroup.takeIf { it > 0L } ?: SagerDatabase.groupDao.allGroups().firstOrNull()?.id ?: 1L
+            val created = io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.createOrGetStandaloneProfile(requireContext(), targetGroup)
+            selectProfile(created.id)
+            openProfileActions(created.id)
+        }
         APP_UPDATE -> handleAppUpdateTile()
         AUTO_FAILOVER -> showAutoFailover()
         TV_OVERLAY -> TvOverlayUiHelper.openSettingsDialog(requireActivity()) { refreshConnectionCards() }
@@ -866,6 +874,49 @@ class MainBrowseFragment : BrowseSupportFragment() {
         STATUS -> showConnectionDiagnostics()
         DIAGNOSTICS -> showConnectionDiagnostics()
     } }
+
+    internal fun performMcpUiAction(action: String, idArg: Long): Boolean {
+        if (!isAdded || view == null) return false
+        return when (action) {
+            "refresh_ui" -> { requestSnapshot(); true }
+            "open_tv_overlay_dialog" -> { handleAction(TV_OVERLAY); true }
+            "open_auto_failover_dialog" -> { handleAction(AUTO_FAILOVER); true }
+            "open_app_update" -> { handleAction(APP_UPDATE); true }
+            "open_all_functions" -> { handleAction(FULL_TOOLS); true }
+            "open_diagnostics" -> { showConnectionDiagnostics(); true }
+            "open_lan_mcp" -> { openFullScreen(R.id.nav_remote_diagnostics); true }
+            "open_settings" -> { openFullScreen(R.id.nav_settings); true }
+            "open_profile_actions" -> {
+                val targetId = idArg.takeIf { it > 0L } ?: DataStore.selectedProxy
+                if (targetId > 0L) openProfileActions(targetId) else return false
+                true
+            }
+            "open_group_actions" -> {
+                val targetGroup = idArg.takeIf { it > 0L } ?: DataStore.selectedGroup
+                if (targetGroup > 0L) showGroupActions(targetGroup) else return false
+                true
+            }
+            "open_byedpi_dialog" -> {
+                val targetId = idArg.takeIf { it > 0L } ?: DataStore.selectedProxy
+                if (targetId <= 0L) return false
+                launchWork {
+                    val entity = withContext(Dispatchers.IO) { ProfileManager.getProfile(targetId) } ?: return@launchWork
+                    io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.openProfileByeDpiDialog(
+                        activity = requireActivity(),
+                        entity = entity,
+                        isActiveProfile = targetId == activeProfileId() && phase in setOf(TvVpnPhase.CONNECTING, TvVpnPhase.CONNECTED),
+                    ) { requestSnapshot() }
+                }
+                true
+            }
+            "click_tv_tile" -> {
+                if (idArg <= 0L) return false
+                handleAction(idArg)
+                true
+            }
+            else -> false
+        }
+    }
     private fun showConnectionDiagnostics() {
         if(!isAdded||view==null)return
         val profile=if(phase==TvVpnPhase.CONNECTED)activeProfileId() else DataStore.selectedProxy

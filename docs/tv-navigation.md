@@ -36,6 +36,7 @@ flowchart LR
     GROUP_SORT["Сортировка профилей группы"]
     GROUP_DELETE["Подтверждение удаления группы"]
     LAN_PROXY["Адрес прокси в локальной сети"]
+    BYEDPI_STANDALONE["Автономный ByeDPI (локальный обход без VPN)"]
     TV -->|"TOGGLE / OK 1"| CONNECT
     CONNECT -->|"автоматически / OK 0"| CONNECTED
     CONNECTED -->|"Авто URL-тест (foreground) / OK 0"| HEALTH
@@ -52,6 +53,7 @@ flowchart LR
     TV -->|"MORE / OK 1"| ADD
     TV -->|"PHONE_MODE / OK 1"| PHONE
     TV -->|"HOME / OK 1"| HOME
+    TV -->|"BYEDPI_STANDALONE / OK 1"| BYEDPI_STANDALONE
     TV -->|"RESTART_APP / OK 1"| RESTART
     TV -->|"CLOSE_APP / OK 1"| CLOSE
     ALL_TOOLS -->|"nav_app_updates / OK 1"| UPDATER

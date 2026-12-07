@@ -517,6 +517,16 @@ object RawUpdater : GroupUpdater() {
                                         }
                                     }
 
+                                    "xhttp-opts", "splithttp-opts" -> (opt.value as? Map<String, Any?>)?.also {
+                                        for (xhttpOpt in it) {
+                                            when (xhttpOpt.key) {
+                                                "host" -> bean.host = xhttpOpt.value?.toString()
+                                                "path" -> bean.path = xhttpOpt.value?.toString()
+                                                "mode" -> bean.earlyDataHeaderName = xhttpOpt.value?.toString()
+                                            }
+                                        }
+                                    }
+
                                     "smux" -> (opt.value as? Map<String, Any?>)?.also {
                                         for (smuxOpt in it) {
                                             when (smuxOpt.key) {

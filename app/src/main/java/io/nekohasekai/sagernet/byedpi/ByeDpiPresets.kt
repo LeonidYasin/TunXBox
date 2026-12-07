@@ -59,15 +59,22 @@ object ByeDpiPresets {
 
     const val STANDALONE_HOST = "byedpi.local"
     const val STANDALONE_PORT = 1080
-    const val DEFAULT_STANDALONE_PRESET_ID = "oob_disorder"
+    const val DEFAULT_STANDALONE_PRESET_ID = "tls_split"
 
     val PRESETS: List<ByeDpiPreset> = listOf(
         ByeDpiPreset(
             id = "tls_split",
             labelRu = "TLS Record + SNI Split",
             shortLabel = "TLS-сплит",
-            summaryRu = "Мягкое деление TLS-записи и SNI без fake TTL",
+            summaryRu = "RFC-совместимое деление TLS-записи и SNI (без искажения пакетов)",
             args = listOf("-r", "1+s", "-s", "1+s", "-M", "h,d,r"),
+        ),
+        ByeDpiPreset(
+            id = "tlsrec_multisplit",
+            labelRu = "TLS Record + Multi-Split",
+            shortLabel = "Multi-SNI",
+            summaryRu = "Двойная фрагментация SNI и TLS-записи без OOB/fake",
+            args = listOf("-r", "1+s", "-s", "1+s", "-s", "5+s", "-M", "h,d,r"),
         ),
         ByeDpiPreset(
             id = "split_disorder",
@@ -78,9 +85,9 @@ object ByeDpiPresets {
         ),
         ByeDpiPreset(
             id = "oob_disorder",
-            labelRu = "Disoob + TLSRec (YouTube/RU)",
+            labelRu = "Disoob + TLSRec (YouTube/RU DPI)",
             shortLabel = "Disoob",
-            summaryRu = "OOB-фрагментация и TLS-разделение против замедления",
+            summaryRu = "OOB-фрагментация для жёсткого DPI (может отклоняться частью серверов)",
             args = listOf("-q", "1", "-s", "2+s", "-r", "1+s", "-M", "h,d,r"),
         ),
         ByeDpiPreset(

@@ -1,0 +1,640 @@
+diff --git a/constant/v2ray.go b/constant/v2ray.go
+index c3089a6..b2f612e 100644
+--- a/constant/v2ray.go
++++ b/constant/v2ray.go
+@@ -6,4 +6,6 @@ const (
+ 	V2RayTransportTypeQUIC        = "quic"
+ 	V2RayTransportTypeGRPC        = "grpc"
+ 	V2RayTransportTypeHTTPUpgrade = "httpupgrade"
++	V2RayTransportTypeXHTTP       = "xhttp"
++	V2RayTransportTypeSplitHTTP   = "splithttp"
+ )
+diff --git a/option/v2ray_transport.go b/option/v2ray_transport.go
+index 68c2385..191e512 100644
+--- a/option/v2ray_transport.go
++++ b/option/v2ray_transport.go
+@@ -15,6 +15,7 @@ type _V2RayTransportOptions struct {
+ 	QUICOptions        V2RayQUICOptions        `json:"-"`
+ 	GRPCOptions        V2RayGRPCOptions        `json:"-"`
+ 	HTTPUpgradeOptions V2RayHTTPUpgradeOptions `json:"-"`
++	XHTTPOptions       V2RayXHTTPOptions       `json:"-"`
+ }
+ 
+ type V2RayTransportOptions _V2RayTransportOptions
+@@ -32,6 +33,8 @@ func (o V2RayTransportOptions) MarshalJSON() ([]byte, error) {
+ 		v = o.GRPCOptions
+ 	case C.V2RayTransportTypeHTTPUpgrade:
+ 		v = o.HTTPUpgradeOptions
++	case C.V2RayTransportTypeXHTTP, C.V2RayTransportTypeSplitHTTP:
++		v = o.XHTTPOptions
+ 	case "":
+ 		return nil, E.New("missing transport type")
+ 	default:
+@@ -57,6 +60,8 @@ func (o *V2RayTransportOptions) UnmarshalJSON(bytes []byte) error {
+ 		v = &o.GRPCOptions
+ 	case C.V2RayTransportTypeHTTPUpgrade:
+ 		v = &o.HTTPUpgradeOptions
++	case C.V2RayTransportTypeXHTTP, C.V2RayTransportTypeSplitHTTP:
++		v = &o.XHTTPOptions
+ 	default:
+ 		return E.New("unknown transport type: " + o.Type)
+ 	}
+@@ -98,3 +103,10 @@ type V2RayHTTPUpgradeOptions struct {
+ 	Path    string               `json:"path,omitempty"`
+ 	Headers badoption.HTTPHeader `json:"headers,omitempty"`
+ }
++
++type V2RayXHTTPOptions struct {
++	Host    string               `json:"host,omitempty"`
++	Path    string               `json:"path,omitempty"`
++	Mode    string               `json:"mode,omitempty"`
++	Headers badoption.HTTPHeader `json:"headers,omitempty"`
++}
+diff --git a/transport/v2ray/transport.go b/transport/v2ray/transport.go
+index ab52f55..8186c06 100644
+--- a/transport/v2ray/transport.go
++++ b/transport/v2ray/transport.go
+@@ -10,6 +10,7 @@ import (
+ 	"github.com/sagernet/sing-box/transport/v2rayhttp"
+ 	"github.com/sagernet/sing-box/transport/v2rayhttpupgrade"
+ 	"github.com/sagernet/sing-box/transport/v2raywebsocket"
++	"github.com/sagernet/sing-box/transport/v2rayxhttp"
+ 	E "github.com/sagernet/sing/common/exceptions"
+ 	"github.com/sagernet/sing/common/logger"
+ 	M "github.com/sagernet/sing/common/metadata"
+@@ -62,6 +63,8 @@ func NewClientTransport(ctx context.Context, dialer N.Dialer, serverAddr M.Socks
+ 		return NewQUICClient(ctx, dialer, serverAddr, options.QUICOptions, tlsConfig)
+ 	case C.V2RayTransportTypeHTTPUpgrade:
+ 		return v2rayhttpupgrade.NewClient(ctx, dialer, serverAddr, options.HTTPUpgradeOptions, tlsConfig)
++	case C.V2RayTransportTypeXHTTP, C.V2RayTransportTypeSplitHTTP:
++		return v2rayxhttp.NewClient(ctx, dialer, serverAddr, options.XHTTPOptions, tlsConfig)
+ 	default:
+ 		return nil, E.New("unknown transport type: " + options.Type)
+ 	}
+diff --git a/transport/v2rayxhttp/client.go b/transport/v2rayxhttp/client.go
+new file mode 100644
+index 0000000..1c956fc
+--- /dev/null
++++ b/transport/v2rayxhttp/client.go
+@@ -0,0 +1,394 @@
++package v2rayxhttp
++
++import (
++	"bytes"
++	"context"
++	"crypto/rand"
++	"encoding/hex"
++	"io"
++	mrand "math/rand"
++	"net"
++	"net/http"
++	"net/url"
++	"strconv"
++	"strings"
++	"sync"
++	"sync/atomic"
++	"time"
++
++	"github.com/sagernet/sing-box/adapter"
++	"github.com/sagernet/sing-box/common/tls"
++	"github.com/sagernet/sing-box/option"
++	"github.com/sagernet/sing-box/transport/v2rayhttp"
++	E "github.com/sagernet/sing/common/exceptions"
++	M "github.com/sagernet/sing/common/metadata"
++	N "github.com/sagernet/sing/common/network"
++
++	"golang.org/x/net/http2"
++)
++
++var _ adapter.V2RayClientTransport = (*Client)(nil)
++
++const maxPacketUploadBytes = 1000 * 1000
++
++type Client struct {
++	ctx        context.Context
++	dialer     N.Dialer
++	serverAddr M.Socksaddr
++	transport  http.RoundTripper
++	http2      bool
++	baseURL    url.URL
++	rawQuery   string
++	host       string
++	mode       string
++	headers    http.Header
++}
++
++func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, options option.V2RayXHTTPOptions, tlsConfig tls.Config) (adapter.V2RayClientTransport, error) {
++	var transport http.RoundTripper
++	isH2 := tlsConfig != nil
++	if !isH2 {
++		transport = &http.Transport{
++			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++				return dialer.DialContext(ctx, network, serverAddr)
++			},
++			IdleConnTimeout: 90 * time.Second,
++		}
++	} else {
++		if len(tlsConfig.NextProtos()) == 0 {
++			tlsConfig.SetNextProtos([]string{http2.NextProtoTLS})
++		}
++		transport = &http2.Transport{
++			DialTLSContext: func(ctx context.Context, network, _ string, _ *tls.STDConfig) (net.Conn, error) {
++				conn, err := dialer.DialContext(ctx, network, serverAddr)
++				if err != nil {
++					return nil, err
++				}
++				return tls.ClientHandshake(ctx, conn, tlsConfig)
++			},
++		}
++	}
++
++	rawPath := strings.TrimSpace(options.Path)
++	rawQuery := ""
++	if idx := strings.IndexByte(rawPath, '?'); idx >= 0 {
++		rawQuery = rawPath[idx+1:]
++		rawPath = rawPath[:idx]
++	}
++	if rawPath == "" || rawPath[0] != '/' {
++		rawPath = "/" + rawPath
++	}
++
++	mode := strings.ToLower(strings.TrimSpace(options.Mode))
++	switch mode {
++	case "", "auto":
++		if isH2 {
++			mode = "stream-up"
++		} else {
++			mode = "packet-up"
++		}
++	case "stream-one", "stream-up", "packet-up":
++	default:
++		return nil, E.New("unsupported xhttp mode: ", mode)
++	}
++
++	host := strings.TrimSpace(options.Host)
++	if host == "" && tlsConfig != nil {
++		host = tlsConfig.ServerName()
++	}
++	if host == "" {
++		host = serverAddr.AddrString()
++	}
++
++	scheme := "http"
++	if isH2 {
++		scheme = "https"
++	}
++	baseURL := url.URL{
++		Scheme: scheme,
++		Host:   serverAddr.String(),
++		Path:   rawPath,
++	}
++	return &Client{
++		ctx:        ctx,
++		dialer:     dialer,
++		serverAddr: serverAddr,
++		transport:  transport,
++		http2:      isH2,
++		baseURL:    baseURL,
++		rawQuery:   rawQuery,
++		host:       host,
++		mode:       mode,
++		headers:    options.Headers.Build(),
++	}, nil
++}
++
++func (c *Client) Close() error {
++	c.transport = v2rayhttp.ResetTransport(c.transport)
++	return nil
++}
++
++func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
++	connCtx, connCancel := context.WithCancel(context.Background())
++	sessionId := randomUUIDv4()
++
++	if c.mode == "stream-one" {
++		pipeR, pipeW := io.Pipe()
++		reqURL := c.buildRequestURL("", "")
++		req, err := c.newRequest(connCtx, http.MethodPost, reqURL, pipeR)
++		if err != nil {
++			connCancel()
++			pipeR.Close()
++			pipeW.Close()
++			return nil, err
++		}
++		xc := newXHTTPConn(connCancel, pipeW, c.serverAddr)
++		go func() {
++			resp, err := c.transport.RoundTrip(req)
++			if err != nil {
++				xc.setupReader(nil, err)
++				return
++			}
++			if resp.StatusCode != http.StatusOK {
++				resp.Body.Close()
++				xc.setupReader(nil, E.New("v2ray-xhttp stream-one unexpected status: ", resp.Status))
++				return
++			}
++			xc.setupReader(resp.Body, nil)
++		}()
++		return xc, nil
++	}
++
++	downURL := c.buildRequestURL(sessionId, "")
++	downReq, err := c.newRequest(connCtx, http.MethodGet, downURL, nil)
++	if err != nil {
++		connCancel()
++		return nil, err
++	}
++
++	var pipeW *io.PipeWriter
++	var pipeR *io.PipeReader
++	if c.mode == "stream-up" {
++		pipeR, pipeW = io.Pipe()
++	}
++	xc := newXHTTPConn(connCancel, pipeW, c.serverAddr)
++
++	go func() {
++		resp, err := c.transport.RoundTrip(downReq)
++		if err != nil {
++			xc.setupReader(nil, err)
++			return
++		}
++		if resp.StatusCode != http.StatusOK {
++			resp.Body.Close()
++			xc.setupReader(nil, E.New("v2ray-xhttp downlink unexpected status: ", resp.Status))
++			return
++		}
++		xc.setupReader(resp.Body, nil)
++	}()
++
++	if c.mode == "stream-up" {
++		upURL := c.buildRequestURL(sessionId, "")
++		upReq, err := c.newRequest(connCtx, http.MethodPost, upURL, pipeR)
++		if err != nil {
++			xc.Close()
++			return nil, err
++		}
++		go func() {
++			resp, err := c.transport.RoundTrip(upReq)
++			if err != nil {
++				pipeR.CloseWithError(err)
++				return
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			resp.Body.Close()
++			if resp.StatusCode != http.StatusOK {
++				pipeR.CloseWithError(E.New("v2ray-xhttp stream-up unexpected status: ", resp.Status))
++			}
++		}()
++		return xc, nil
++	}
++
++	// packet-up: write serialized HTTP POST chunks
++	xc.packetSender = func(data []byte, seq int64) error {
++		postURL := c.buildRequestURL(sessionId, strconv.FormatInt(seq, 10))
++		postReq, err := c.newRequest(connCtx, http.MethodPost, postURL, bytes.NewReader(data))
++		if err != nil {
++			return err
++		}
++		postReq.ContentLength = int64(len(data))
++		postReq.GetBody = func() (io.ReadCloser, error) {
++			return io.NopCloser(bytes.NewReader(data)), nil
++		}
++		resp, err := c.transport.RoundTrip(postReq)
++		if err != nil {
++			return err
++		}
++		_, _ = io.Copy(io.Discard, resp.Body)
++		resp.Body.Close()
++		if resp.StatusCode != http.StatusOK {
++			return E.New("v2ray-xhttp packet-up unexpected status: ", resp.Status)
++		}
++		return nil
++	}
++	return xc, nil
++}
++
++func (c *Client) buildRequestURL(sessionId, seqStr string) string {
++	u := c.baseURL
++	path := u.Path
++	if sessionId != "" {
++		if !strings.HasSuffix(path, "/") {
++			path += "/"
++		}
++		path += sessionId
++		if seqStr != "" {
++			path += "/" + seqStr
++		}
++	}
++	u.Path = path
++	q := url.Values{}
++	if c.rawQuery != "" {
++		if parsed, err := url.ParseQuery(c.rawQuery); err == nil {
++			q = parsed
++		}
++	}
++	if !q.Has("x_padding") {
++		padLen := 100 + mrand.Intn(800)
++		q.Set("x_padding", strings.Repeat("X", padLen))
++	}
++	u.RawQuery = q.Encode()
++	return u.String()
++}
++
++func (c *Client) newRequest(ctx context.Context, method, rawURL string, body io.Reader) (*http.Request, error) {
++	req, err := http.NewRequestWithContext(ctx, method, rawURL, body)
++	if err != nil {
++		return nil, err
++	}
++	req.Host = c.host
++	if c.headers != nil {
++		for k, vals := range c.headers {
++			for _, v := range vals {
++				req.Header.Add(k, v)
++			}
++		}
++	}
++	if req.Header.Get("Referer") == "" {
++		req.Header.Set("Referer", rawURL)
++	}
++	if req.Header.Get("User-Agent") == "" {
++		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
++	}
++	return req, nil
++}
++
++func randomUUIDv4() string {
++	var b [16]byte
++	_, _ = rand.Read(b[:])
++	b[6] = (b[6] & 0x0f) | 0x40
++	b[8] = (b[8] & 0x3f) | 0x80
++	hexStr := hex.EncodeToString(b[:])
++	return hexStr[0:8] + "-" + hexStr[8:12] + "-" + hexStr[12:16] + "-" + hexStr[16:20] + "-" + hexStr[20:32]
++}
++
++type xhttpConn struct {
++	cancel       context.CancelFunc
++	pipeW        *io.PipeWriter
++	packetSender func([]byte, int64) error
++	seq          atomic.Int64
++	writeMu      sync.Mutex
++	serverAddr   M.Socksaddr
++
++	readyOnce sync.Once
++	readyCh   chan struct{}
++	reader    io.ReadCloser
++	readErr   error
++	closed    atomic.Bool
++}
++
++func newXHTTPConn(cancel context.CancelFunc, pipeW *io.PipeWriter, serverAddr M.Socksaddr) *xhttpConn {
++	return &xhttpConn{
++		cancel:     cancel,
++		pipeW:      pipeW,
++		serverAddr: serverAddr,
++		readyCh:    make(chan struct{}),
++	}
++}
++
++func (c *xhttpConn) setupReader(r io.ReadCloser, err error) {
++	c.readyOnce.Do(func() {
++		c.reader = r
++		c.readErr = err
++		close(c.readyCh)
++	})
++}
++
++func (c *xhttpConn) Read(b []byte) (int, error) {
++	<-c.readyCh
++	if c.readErr != nil {
++		return 0, c.readErr
++	}
++	if c.reader == nil {
++		return 0, io.EOF
++	}
++	return c.reader.Read(b)
++}
++
++func (c *xhttpConn) Write(b []byte) (int, error) {
++	if c.closed.Load() {
++		return 0, net.ErrClosed
++	}
++	if c.pipeW != nil {
++		return c.pipeW.Write(b)
++	}
++	c.writeMu.Lock()
++	defer c.writeMu.Unlock()
++	total := 0
++	for len(b) > 0 {
++		chunk := b
++		if len(chunk) > maxPacketUploadBytes {
++			chunk = b[:maxPacketUploadBytes]
++		}
++		copied := make([]byte, len(chunk))
++		copy(copied, chunk)
++		seq := c.seq.Add(1) - 1
++		if err := c.packetSender(copied, seq); err != nil {
++			return total, err
++		}
++		total += len(chunk)
++		b = b[len(chunk):]
++	}
++	return total, nil
++}
++
++func (c *xhttpConn) Close() error {
++	if !c.closed.CompareAndSwap(false, true) {
++		return nil
++	}
++	c.cancel()
++	if c.pipeW != nil {
++		_ = c.pipeW.Close()
++	}
++	select {
++	case <-c.readyCh:
++		if c.reader != nil {
++			_ = c.reader.Close()
++		}
++	default:
++		c.setupReader(nil, net.ErrClosed)
++	}
++	return nil
++}
++
++func (c *xhttpConn) LocalAddr() net.Addr  { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)} }
++func (c *xhttpConn) RemoteAddr() net.Addr { return c.serverAddr.TCPAddr() }
++func (c *xhttpConn) SetDeadline(time.Time) error {
++	return nil
++}
++func (c *xhttpConn) SetReadDeadline(time.Time) error {
++	return nil
++}
++func (c *xhttpConn) SetWriteDeadline(time.Time) error {
++	return nil
++}
+diff --git a/transport/v2rayxhttp/client_test.go b/transport/v2rayxhttp/client_test.go
+new file mode 100644
+index 0000000..90cfc93
+--- /dev/null
++++ b/transport/v2rayxhttp/client_test.go
+@@ -0,0 +1,161 @@
++package v2rayxhttp
++
++import (
++	"context"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"net/url"
++	"strings"
++	"sync"
++	"testing"
++
++	"github.com/sagernet/sing-box/option"
++	M "github.com/sagernet/sing/common/metadata"
++	N "github.com/sagernet/sing/common/network"
++)
++
++type directTestDialer struct{}
++
++func (directTestDialer) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
++	return (&net.Dialer{}).DialContext(ctx, network, destination.String())
++}
++
++func (directTestDialer) ListenPacket(context.Context, M.Socksaddr) (net.PacketConn, error) {
++	panic("unused")
++}
++
++func TestPacketUpRoundTripAndOptionsJSON(t *testing.T) {
++	var mu sync.Mutex
++	gotPaths := []string{}
++	pipeR, pipeW := io.Pipe()
++
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		mu.Lock()
++		gotPaths = append(gotPaths, r.Method+" "+r.URL.Path)
++		mu.Unlock()
++		if !strings.Contains(r.URL.RawQuery, "x_padding=") {
++			t.Errorf("missing x_padding query in %s", r.URL.String())
++		}
++		switch r.Method {
++		case http.MethodGet:
++			w.WriteHeader(http.StatusOK)
++			if fl, ok := w.(http.Flusher); ok {
++				fl.Flush()
++			}
++			buf := make([]byte, 4096)
++			for {
++				n, err := pipeR.Read(buf)
++				if n > 0 {
++					_, _ = w.Write(buf[:n])
++					if fl, ok := w.(http.Flusher); ok {
++						fl.Flush()
++					}
++				}
++				if err != nil {
++					break
++				}
++			}
++		case http.MethodPost:
++			body, _ := io.ReadAll(r.Body)
++			_, _ = pipeW.Write(body)
++			w.WriteHeader(http.StatusOK)
++		}
++	}))
++	defer srv.Close()
++	defer pipeW.Close()
++
++	u, err := url.Parse(srv.URL)
++	if err != nil {
++		t.Fatal(err)
++	}
++	client, err := NewClient(context.Background(), directTestDialer{}, M.ParseSocksaddr(u.Host), option.V2RayXHTTPOptions{
++		Path: "/xhttp-path",
++		Mode: "packet-up",
++	}, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer client.Close()
++
++	conn, err := client.DialContext(context.Background())
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer conn.Close()
++
++	msg := []byte("hello-xhttp-packet-up")
++	if _, err := conn.Write(msg); err != nil {
++		t.Fatal(err)
++	}
++	buf := make([]byte, len(msg))
++	if _, err := io.ReadFull(conn, buf); err != nil {
++		t.Fatal(err)
++	}
++	if string(buf) != string(msg) {
++		t.Fatalf("got %q want %q", string(buf), string(msg))
++	}
++}
++
++func TestStreamUpAndStreamOneModes(t *testing.T) {
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.Method == http.MethodPost {
++			body, _ := io.ReadAll(r.Body)
++			w.WriteHeader(http.StatusOK)
++			_, _ = w.Write(body)
++			return
++		}
++		w.WriteHeader(http.StatusOK)
++		_, _ = w.Write([]byte("down-ok"))
++	}))
++	defer srv.Close()
++
++	u, _ := url.Parse(srv.URL)
++	cStreamOne, err := NewClient(context.Background(), directTestDialer{}, M.ParseSocksaddr(u.Host), option.V2RayXHTTPOptions{
++		Path: "/xhttp",
++		Mode: "stream-one",
++	}, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer cStreamOne.Close()
++
++	conn, err := cStreamOne.DialContext(context.Background())
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, _ = conn.Write([]byte("ping"))
++	conn.(*xhttpConn).pipeW.Close()
++	resp, err := io.ReadAll(conn)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if string(resp) != "ping" {
++		t.Fatalf("stream-one got %q", string(resp))
++	}
++	conn.Close()
++
++	cStreamUp, err := NewClient(context.Background(), directTestDialer{}, M.ParseSocksaddr(u.Host), option.V2RayXHTTPOptions{
++		Path: "/xhttp",
++		Mode: "stream-up",
++	}, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer cStreamUp.Close()
++	conn2, err := cStreamUp.DialContext(context.Background())
++	if err != nil {
++		t.Fatal(err)
++	}
++	down, err := io.ReadAll(conn2)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if string(down) != "down-ok" {
++		t.Fatalf("stream-up got %q", string(down))
++	}
++	conn2.Close()
++}
++
++var _ N.Dialer = directTestDialer{}

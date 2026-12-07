@@ -147,7 +147,8 @@ fun buildConfig(
     val directDNS = DataStore.directDns.split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
     val enableDnsRouting = DataStore.enableDnsRouting
-    val useFakeDns = DataStore.enableFakeDns && !forTest
+    val isStandaloneByeDpi = !forExport && ByeDpiPresets.isStandaloneByeDpiBean(runCatching { proxy.requireBean() }.getOrNull())
+    val useFakeDns = DataStore.enableFakeDns && !forTest && !isStandaloneByeDpi
     val needSniff = DataStore.trafficSniffing > 0
     val needSniffOverride = DataStore.trafficSniffing == 2
     val externalIndexMap = ArrayList<IndexEntity>()
@@ -453,10 +454,21 @@ fun buildConfig(
                             domainListDNSDirectForce.add("full:$serverAddress")
                         }
                     }
-                    _hack_config_map["domain_strategy"] = when {
-                        appliedByeDpiDetour -> defaultServerDomainStrategy.ifEmpty { "prefer_ipv4" }
-                        forTest -> ""
-                        else -> defaultServerDomainStrategy
+                    if (appliedByeDpiDetour) {
+                        // Resolve proxy server domain inside sing-box via physical direct DNS so
+                        // `libbyedpi.so` receives a real IP rather than resolving via netd/FakeDNS.
+                        val strategy = defaultServerDomainStrategy.ifEmpty {
+                            genDomainStrategy(true).ifEmpty { "prefer_ipv4" }
+                        }
+                        _hack_config_map["domain_resolver"] = mapOf(
+                            "server" to "dns-direct",
+                            "strategy" to strategy,
+                        )
+                    } else {
+                        _hack_config_map["domain_strategy"] = when {
+                            forTest -> ""
+                            else -> defaultServerDomainStrategy
+                        }
                     }
 
                     _hack_config_map["tag"] = tagOut
@@ -733,10 +745,10 @@ fun buildConfig(
             })
         }
 
-        dns.final_ = if (forTest) "dns-direct" else "dns-remote"
+        dns.final_ = if (forTest || isStandaloneByeDpi) "dns-direct" else "dns-remote"
 
         // dns object user rules
-        if (enableDnsRouting) {
+        if (enableDnsRouting && !isStandaloneByeDpi) {
             userDNSRuleList.forEach {
                 if (!it.checkEmpty()) dns.rules.add(it)
             }
@@ -796,6 +808,16 @@ fun buildConfig(
                     server = "dns-direct"
                 })
             }
+            // Avoid loopback DNS resolution inside ciadpi (which would hit netd/FakeDNS when TUN is active).
+        }
+
+        if (isStandaloneByeDpi) {
+            val insertAt = if (forTest) 0 else minOf(2, route.rules.size)
+            route.rules.add(insertAt, Rule_DefaultOptions().apply {
+                _hack_config_map["action"] = "resolve"
+                _hack_config_map["server"] = "dns-direct"
+                _hack_config_map["strategy"] = genDomainStrategy(true).ifEmpty { "prefer_ipv4" }
+            })
         }
 
         if (!forTest) _hack_custom_config = DataStore.globalCustomConfig

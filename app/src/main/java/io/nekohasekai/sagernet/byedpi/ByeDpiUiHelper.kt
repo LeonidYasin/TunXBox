@@ -1,11 +1,11 @@
 package io.nekohasekai.sagernet.byedpi
 
+import android.app.AlertDialog
 import android.content.Context
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sagernet.R
@@ -23,6 +23,9 @@ import kotlinx.coroutines.withContext
 /**
  * Shared TV/Phone dialogs for configuring ByeDPI presets, running speed-verified auto-tuning,
  * and creating standalone local ByeDPI profiles.
+ *
+ * Uses framework [AlertDialog] so dialogs open safely under `Theme.Leanback.TunXBox` on TV
+ * as well as `Theme.SagerNet` on phones.
  */
 object ByeDpiUiHelper {
 
@@ -32,6 +35,7 @@ object ByeDpiUiHelper {
         isActiveProfile: Boolean,
         onChanged: () -> Unit,
     ) {
+        if (activity.isFinishing || activity.isDestroyed) return
         val bean = runCatching { entity.requireBean() }.getOrNull()
         if (!ByeDpiPresets.supportsByeDpiBean(bean)) {
             AlertDialog.Builder(activity)

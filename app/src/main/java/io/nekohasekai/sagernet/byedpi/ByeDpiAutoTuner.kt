@@ -38,6 +38,8 @@ object ByeDpiAutoTuner {
 
     val QUICK_PRESET_IDS: List<String> = listOf(
         "tls_split",
+        "tlsrec_multisplit",
+        "split_disorder",
         "oob_disorder",
         "fake_tls_disorder",
     )

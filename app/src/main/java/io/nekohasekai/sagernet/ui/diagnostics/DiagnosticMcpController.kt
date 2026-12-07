@@ -10,10 +10,15 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.SagerConnection
+import io.nekohasekai.sagernet.bg.proto.SpeedTestInstance
 import io.nekohasekai.sagernet.bg.proto.UrlTest
+import io.nekohasekai.sagernet.byedpi.ByeDpiAutoTuner
+import io.nekohasekai.sagernet.byedpi.ByeDpiPresets
+import io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.group.BoundedConnectionCheck
@@ -21,8 +26,16 @@ import io.nekohasekai.sagernet.group.ConnectionTestResult
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.group.SubscriptionFailureCategory
 import io.nekohasekai.sagernet.group.SubscriptionUpdateJournal
+import io.nekohasekai.sagernet.ktx.parseProxies
 import io.nekohasekai.sagernet.ui.LanProxyAddress
+import io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager
+import io.nekohasekai.sagernet.ui.tv.ProfileQualityStore
+import io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPolicy
 import io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPreferences
+import io.nekohasekai.sagernet.ui.tv.TvOverlayMode
+import io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences
+import io.nekohasekai.sagernet.ui.tv.TvProfileQualityScorer
+import io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -37,6 +50,7 @@ import org.json.JSONObject
  */
 object DiagnosticMcpController {
     private val lock = Any()
+    private val probeLock = Any()
     private var server: DiagnosticMcpServer? = null
     private var connection: SagerConnection? = null
     private var appContext: Context? = null
@@ -284,18 +298,20 @@ object DiagnosticMcpController {
             }
             val targetId = profileId ?: DataStore.selectedProxy
             val entity = ProfileManager.getProfile(targetId) ?: error("Profile not found: $targetId")
-            val result = runBlocking(Dispatchers.IO) {
-                BoundedConnectionCheck.shared.check(entity.id) {
-                    val start = System.currentTimeMillis()
-                    try {
-                        val elapsed = runBlocking { UrlTest().doTest(entity) }
-                        ConnectionTestResult(entity.id, start, elapsed)
-                    } catch (e: Exception) {
-                        ConnectionTestResult(entity.id, start, -1, SubscriptionFailureCategory.fromThrowable(e))
+            val result = synchronized(probeLock) {
+                runBlocking(Dispatchers.IO) {
+                    BoundedConnectionCheck.shared.check(entity.id) {
+                        val start = System.currentTimeMillis()
+                        try {
+                            val elapsed = runBlocking { UrlTest().doTest(entity) }
+                            ConnectionTestResult(entity.id, start, elapsed)
+                        } catch (e: Exception) {
+                            ConnectionTestResult(entity.id, start, -1, SubscriptionFailureCategory.fromThrowable(e))
+                        }
                     }
                 }
             }
-            io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordProbeResult(
+            ProfileQualityStore.recordProbeResult(
                 profileId = entity.id,
                 available = result.available,
                 latencyMs = result.elapsedMs,
@@ -314,9 +330,11 @@ object DiagnosticMcpController {
             val ctx = appContext ?: error("App context unavailable")
             val targetId = profileId ?: if (DataStore.serviceState.connected) DataStore.currentProfile else DataStore.selectedProxy
             val entity = ProfileManager.getProfile(targetId) ?: error("Profile not found: $targetId")
-            val report = runBlocking(Dispatchers.IO) {
-                withTimeout(ExtendedConnectionDiagnostics.LIMIT_MS + 2000L) {
-                    ExtendedConnectionDiagnostics.run(ctx, entity) {}
+            val report = synchronized(probeLock) {
+                runBlocking(Dispatchers.IO) {
+                    withTimeout(ExtendedConnectionDiagnostics.LIMIT_MS + 2000L) {
+                        ExtendedConnectionDiagnostics.run(ctx, entity) {}
+                    }
                 }
             }
             val steps = JSONArray()
@@ -380,6 +398,347 @@ object DiagnosticMcpController {
                 GroupUpdater.executeUpdate(group, byUser = false, userInterface = null, throwOnFailure = true)
             }
             return JSONObject().put("groupId", groupId).put("updated", ok)
+        }
+
+        override fun getUiState(): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            return DiagnosticUiBridge.getUiState(ctx)
+        }
+
+        override fun captureUiScreenshot(): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            return DiagnosticUiBridge.captureScreenshot(ctx)
+        }
+
+        override fun getByeDpiStatus(): JSONObject {
+            val presets = JSONArray()
+            ByeDpiPresets.PRESETS.forEach { p ->
+                presets.put(
+                    JSONObject()
+                        .put("id", p.id)
+                        .put("label", p.labelRu)
+                        .put("shortLabel", p.shortLabel)
+                        .put("summary", p.summaryRu)
+                        .put("args", JSONArray(p.args))
+                )
+            }
+            val profiles = SagerDatabase.proxyDao.getAll()
+            val standalone = profiles.firstOrNull {
+                ByeDpiPresets.isStandaloneByeDpiBean(runCatching { it.requireBean() }.getOrNull())
+            }
+            val configured = JSONArray()
+            profiles.forEach { p ->
+                val bean = runCatching { p.requireBean() }.getOrNull()
+                val cfg = ByeDpiProfileStore.getConfig(p.id)
+                val effective = ByeDpiProfileStore.resolveEffectivePreset(p, bean)
+                if (cfg.mode != ByeDpiPresets.MODE_OFF || effective != null || ByeDpiPresets.isStandaloneByeDpiBean(bean)) {
+                    configured.put(
+                        JSONObject()
+                            .put("profileId", p.id)
+                            .put("name", p.displayName())
+                            .put("standalone", ByeDpiPresets.isStandaloneByeDpiBean(bean))
+                            .put("mode", cfg.mode)
+                            .put("autoPickedPresetId", cfg.autoPickedPresetId ?: JSONObject.NULL)
+                            .put("chosenSpeedBps", cfg.chosenSpeedBps)
+                            .put("effectivePresetId", effective?.id ?: JSONObject.NULL)
+                    )
+                }
+            }
+            return JSONObject()
+                .put("defaultStandalonePresetId", ByeDpiPresets.DEFAULT_STANDALONE_PRESET_ID)
+                .put("autoTuneInBackground", ByeDpiProfileStore.isAutoTuneInBackgroundEnabled())
+                .put("standaloneProfileId", standalone?.id ?: JSONObject.NULL)
+                .put("presets", presets)
+                .put("configuredProfiles", configured)
+        }
+
+        override fun getProfileDetails(profileId: Long): JSONObject {
+            val entity = ProfileManager.getProfile(profileId) ?: error("Profile not found: $profileId")
+            val bean = runCatching { entity.requireBean() }.getOrNull()
+            val built = runCatching { buildConfig(entity, forTest = false) }.getOrNull()
+            val configObj = built?.let { runCatching { JSONObject(it.config) }.getOrNull() }
+            val outboundsSummary = JSONArray()
+            configObj?.optJSONArray("outbounds")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val ob = arr.optJSONObject(i) ?: continue
+                    outboundsSummary.put(
+                        JSONObject()
+                            .put("tag", ob.optString("tag"))
+                            .put("type", ob.optString("type"))
+                            .put("detour", ob.optString("detour").ifBlank { JSONObject.NULL })
+                            .put("transport", ob.optJSONObject("transport")?.optString("type") ?: JSONObject.NULL)
+                            .put("tlsEnabled", ob.optJSONObject("tls")?.optBoolean("enabled") == true)
+                            .put("realityEnabled", ob.optJSONObject("tls")?.optJSONObject("reality")?.optBoolean("enabled") == true)
+                    )
+                }
+            }
+            val cfg = ByeDpiProfileStore.getConfig(entity.id)
+            val effective = ByeDpiProfileStore.resolveEffectivePreset(entity, bean)
+            return sanitizedProfile(entity).apply {
+                put("supportsByeDpi", ByeDpiPresets.supportsByeDpiBean(bean))
+                put("isStandaloneByeDpi", ByeDpiPresets.isStandaloneByeDpiBean(bean))
+                put("byeDpiMode", cfg.mode)
+                put("byeDpiEffectivePreset", effective?.id ?: JSONObject.NULL)
+                put("configCompatible", built != null)
+                put("byeDpiServiceCount", built?.byeDpiServices?.size ?: 0)
+                put("dnsFinal", configObj?.optJSONObject("dns")?.optString("final") ?: JSONObject.NULL)
+                put("fakeIpEnabled", configObj?.optJSONObject("dns")?.optJSONObject("fakeip")?.optBoolean("enabled") == true)
+                put("outboundsSummary", outboundsSummary)
+            }
+        }
+
+        override fun performUiAction(action: String, arg: String?, index: Int): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            return DiagnosticUiBridge.performAction(ctx, action, arg, index)
+        }
+
+        override fun createByeDpiStandalone(groupId: Long?, presetId: String?, select: Boolean, connect: Boolean): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            val targetGroup = groupId ?: DataStore.selectedGroup.takeIf { it > 0L }
+                ?: SagerDatabase.groupDao.allGroups().firstOrNull()?.id ?: 1L
+            val created = runBlocking(Dispatchers.IO) {
+                ByeDpiProfileStore.ensureStandaloneProfile(
+                    targetGroup,
+                    presetId ?: ByeDpiPresets.DEFAULT_STANDALONE_PRESET_ID,
+                )
+            }
+            if (select || connect) {
+                DataStore.selectedProxy = created.id
+                DataStore.selectedGroup = created.groupId
+            }
+            if (connect) {
+                if (DataStore.serviceState.started) {
+                    SagerNet.reloadService()
+                } else if (DataStore.serviceMode != Key.MODE_VPN || AndroidVpnService.prepare(ctx) == null) {
+                    SagerNet.startService()
+                }
+            }
+            DiagnosticTimeline.record("MCP_BYEDPI", "STANDALONE", created.id, "preset=${presetId ?: ByeDpiPresets.DEFAULT_STANDALONE_PRESET_ID}, connect=$connect", process = "ui")
+            return JSONObject()
+                .put("profileId", created.id)
+                .put("groupId", created.groupId)
+                .put("name", created.displayName())
+                .put("selected", DataStore.selectedProxy == created.id)
+                .put("connectedOrReloaded", connect)
+        }
+
+        override fun configureProfileByeDpi(profileId: Long, mode: String, reload: Boolean): JSONObject {
+            val entity = ProfileManager.getProfile(profileId) ?: error("Profile not found: $profileId")
+            val bean = runCatching { entity.requireBean() }.getOrNull()
+            require(ByeDpiPresets.supportsByeDpiBean(bean)) { "Profile $profileId protocol does not support ByeDPI" }
+            val validModes = setOf(ByeDpiPresets.MODE_OFF, ByeDpiPresets.MODE_AUTO) + ByeDpiPresets.PRESETS.map { it.id }
+            require(mode in validModes) { "Unsupported ByeDPI mode: $mode" }
+            ByeDpiProfileStore.setMode(entity.id, mode)
+            val isActive = DataStore.serviceState.started && DataStore.currentProfile == entity.id
+            if (reload && isActive) {
+                SagerNet.reloadService()
+            }
+            DiagnosticTimeline.record("MCP_BYEDPI", "CONFIGURE", entity.id, "mode=$mode, reloaded=${reload && isActive}", process = "ui")
+            return JSONObject()
+                .put("profileId", entity.id)
+                .put("mode", mode)
+                .put("reloaded", reload && isActive)
+        }
+
+        override fun tuneByeDpiProfile(profileId: Long?, groupId: Long?, quickMode: Boolean): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            if (groupId != null && profileId == null) {
+                ProfileQualityBackgroundManager.startExplicitGroupByeDpiTune(ctx, groupId)
+                return JSONObject().put("started", true).put("scope", "group").put("groupId", groupId)
+            }
+            val targetId = profileId ?: DataStore.selectedProxy
+            val entity = ProfileManager.getProfile(targetId) ?: error("Profile not found: $targetId")
+            val report = synchronized(probeLock) {
+                runBlocking(Dispatchers.IO) {
+                    ByeDpiAutoTuner.tuneProfile(entity, quickMode = quickMode)
+                }
+            } ?: error("Profile $targetId does not support ByeDPI")
+            val arr = JSONArray()
+            report.benchmarks.forEach { b ->
+                arr.put(
+                    JSONObject()
+                        .put("modeOrPresetId", b.modeOrPresetId)
+                        .put("available", b.available)
+                        .put("latencyMs", b.latencyMs)
+                        .put("speedBps", b.speedBps)
+                        .put("bytesTransferred", b.bytesTransferred)
+                        .put("error", b.error ?: JSONObject.NULL)
+                )
+            }
+            return JSONObject()
+                .put("profileId", report.profileId)
+                .put("profileName", report.profileName)
+                .put("chosenModeOrPresetId", report.decision.chosenModeOrPresetId)
+                .put("chosenLatencyMs", report.decision.chosenLatencyMs)
+                .put("chosenSpeedBps", report.decision.chosenSpeedBps)
+                .put("workingCandidates", report.decision.workingCandidates)
+                .put("candidatesTested", report.decision.candidatesTested)
+                .put("benchmarks", arr)
+                .put("summaryText", ByeDpiAutoTuner.formatReportSummary(report))
+        }
+
+        override fun runGroupQualityCheck(groupId: Long?, profileId: Long?, measureSpeed: Boolean): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            if (profileId != null) {
+                val entity = ProfileManager.getProfile(profileId) ?: error("Profile not found: $profileId")
+                val urlRes = runUrlTest(entity.id)
+                var speedBps = 0L
+                if (measureSpeed && urlRes.optBoolean("available", false)) {
+                    val bench = synchronized(probeLock) {
+                        runBlocking(Dispatchers.IO) {
+                            SpeedTestInstance(entity).measure()
+                        }
+                    }
+                    speedBps = bench?.bytesPerSecond ?: 0L
+                }
+                if (speedBps > 0L) {
+                    ProfileQualityStore.recordBandwidth(entity.id, speedBps, 0L, 0L, 0L)
+                }
+                return urlRes.put("speedBps", speedBps)
+            }
+            if (groupId != null) {
+                ProfileQualityBackgroundManager.startExplicitGroupCheck(ctx, groupId)
+                return JSONObject().put("started", true).put("groupId", groupId)
+            }
+            ProfileQualityBackgroundManager.triggerAllDueNow(ctx, force = true)
+            return JSONObject().put("started", true).put("scope", "all_due")
+        }
+
+        override fun configureAutoFailover(enabled: Boolean?, profileIds: List<Long>?, useRecommendedOrder: Boolean): JSONObject {
+            enabled?.let { TvAutoFailoverPreferences.enabled = it }
+            if (useRecommendedOrder) {
+                val all = SagerDatabase.proxyDao.getAll()
+                val recommended = ProfileQualityStore.sortEntities(all).map { it.id }
+                TvAutoFailoverPreferences.fallbackOrder = recommended
+            } else if (profileIds != null) {
+                TvAutoFailoverPreferences.fallbackOrder = profileIds
+            }
+            return JSONObject()
+                .put("autoFailoverEnabled", TvAutoFailoverPreferences.enabled)
+                .put("autoFailoverOrder", JSONArray(TvAutoFailoverPreferences.fallbackOrder))
+        }
+
+        override fun configureTvOverlay(mode: String?, testBanner: Boolean): JSONObject {
+            val ctx = appContext ?: error("App context unavailable")
+            if (!mode.isNullOrBlank()) {
+                TvOverlayPreferences.mode = TvOverlayMode.fromId(mode)
+            }
+            if (testBanner) {
+                TvStatusOverlayManager.showTestOverlay(ctx)
+            }
+            return JSONObject()
+                .put("mode", TvOverlayPreferences.mode.id)
+                .put("canDrawSystemOverlays", TvOverlayPreferences.canDrawSystemOverlays(ctx))
+                .put("testBannerTriggered", testBanner)
+        }
+
+        override fun updateRuntimeSettings(settings: JSONObject): JSONObject {
+            if (settings.has("log_level")) {
+                DataStore.logLevel = settings.getInt("log_level").coerceIn(0, 4)
+            }
+            if (settings.has("enable_fake_dns")) {
+                DataStore.enableFakeDns = settings.getBoolean("enable_fake_dns")
+            }
+            if (settings.has("allow_lan_access")) {
+                DataStore.allowAccess = settings.getBoolean("allow_lan_access")
+            }
+            if (settings.has("bypass_lan")) {
+                DataStore.bypassLan = settings.getBoolean("bypass_lan")
+            }
+            if (settings.has("mtu")) {
+                DataStore.mtu = settings.getInt("mtu").coerceIn(1280, 9000)
+            }
+            if (settings.has("ipv6_mode")) {
+                DataStore.ipv6Mode = settings.getInt("ipv6_mode").coerceIn(0, 3)
+            }
+            if (settings.has("enable_dns_routing")) {
+                DataStore.enableDnsRouting = settings.getBoolean("enable_dns_routing")
+            }
+            val reload = settings.optBoolean("reload", false) && DataStore.serviceState.started
+            if (reload) {
+                SagerNet.reloadService()
+            }
+            return JSONObject()
+                .put("logLevel", DataStore.logLevel)
+                .put("enableFakeDns", DataStore.enableFakeDns)
+                .put("allowLanAccess", DataStore.allowAccess)
+                .put("bypassLan", DataStore.bypassLan)
+                .put("mtu", DataStore.mtu)
+                .put("ipv6Mode", DataStore.ipv6Mode)
+                .put("enableDnsRouting", DataStore.enableDnsRouting)
+                .put("reloaded", reload)
+        }
+
+        override fun manageProfile(action: String, args: JSONObject): JSONObject {
+            return when (action) {
+                "import_link" -> {
+                    val link = args.optString("link", "").trim()
+                    require(link.isNotBlank()) { "link is required" }
+                    val targetGroup = args.optLong("group_id", -1L).takeIf { it > 0 }
+                        ?: DataStore.selectedGroupForImport()
+                    val createdIds = JSONArray()
+                    runBlocking(Dispatchers.IO) {
+                        val beans = runCatching { parseProxies(link) }.getOrNull().orEmpty()
+                        require(beans.isNotEmpty()) { "Unable to parse profile link" }
+                        beans.forEach { bean ->
+                            val created = ProfileManager.createProfile(targetGroup, bean)
+                            createdIds.put(created.id)
+                        }
+                    }
+                    JSONObject().put("importedCount", createdIds.length()).put("profileIds", createdIds).put("groupId", targetGroup)
+                }
+                "rename" -> {
+                    val pid = args.optLong("profile_id", -1L)
+                    val name = args.optString("name", "").trim()
+                    require(pid > 0 && name.isNotBlank()) { "profile_id and name are required" }
+                    val entity = ProfileManager.getProfile(pid) ?: error("Profile not found: $pid")
+                    val bean = entity.requireBean()
+                    bean.name = name
+                    runBlocking(Dispatchers.IO) {
+                        ProfileManager.updateProfile(entity)
+                    }
+                    JSONObject().put("profileId", entity.id).put("name", entity.displayName())
+                }
+                "delete" -> {
+                    val pid = args.optLong("profile_id", -1L)
+                    require(pid > 0) { "profile_id is required" }
+                    val entity = ProfileManager.getProfile(pid) ?: error("Profile not found: $pid")
+                    require(!(DataStore.serviceState.started && DataStore.currentProfile == pid)) {
+                        "Stop VPN before deleting active profile"
+                    }
+                    runBlocking(Dispatchers.IO) {
+                        ProfileManager.deleteProfile(entity.groupId, entity.id)
+                    }
+                    JSONObject().put("deletedProfileId", pid)
+                }
+                "clear_errors" -> {
+                    val pid = args.optLong("profile_id", -1L).takeIf { it > 0 }
+                    runBlocking(Dispatchers.IO) {
+                        if (pid != null) {
+                            val entity = ProfileManager.getProfile(pid) ?: error("Profile not found: $pid")
+                            if (entity.error != null || entity.status == 2) {
+                                entity.error = null
+                                if (entity.status == 2) entity.status = 0
+                                ProfileManager.updateProfile(entity)
+                            }
+                            if (ConnectionDiagnosticJournal.read(pid) != null) {
+                                ConnectionDiagnosticJournal.clear()
+                            }
+                        } else {
+                            ConnectionDiagnosticJournal.clear()
+                            SagerDatabase.proxyDao.getAll().forEach { entity ->
+                                if (entity.error != null || entity.status == 2) {
+                                    entity.error = null
+                                    if (entity.status == 2) entity.status = 0
+                                    ProfileManager.updateProfile(entity)
+                                }
+                            }
+                        }
+                    }
+                    JSONObject().put("cleared", true).put("profileId", pid ?: JSONObject.NULL)
+                }
+                else -> error("Unsupported action: $action")
+            }
         }
 
         private fun sanitizedProfile(entity: io.nekohasekai.sagernet.database.ProxyEntity): JSONObject {

@@ -32,7 +32,8 @@
     "GROUP_ACTIONS": "Меню действий группы",
     "GROUP_SORT": "Сортировка профилей группы",
     "GROUP_DELETE": "Подтверждение удаления группы",
-    "LAN_PROXY": "Адрес прокси в локальной сети"
+    "LAN_PROXY": "Адрес прокси в локальной сети",
+    "BYEDPI_STANDALONE": "Автономный ByeDPI (локальный обход без VPN)"
   },
   "edges": [
     {
@@ -128,6 +129,12 @@
       "from": "TV",
       "to": "HOME",
       "action": "HOME",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
+      "to": "BYEDPI_STANDALONE",
+      "action": "BYEDPI_STANDALONE",
       "confirm": 1
     },
     {
@@ -317,6 +324,7 @@
       "UPDATE",
       "SUBSCRIPTION_DIAGNOSTICS",
       "HOME",
+      "BYEDPI_STANDALONE",
       "MORE",
       "RESTART_APP",
       "CLOSE_APP"

@@ -14,7 +14,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     //////// End of VMess & VLESS ////////
 
-    // "V2Ray Transport" tcp/http/ws/quic/grpc/httpupgrade
+    // "V2Ray Transport" tcp/http/ws/quic/grpc/httpupgrade/xhttp
     public String type;
 
     public String host;
@@ -112,7 +112,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(4);
+        output.writeInt(5);
         super.serialize(output);
         output.writeString(uuid);
         output.writeString(encryption);
@@ -137,6 +137,13 @@ public abstract class StandardV2RayBean extends AbstractBean {
             case "httpupgrade": {
                 output.writeString(host);
                 output.writeString(path);
+                break;
+            }
+            case "xhttp":
+            case "splithttp": {
+                output.writeString(host);
+                output.writeString(path);
+                output.writeString(earlyDataHeaderName); // stores xhttp mode
                 break;
             }
             case "grpc": {
@@ -194,6 +201,15 @@ public abstract class StandardV2RayBean extends AbstractBean {
             case "httpupgrade": {
                 host = input.readString();
                 path = input.readString();
+                break;
+            }
+            case "xhttp":
+            case "splithttp": {
+                if (version >= 5) {
+                    host = input.readString();
+                    path = input.readString();
+                    earlyDataHeaderName = input.readString();
+                }
                 break;
             }
             case "grpc": {

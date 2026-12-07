@@ -49,4 +49,6 @@
     <string name="byedpi_create_standalone">Создать локальный профиль ByeDPI (без VPN)</string>
     <string name="byedpi_standalone_created">Локальный профиль ByeDPI готов: %1$s</string>
     <string name="byedpi_bg_progress">ByeDPI: %1$d / %2$d</string>
+    <string name="byedpi_standalone_tile_title">ByeDPI без VPN</string>
+    <string name="byedpi_standalone_tile_hint">Создать/выбрать локальный профиль обхода DPI (без VPN)</string>
 </resources>

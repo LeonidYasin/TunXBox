@@ -177,7 +177,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
                 path.preference.isVisible = true
             }
 
-            "httpupgrade" -> {
+            "httpupgrade", "xhttp", "splithttp" -> {
                 host.preference.setTitle(R.string.http_upgrade_host)
                 path.preference.setTitle(R.string.http_upgrade_path)
                 host.preference.isVisible = true

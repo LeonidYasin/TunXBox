@@ -1328,4 +1328,65 @@ class LaunchRegressionTest {
         }
     }
 
+    @Test
+    fun `byedpi dialog works under Theme Leanback and standalone config avoids fakeip loop`() {
+        kotlinx.coroutines.runBlocking {
+            val group = io.nekohasekai.sagernet.database.GroupManager.createGroup(
+                io.nekohasekai.sagernet.database.ProxyGroup().apply { name = "ByeDpiUiTest" },
+            )
+            val vlessBean = io.nekohasekai.sagernet.fmt.v2ray.VMessBean().apply {
+                alterId = -1
+                name = "VlessNode"
+                serverAddress = "vpn.example.org"
+                serverPort = 443
+                uuid = "11111111-1111-1111-1111-111111111111"
+                security = "tls"
+                realityPubKey = "pub"
+            }
+            val entity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, vlessBean)
+            io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.setMode(entity.id, "tls_split")
+
+            val vpnWithByeDpi = io.nekohasekai.sagernet.fmt.buildConfig(entity, forTest = false)
+            val vpnJson = org.json.JSONObject(vpnWithByeDpi.config)
+            val outbounds = vpnJson.getJSONArray("outbounds")
+            var foundDomainResolver = false
+            for (i in 0 until outbounds.length()) {
+                val ob = outbounds.getJSONObject(i)
+                if (ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_PROXY) {
+                    foundDomainResolver = ob.optJSONObject("domain_resolver")?.optString("server") == "dns-direct"
+                }
+            }
+            assertTrue("ByeDPI detour outbound must resolve server via dns-direct", foundDomainResolver)
+
+            val standalone = io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.ensureStandaloneProfile(group.id)
+            io.nekohasekai.sagernet.database.DataStore.enableFakeDns = true
+            val standaloneCfg = io.nekohasekai.sagernet.fmt.buildConfig(standalone, forTest = false)
+            val standaloneJson = org.json.JSONObject(standaloneCfg.config)
+            assertFalse("Standalone ByeDPI must disable FakeIP", standaloneJson.getJSONObject("dns").has("fakeip"))
+            assertEquals("dns-direct", standaloneJson.getJSONObject("dns").optString("final"))
+            val rules = standaloneJson.getJSONObject("route").getJSONArray("rules")
+            assertTrue((0 until rules.length()).any { idx ->
+                val r = rules.getJSONObject(idx)
+                r.optString("action") == "resolve" && r.optString("server") == "dns-direct"
+            })
+
+            val controller = Robolectric.buildActivity(MainActivityTv::class.java).setup().visible()
+            try {
+                val activity = controller.get()
+                activity.supportFragmentManager.executePendingTransactions()
+                shadowOf(Looper.getMainLooper()).idle()
+                io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.openProfileByeDpiDialog(
+                    activity = activity,
+                    entity = entity,
+                    isActiveProfile = false,
+                ) {}
+                shadowOf(Looper.getMainLooper()).idle()
+                val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+                assertTrue(dialog.isShowing)
+            } finally {
+                controller.pause().stop().destroy()
+            }
+        }
+    }
+
 }

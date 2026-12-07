@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **921**.
+Всего tracked файлов: **925**.
 
 | Раздел | Файлов |
 |---|---|
@@ -140,7 +140,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ToolsFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/VpnRequestActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/WebviewFragment.kt` | 1 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 16 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 17 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 41 |
@@ -212,7 +212,7 @@
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
 | `app/src/test` | 42 |
-| `buildScript` | 52 |
+| `buildScript` | 55 |
 | `buildSrc` | 2 |
 | `docs` | 49 |
 | `fastlane` | 8 |
@@ -814,6 +814,7 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPresentation.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticPresentation.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServer.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticShareServer.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticUiBridge.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticUiBridge.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ExtendedConnectionDiagnostics.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ExtendedConnectionDiagnostics.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/RemoteDiagnosticServerFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/RemoteDiagnosticServerFragment.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidence.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidence.kt)
@@ -1527,6 +1528,7 @@
 - [`buildScript/lib/byedpi.sh`](../../buildScript/lib/byedpi.sh)
 - [`buildScript/lib/core.sh`](../../buildScript/lib/core.sh)
 - [`buildScript/lib/core/apply_reality_hybrid.py`](../../buildScript/lib/core/apply_reality_hybrid.py)
+- [`buildScript/lib/core/apply_xhttp_transport.py`](../../buildScript/lib/core/apply_xhttp_transport.py)
 - [`buildScript/lib/core/build.sh`](../../buildScript/lib/core/build.sh)
 - [`buildScript/lib/core/build_verified.py`](../../buildScript/lib/core/build_verified.py)
 - [`buildScript/lib/core/get_source.sh`](../../buildScript/lib/core/get_source.sh)
@@ -1534,6 +1536,8 @@
 - [`buildScript/lib/core/init.sh`](../../buildScript/lib/core/init.sh)
 - [`buildScript/lib/core/reality-hybrid.json`](../../buildScript/lib/core/reality-hybrid.json)
 - [`buildScript/lib/core/reality-hybrid.patch`](../../buildScript/lib/core/reality-hybrid.patch)
+- [`buildScript/lib/core/xhttp-transport.json`](../../buildScript/lib/core/xhttp-transport.json)
+- [`buildScript/lib/core/xhttp-transport.patch`](../../buildScript/lib/core/xhttp-transport.patch)
 - [`buildScript/lib/dashboard.sh`](../../buildScript/lib/dashboard.sh)
 - [`buildScript/nkmr`](../../buildScript/nkmr)
 - [`buildScript/package_preview_apks.py`](../../buildScript/package_preview_apks.py)

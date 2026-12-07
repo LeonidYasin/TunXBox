@@ -118,12 +118,17 @@ fun parseV2Ray(link: String): StandardV2RayBean {
                 }
             }
 
-            "httpupgrade" -> {
+            "httpupgrade", "xhttp", "splithttp" -> {
                 url.queryParameter("path")?.let {
                     bean.path = it
                 }
                 url.queryParameter("host")?.let {
                     bean.host = it
+                }
+                if (protocol == "xhttp" || protocol == "splithttp") {
+                    url.queryParameter("mode")?.let {
+                        bean.earlyDataHeaderName = it
+                    }
                 }
             }
         }
@@ -219,12 +224,17 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
             }
         }
 
-        "httpupgrade" -> {
+        "httpupgrade", "xhttp", "splithttp" -> {
             url.queryParameter("host")?.let {
                 host = it
             }
             url.queryParameter("path")?.let {
                 path = it
+            }
+            if (type == "xhttp" || type == "splithttp") {
+                url.queryParameter("mode")?.let {
+                    earlyDataHeaderName = it
+                }
             }
         }
     }
@@ -448,7 +458,7 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
 
     when (type) {
         "tcp" -> {}
-        "ws", "http", "httpupgrade" -> {
+        "ws", "http", "httpupgrade", "xhttp", "splithttp" -> {
             if (host.isNotBlank()) {
                 builder.addQueryParameter("host", host)
             }
@@ -462,6 +472,8 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
                         builder.addQueryParameter("eh", earlyDataHeaderName)
                     }
                 }
+            } else if ((type == "xhttp" || type == "splithttp") && earlyDataHeaderName.isNotBlank()) {
+                builder.addQueryParameter("mode", earlyDataHeaderName)
             } else if (type == "http" && !isTLS()) {
                 builder.setQueryParameter("type", "tcp")
                 builder.addQueryParameter("headerType", "http")
@@ -583,6 +595,15 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
                 type = "httpupgrade"
                 host = bean.host
                 path = bean.path
+            }
+        }
+
+        "xhttp", "splithttp" -> {
+            return V2RayTransportOptions_XHTTPOptions().apply {
+                type = "xhttp"
+                host = bean.host
+                path = bean.path
+                mode = bean.earlyDataHeaderName.takeIf { it.isNotBlank() } ?: "auto"
             }
         }
     }

@@ -36,6 +36,7 @@ abstract class BoxInstance(
     val externalInstances = hashMapOf<Int, AbstractInstance>()
     open lateinit var processes: GuardedProcessPool
     private var cacheFiles = ArrayList<File>()
+    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
     private val tempFileSeq = java.util.concurrent.atomic.AtomicLong(0)
     private fun nextTempSuffix(): String = "${SystemClock.elapsedRealtime()}_${tempFileSeq.incrementAndGet()}"
     fun isInitialized(): Boolean {
@@ -232,18 +233,24 @@ abstract class BoxInstance(
 
     @Suppress("EXPERIMENTAL_API_USAGE")
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+
         for (instance in externalInstances.values) {
             runCatching {
                 instance.close()
             }
         }
 
-        cacheFiles.removeAll { it.delete(); true }
+        synchronized(cacheFiles) {
+            cacheFiles.removeAll { it.delete(); true }
+        }
 
-        if (::processes.isInitialized) processes.close(GlobalScope + Dispatchers.IO)
+        if (::processes.isInitialized) {
+            runCatching { processes.close(GlobalScope + Dispatchers.IO) }
+        }
 
         if (::box.isInitialized) {
-            box.close()
+            runCatching { box.close() }
         }
     }
 

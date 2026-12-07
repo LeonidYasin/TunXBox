@@ -27,7 +27,9 @@ class ByeDpiPresetsAndTunerTest {
             assertTrue(preset.shortLabel.isNotBlank())
             assertTrue(preset.args.isNotEmpty())
         }
+        assertEquals(ByeDpiPresets.DEFAULT_STANDALONE_PRESET_ID, "tls_split")
         assertNotNull(ByeDpiPresets.findPreset(ByeDpiPresets.DEFAULT_STANDALONE_PRESET_ID))
+        assertNotNull(ByeDpiPresets.findPreset("tlsrec_multisplit"))
     }
 
     @Test

@@ -1,0 +1,30 @@
+{
+  "sourceCommit": "aed32ee3066cdbc7d471e3e0415c5134088962df",
+  "files": [
+    {
+      "path": "constant/v2ray.go",
+      "beforeSha256": "fe8b620c3dddef1739b07ad5c8494a239dfb0f0ad9269a2c2f5950a060f1dd24",
+      "afterSha256": "8574def0a4da9280042a1677ce61628867cdf6d15c89634da400d5cadddd4c68"
+    },
+    {
+      "path": "option/v2ray_transport.go",
+      "beforeSha256": "b21a197c27195d7b35ce746751905d2e054fdfc668ec66052f7efd4714538d0e",
+      "afterSha256": "102274da5c0f47ae00de695ceab323bc51200fcdca1afbb0d2b953294b774ddd"
+    },
+    {
+      "path": "transport/v2ray/transport.go",
+      "beforeSha256": "3ff90cfde30a7b25db84174f61715c54b1a6f1242ac823469e877c655a971189",
+      "afterSha256": "076c42d8798a9aee7624db83e5f21ce3c8da7546331dbffd2f86c16db8c42998"
+    },
+    {
+      "path": "transport/v2rayxhttp/client.go",
+      "beforeSha256": null,
+      "afterSha256": "2a484824407ed414a697717ac6d7081b11f28660bcd39b5b3ead613ef703925a"
+    },
+    {
+      "path": "transport/v2rayxhttp/client_test.go",
+      "beforeSha256": null,
+      "afterSha256": "47987a6f4647d3242044a0796c2d96644b7259daf02665223bd6e507cd06e206"
+    }
+  ]
+}

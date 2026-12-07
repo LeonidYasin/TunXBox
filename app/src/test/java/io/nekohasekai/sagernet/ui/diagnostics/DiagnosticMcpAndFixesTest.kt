@@ -4,6 +4,7 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.fmt.hysteria.hopPortsToSingboxList
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.fmt.v2ray.parseV2Ray
+import io.nekohasekai.sagernet.fmt.v2ray.toUriVMessVLESSTrojan
 import io.nekohasekai.sagernet.group.RawUpdater
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ui.StartupApplicationShadow
@@ -61,6 +62,50 @@ class DiagnosticMcpAndFixesTest {
         override fun updateSubscription(groupId: Long): JSONObject {
             actions += "sub:$groupId"
             return JSONObject().put("groupId", groupId).put("updated", true)
+        }
+        override fun getUiState() = JSONObject().put("uiMode", "tv").put("foregroundAvailable", true)
+        override fun captureUiScreenshot() = JSONObject()
+            .put("width", 1280)
+            .put("height", 720)
+            .put("mimeType", "image/png")
+            .put("_mcp_image_base64", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+        override fun getByeDpiStatus() = JSONObject().put("defaultStandalonePresetId", "tls_split")
+        override fun getProfileDetails(profileId: Long) = JSONObject().put("id", profileId).put("configCompatible", true)
+        override fun performUiAction(action: String, arg: String?, index: Int): JSONObject {
+            actions += "ui:$action:${arg.orEmpty()}:$index"
+            return JSONObject().put("action", action).put("accepted", true)
+        }
+        override fun createByeDpiStandalone(groupId: Long?, presetId: String?, select: Boolean, connect: Boolean): JSONObject {
+            actions += "byedpi_standalone:$groupId:$presetId:$select:$connect"
+            return JSONObject().put("profileId", 99L)
+        }
+        override fun configureProfileByeDpi(profileId: Long, mode: String, reload: Boolean): JSONObject {
+            actions += "byedpi_cfg:$profileId:$mode:$reload"
+            return JSONObject().put("profileId", profileId).put("mode", mode)
+        }
+        override fun tuneByeDpiProfile(profileId: Long?, groupId: Long?, quickMode: Boolean): JSONObject {
+            actions += "byedpi_tune:$profileId:$groupId:$quickMode"
+            return JSONObject().put("chosenModeOrPresetId", "tls_split")
+        }
+        override fun runGroupQualityCheck(groupId: Long?, profileId: Long?, measureSpeed: Boolean): JSONObject {
+            actions += "quality:$groupId:$profileId:$measureSpeed"
+            return JSONObject().put("started", true)
+        }
+        override fun configureAutoFailover(enabled: Boolean?, profileIds: List<Long>?, useRecommendedOrder: Boolean): JSONObject {
+            actions += "failover:$enabled:$useRecommendedOrder"
+            return JSONObject().put("autoFailoverEnabled", enabled ?: false)
+        }
+        override fun configureTvOverlay(mode: String?, testBanner: Boolean): JSONObject {
+            actions += "overlay:$mode:$testBanner"
+            return JSONObject().put("mode", mode ?: "off")
+        }
+        override fun updateRuntimeSettings(settings: JSONObject): JSONObject {
+            actions += "settings:${settings.optInt("log_level", -1)}"
+            return JSONObject().put("logLevel", settings.optInt("log_level", 0))
+        }
+        override fun manageProfile(action: String, args: JSONObject): JSONObject {
+            actions += "manage:$action"
+            return JSONObject().put("action", action)
         }
     }
 
@@ -128,7 +173,18 @@ class DiagnosticMcpAndFixesTest {
             """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""", backend
         ) { "" }
         val readOnlyTools = JSONObject(readOnlyToolsResp.body).getJSONObject("result").getJSONArray("tools")
-        assertEquals(8, readOnlyTools.length())
+        assertEquals(12, readOnlyTools.length())
+
+        val screenshotResp = DiagnosticMcpProtocol.handle(
+            "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
+            """{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"capture_ui_screenshot","arguments":{}}}""", backend
+        ) { "" }
+        val screenshotContent = JSONObject(screenshotResp.body).getJSONObject("result").getJSONArray("content")
+        assertEquals(2, screenshotContent.length())
+        assertEquals("image", screenshotContent.getJSONObject(0).getString("type"))
+        assertEquals("image/png", screenshotContent.getJSONObject(0).getString("mimeType"))
+        assertEquals("text", screenshotContent.getJSONObject(1).getString("type"))
+        assertFalse(screenshotContent.getJSONObject(1).getString("text").contains("_mcp_image_base64"))
 
         // Control tool returns MCP tool error when allowRemoteControl == false
         val deniedCall = DiagnosticMcpProtocol.handle(
@@ -138,14 +194,14 @@ class DiagnosticMcpAndFixesTest {
         assertTrue(JSONObject(deniedCall.body).getJSONObject("result").getBoolean("isError"))
         assertTrue(backend.actions.isEmpty())
 
-        // All 11 tools exposed and control allowed when enabled
+        // All 24 tools exposed and control allowed when enabled
         backend.remoteControl = true
         val fullToolsResp = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
             """{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{}}""", backend
         ) { "" }
         val fullTools = JSONObject(fullToolsResp.body).getJSONObject("result").getJSONArray("tools")
-        assertEquals(11, fullTools.length())
+        assertEquals(24, fullTools.length())
 
         val okCall = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
@@ -153,6 +209,13 @@ class DiagnosticMcpAndFixesTest {
         ) { "" }
         assertEquals(listOf("vpn:reload"), backend.actions)
         assertFalse(JSONObject(okCall.body).getJSONObject("result").getBoolean("isError"))
+
+        val byedpiCall = DiagnosticMcpProtocol.handle(
+            "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
+            """{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"create_byedpi_standalone","arguments":{"preset_id":"tls_split","connect":true}}}""", backend
+        ) { "" }
+        assertFalse(JSONObject(byedpiCall.body).getJSONObject("result").getBoolean("isError"))
+        assertTrue(backend.actions.last().startsWith("byedpi_standalone:"))
     }
 
     @Test
@@ -188,6 +251,17 @@ class DiagnosticMcpAndFixesTest {
         )
         assertEquals(1, parsed.packetEncoding)
         assertNull(parsed.wsMaxEarlyData)
+
+        val xhttpParsed = parseV2Ray(
+            "vless://123e4567-e89b-12d3-a456-426614174000@cdn.example.com:443?type=xhttp&host=cdn.example.com&path=/xhttp&mode=stream-up&security=reality&pbk=pubKey#xhttpNode"
+        )
+        assertEquals("xhttp", xhttpParsed.type)
+        assertEquals("cdn.example.com", xhttpParsed.host)
+        assertEquals("/xhttp", xhttpParsed.path)
+        assertEquals("stream-up", xhttpParsed.earlyDataHeaderName)
+        assertTrue(parseV2Ray(xhttpParsed.toUriVMessVLESSTrojan(false)).let {
+            it.type == "xhttp" && it.host == "cdn.example.com" && it.path == "/xhttp" && it.earlyDataHeaderName == "stream-up"
+        })
 
         assertEquals(listOf("443:443", "1000:2000", "8443:8443"), hopPortsToSingboxList("443,1000-2000,8443"))
     }

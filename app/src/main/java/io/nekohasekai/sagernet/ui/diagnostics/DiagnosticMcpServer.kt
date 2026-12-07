@@ -23,10 +23,21 @@ class DiagnosticMcpServer private constructor(
     val boundPort: Int get() = listeningPort
 
     init {
-        start(15_000, true)
+        start(60_000, true)
     }
 
     override fun serve(session: IHTTPSession): Response {
+        return try {
+            serveInternal(session)
+        } catch (t: Throwable) {
+            jsonResponse(
+                500,
+                JSONObject().put("error", DiagnosticLogRedactor.redactLine(t.message ?: t.javaClass.simpleName)).toString()
+            )
+        }
+    }
+
+    private fun serveInternal(session: IHTTPSession): Response {
         requestCounter.incrementAndGet()
         if (session.headers["transfer-encoding"] != null) {
             return jsonResponse(400, JSONObject().put("error", "Chunked transfer-encoding not supported").toString())
