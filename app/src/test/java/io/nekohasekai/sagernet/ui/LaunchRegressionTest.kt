@@ -6,7 +6,9 @@ import android.os.Looper
 import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.fmt.v2ray.parseDuckSoft
 import io.nekohasekai.sagernet.ktx.isPreview
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import io.nekohasekai.sagernet.ui.tv.MainBrowseFragment
 import io.nekohasekai.sagernet.ui.tv.TvUiPreferences
 import org.junit.Assert.*
@@ -1266,9 +1268,12 @@ class LaunchRegressionTest {
             assertEquals("dns-direct", standaloneProxy.optJSONObject("domain_resolver")?.optString("server"))
             assertFalse(standaloneRoot.getJSONObject("route").optBoolean("auto_detect_interface", true))
 
-            val xhttpExtraBean = io.nekohasekai.sagernet.fmt.v2ray.parseV2Ray(
-                "vless://11111111-1111-1111-1111-111111111111@example.com:443?type=xhttp&security=reality&path=%2Fxhttp&extra=%7B%22mode%22%3A%22stream-one%22%7D#XhttpExtra",
-            )
+            val xhttpExtraBean = io.nekohasekai.sagernet.fmt.v2ray.VMessBean().apply {
+                alterId = -1
+                parseDuckSoft(
+                    "https://11111111-1111-1111-1111-111111111111@example.com:443?type=xhttp&security=reality&path=%2Fxhttp&extra=%7B%22mode%22%3A%22stream-one%22%7D#XhttpExtra".toHttpUrl(),
+                )
+            }
             assertEquals("xhttp", xhttpExtraBean.type)
             assertEquals("/xhttp", xhttpExtraBean.path)
             assertEquals("stream-one", xhttpExtraBean.earlyDataHeaderName)
