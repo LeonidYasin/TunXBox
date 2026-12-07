@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""
+TunXBox LAN CLI client.
+Usage:
+  python3 scripts/tunxbox-cli status
+  python3 scripts/tunxbox-cli "byedpi probe --preset tls_split"
+  python3 scripts/tunxbox-cli --file check.txb
+  python3 scripts/tunxbox-cli --apk path/to/update.apk
+  python3 scripts/tunxbox-cli --events-follow
+  python3 scripts/tunxbox-cli                # interactive shell
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.request
+
+
+def load_defaults():
+    url = os.environ.get("TUNXBOX_URL", "").strip()
+    token = os.environ.get("TUNXBOX_TOKEN", "").strip()
+    if not url or not token:
+        mcp_cfg = os.path.expanduser("~/.gemini/config/mcp_config.json")
+        if os.path.isfile(mcp_cfg):
+            try:
+                srv = json.load(open(mcp_cfg))["mcpServers"]["tunxbox-tv"]
+                if not url:
+                    raw_url = srv.get("serverUrl") or srv.get("url") or ""
+                    url = raw_url.removesuffix("/mcp").rstrip("/")
+                if not token:
+                    auth = srv.get("headers", {}).get("Authorization", "")
+                    if auth.lower().startswith("bearer "):
+                        token = auth[7:].strip()
+            except Exception:
+                pass
+    return url or "http://192.168.0.60:8766", token
+
+
+def http_json(base_url, token, path, payload=None, timeout=60):
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Authorization": f"Bearer {token}"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(f"{base_url.rstrip('/')}{path}", data=data, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def upload_apk_raw(base_url, token, apk_path, install=True):
+    raw = open(apk_path, "rb").read()
+    sha = hashlib.sha256(raw).hexdigest()
+    name = os.path.basename(apk_path)
+    qs = f"file_name={urllib.request.quote(name)}&sha256={sha}&install={'true' if install else 'false'}"
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/api/v1/update/apk?{qs}",
+        data=raw,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/vnd.android.package-archive",
+            "Content-Length": str(len(raw)),
+        },
+    )
+    t0 = time.time()
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        res = json.loads(resp.read().decode("utf-8"))
+    elapsed = time.time() - t0
+    mbps = (len(raw) * 8 / 1_000_000) / max(elapsed, 0.001)
+    print(f"Uploaded {len(raw)} bytes in {elapsed:.2f}s ({mbps:.2f} Mbps)")
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
+def follow_events(base_url, token):
+    last_at = 0
+    while True:
+        try:
+            res = http_json(base_url, token, "/api/v1/cli", {"command": f"events 100 {last_at}"})
+            for item in res.get("results", []):
+                ev_arr = item.get("data", {}).get("events", [])
+                for ev in ev_arr:
+                    at = int(ev.get("at", 0))
+                    if at > last_at:
+                        last_at = at
+                    print(f"[{ev.get('process','?')}] {ev.get('stage')}:{ev.get('code')} p={ev.get('profileId',0)} {ev.get('detail','')}")
+        except KeyboardInterrupt:
+            return
+        except Exception as e:
+            print(f"[poll err] {e}", file=sys.stderr)
+        time.sleep(1.0)
+
+
+def main():
+    def_url, def_tok = load_defaults()
+    p = argparse.ArgumentParser(description="TunXBox LAN CLI client")
+    p.add_argument("--url", default=def_url, help="Base URL, e.g. http://192.168.0.60:8766")
+    p.add_argument("--token", default=def_tok, help="Bearer token")
+    p.add_argument("--file", help="Run a multi-line script file")
+    p.add_argument("--stop-on-error", action="store_true")
+    p.add_argument("--apk", help="Stream a signed APK directly via POST /api/v1/update/apk")
+    p.add_argument("--events-follow", action="store_true", help="Stream live TV/VPN events")
+    p.add_argument("--json", action="store_true", help="Print raw JSON result")
+    p.add_argument("command", nargs="*", help="CLI command tokens")
+    args = p.parse_args()
+
+    if not args.token:
+        print("Error: Bearer token required (--token or TUNXBOX_TOKEN)", file=sys.stderr)
+        sys.exit(2)
+
+    if args.apk:
+        upload_apk_raw(args.url, args.token, args.apk)
+        return
+
+    if args.events_follow:
+        follow_events(args.url, args.token)
+        return
+
+    if args.file:
+        script = open(args.file, "r", encoding="utf-8").read()
+        res = http_json(args.url, args.token, "/api/v1/cli", {"script": script, "stop_on_error": args.stop_on_error})
+        print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else res.get("output", ""))
+        sys.exit(res.get("exitCode", 0))
+
+    if args.command:
+        cmd = " ".join(args.command)
+        res = http_json(args.url, args.token, "/api/v1/cli", {"command": cmd, "stop_on_error": args.stop_on_error})
+        print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else res.get("output", ""))
+        sys.exit(res.get("exitCode", 0))
+
+    print(f"Connected to {args.url} (type 'help' or 'exit')")
+    while True:
+        try:
+            line = input("tunxbox> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if not line:
+            continue
+        if line in ("exit", "quit"):
+            break
+        try:
+            res = http_json(args.url, args.token, "/api/v1/cli", {"command": line})
+            print(res.get("output", ""))
+        except Exception as e:
+            print(f"ERR: {e}")
+
+
+if __name__ == "__main__":
+    main()

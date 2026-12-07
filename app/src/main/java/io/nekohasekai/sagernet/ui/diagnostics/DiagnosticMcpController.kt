@@ -120,7 +120,7 @@ object DiagnosticMcpController {
             DiagnosticMcpServer.startWithPortFallback(
                 DiagnosticMcpPreferences.preferredPort,
                 token,
-                BackendImpl()
+                backend
             ).also {
                 server = it
                 DiagnosticTimeline.record("MCP_SERVER", "STARTED", detail = "port=${it.boundPort}", process = "ui")
@@ -137,6 +137,10 @@ object DiagnosticMcpController {
     }
 
     private fun service(): ISagerNetService? = synchronized(lock) { connection?.service }
+
+    private val backend = BackendImpl()
+
+    fun executeCli(args: JSONObject): JSONObject = DiagnosticCliEngine.execute(backend, args)
 
     private class BackendImpl : DiagnosticMcpProtocol.Backend {
         override fun isRemoteControlAllowed(): Boolean = DiagnosticMcpPreferences.allowRemoteControl
@@ -243,6 +247,22 @@ object DiagnosticMcpController {
                                 .put("source", "neko.log")
                                 .put("message", DiagnosticLogRedactor.redactLine(line)))
                         }
+                }
+            }
+            if (includeAll || normalized == "byedpi") {
+                DiagnosticTimeline.readByeDpiLogLines(maxLines).forEach { line ->
+                    out.put(JSONObject()
+                        .put("source", "byedpi")
+                        .put("message", line))
+                }
+            }
+            if (normalized == "events") {
+                val events = DiagnosticTimeline.readSince(0L, maxLines, null)
+                events.forEach { ev ->
+                    out.put(ev.toJson().put("source", "events").put(
+                        "message",
+                        "${ev.process}:${ev.stage}:${ev.code} p=${ev.profileId} ${ev.detail}".trim(),
+                    ))
                 }
             }
             if (includeAll || normalized == "timeline") {
@@ -864,6 +884,10 @@ object DiagnosticMcpController {
         override fun runDiagnosticSandbox(args: JSONObject): JSONObject {
             val ctx = appContext ?: error("App context unavailable")
             return DiagnosticSandboxRunner.execute(ctx, args, probeLock)
+        }
+
+        override fun runCli(args: JSONObject): JSONObject {
+            return DiagnosticCliEngine.execute(this, args)
         }
 
         private fun sanitizedProfile(entity: io.nekohasekai.sagernet.database.ProxyEntity): JSONObject {

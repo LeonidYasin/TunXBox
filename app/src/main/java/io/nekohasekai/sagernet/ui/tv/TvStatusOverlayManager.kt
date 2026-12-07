@@ -40,6 +40,12 @@ object TvStatusOverlayManager {
 
     fun showAppToast(context: Context, text: String) {
         if (text.isBlank()) return
+        io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.recordAsync(
+            stage = "UI_TOAST",
+            code = "SHOW",
+            detail = text,
+            process = "app",
+        )
         val appContext = context.applicationContext ?: context
         val durationMs = TvOverlayPreferences.durationMs
         mainHandler.post {

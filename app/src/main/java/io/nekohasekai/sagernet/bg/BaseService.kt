@@ -113,6 +113,13 @@ class BaseService {
             if (state == s && msg == null) return
             state = s
             DataStore.serviceState = s
+            io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.recordAsync(
+                stage = "VPN_STATE",
+                code = s.name,
+                profileId = DataStore.currentProfile.takeIf { it > 0L } ?: DataStore.selectedProxy,
+                detail = msg.orEmpty(),
+                process = "bg",
+            )
             binder.stateChanged(s, msg)
         }
     }

@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **934**.
+Всего tracked файлов: **940**.
 
 | Раздел | Файлов |
 |---|---|
@@ -140,7 +140,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ToolsFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/VpnRequestActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/WebviewFragment.kt` | 1 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 19 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 22 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 42 |
@@ -177,7 +177,7 @@
 | `app/src/main/res/drawable` | 125 |
 | `app/src/main/res/drawable-v26` | 3 |
 | `app/src/main/res/font` | 1 |
-| `app/src/main/res/layout` | 51 |
+| `app/src/main/res/layout` | 52 |
 | `app/src/main/res/menu` | 18 |
 | `app/src/main/res/mipmap-anydpi-v26` | 1 |
 | `app/src/main/res/mipmap-hdpi` | 2 |
@@ -211,7 +211,7 @@
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 43 |
+| `app/src/test` | 44 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
 | `docs` | 49 |
@@ -219,7 +219,7 @@
 | `fdroid` | 3 |
 | `gradle` | 2 |
 | `libcore` | 45 |
-| `scripts` | 1 |
+| `scripts` | 2 |
 | `website` | 50 |
 | `Корень` | 19 |
 
@@ -801,7 +801,9 @@
 
 ## app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics
 
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/CliConsoleActivity.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/CliConsoleActivity.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ConnectionDiagnostic.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ConnectionDiagnostic.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticCliEngine.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticCliEngine.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticDeadline.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticDeadline.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticDialog.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticDialog.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticFaultAttribution.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticFaultAttribution.kt)
@@ -818,6 +820,7 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticTimeline.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticUiBridge.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticUiBridge.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ExtendedConnectionDiagnostics.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/ExtendedConnectionDiagnostics.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/LanNanoHttpdSocket.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/LanNanoHttpdSocket.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/RemoteDiagnosticServerFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/RemoteDiagnosticServerFragment.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidence.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidence.kt)
 
@@ -1195,6 +1198,7 @@
 
 ## app/src/main/res/layout
 
+- [`app/src/main/res/layout/activity_cli_console.xml`](../../app/src/main/res/layout/activity_cli_console.xml)
 - [`app/src/main/res/layout/activity_main_tv.xml`](../../app/src/main/res/layout/activity_main_tv.xml)
 - [`app/src/main/res/layout/card_profile_tv.xml`](../../app/src/main/res/layout/card_profile_tv.xml)
 - [`app/src/main/res/layout/item_keyboard_key.xml`](../../app/src/main/res/layout/item_keyboard_key.xml)
@@ -1491,6 +1495,7 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/ReleaseUpdatePolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/ReleaseUpdatePolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/RemoteReadabilityTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/RemoteReadabilityTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/ConnectionDiagnosticTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/ConnectionDiagnosticTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticCliEngineTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticCliEngineTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticFaultAttributionTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticFaultAttributionTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpAndFixesTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpAndFixesTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpConfigHelperTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/DiagnosticMcpConfigHelperTest.kt)
@@ -1711,6 +1716,7 @@
 ## scripts
 
 - [`scripts/github_mcp_cli.py`](../../scripts/github_mcp_cli.py)
+- [`scripts/tunxbox-cli`](../../scripts/tunxbox-cli)
 
 ## website
 

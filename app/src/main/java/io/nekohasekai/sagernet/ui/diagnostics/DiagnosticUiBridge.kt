@@ -12,12 +12,19 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.Window
 import android.widget.Button
 import android.widget.ListView
 import android.widget.TextView
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.FragmentManager
+import java.util.WeakHashMap
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
@@ -46,32 +53,130 @@ object DiagnosticUiBridge {
 
     @Volatile
     private var topActivityRef: WeakReference<Activity>? = null
+    private val hookedActivities = WeakHashMap<Activity, Boolean>()
+
+    @Volatile
+    private var lastFocusKey: String? = null
 
     fun register(application: Application) {
         if (!registered.compareAndSet(false, true)) return
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
                 topActivityRef = WeakReference(activity)
+                installActivityTelemetry(activity)
+                DiagnosticTimeline.recordAsync("UI_ACTIVITY", "CREATED", detail = activity.javaClass.simpleName, process = "ui")
             }
 
             override fun onActivityStarted(activity: Activity) {
                 topActivityRef = WeakReference(activity)
+                installActivityTelemetry(activity)
             }
 
             override fun onActivityResumed(activity: Activity) {
                 topActivityRef = WeakReference(activity)
+                DiagnosticTimeline.recordAsync("UI_ACTIVITY", "RESUMED", detail = activity.javaClass.simpleName, process = "ui")
             }
 
-            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) {
+                DiagnosticTimeline.recordAsync("UI_ACTIVITY", "PAUSED", detail = activity.javaClass.simpleName, process = "ui")
+            }
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
             override fun onActivityDestroyed(activity: Activity) {
+                hookedActivities.remove(activity)
                 if (topActivityRef?.get() === activity) {
                     topActivityRef = null
                 }
             }
         })
+    }
+
+    private fun installActivityTelemetry(activity: Activity) {
+        if (hookedActivities.put(activity, true) != null) return
+        val actName = activity.javaClass.simpleName
+
+        val existingCallback = activity.window?.callback
+        if (existingCallback != null && existingCallback !is TelemetryWindowCallback) {
+            activity.window.callback = TelemetryWindowCallback(activity, existingCallback)
+        }
+
+        if (activity is FragmentActivity) {
+            activity.supportFragmentManager.registerFragmentLifecycleCallbacks(
+                object : FragmentManager.FragmentLifecycleCallbacks() {
+                    override fun onFragmentResumed(fm: FragmentManager, f: Fragment) {
+                        val stage = if (f is DialogFragment) "UI_DIALOG" else "UI_FRAGMENT"
+                        DiagnosticTimeline.recordAsync(stage, "SHOWN", detail = "$actName:${f.javaClass.simpleName}", process = "ui")
+                    }
+
+                    override fun onFragmentStopped(fm: FragmentManager, f: Fragment) {
+                        if (f is DialogFragment) {
+                            DiagnosticTimeline.recordAsync("UI_DIALOG", "CLOSED", detail = "$actName:${f.javaClass.simpleName}", process = "ui")
+                        }
+                    }
+                },
+                true,
+            )
+        }
+
+        runCatching {
+            val decor = activity.window?.decorView ?: return@runCatching
+            decor.viewTreeObserver.addOnGlobalFocusChangeListener(
+                ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+                    if (newFocus == null) return@OnGlobalFocusChangeListener
+                    val summary = describeTargetView(activity, newFocus)
+                    val key = "$actName:$summary"
+                    if (key != lastFocusKey) {
+                        lastFocusKey = key
+                        DiagnosticTimeline.recordAsync("UI_FOCUS", actName, detail = summary, process = "ui")
+                    }
+                },
+            )
+        }
+    }
+
+    private fun describeTargetView(activity: Activity, view: View?): String {
+        if (view == null) return "none"
+        val idName = if (view.id != View.NO_ID) {
+            runCatching { activity.resources.getResourceEntryName(view.id) }.getOrDefault(view.id.toString())
+        } else {
+            "no-id"
+        }
+        val text = extractFirstText(view)?.take(60).orEmpty()
+        val cls = view.javaClass.simpleName
+        return if (text.isNotEmpty()) "$cls#$idName [$text]" else "$cls#$idName"
+    }
+
+    private class TelemetryWindowCallback(
+        private val activity: Activity,
+        private val delegate: Window.Callback,
+    ) : Window.Callback by delegate {
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val keyName = KeyEvent.keyCodeToString(event.keyCode)
+                val focusDesc = describeTargetView(activity, activity.currentFocus)
+                DiagnosticTimeline.recordAsync(
+                    stage = "UI_KEY",
+                    code = keyName,
+                    detail = "${activity.javaClass.simpleName} -> $focusDesc",
+                    process = "ui",
+                )
+            }
+            return delegate.dispatchKeyEvent(event)
+        }
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_UP) {
+                val focusDesc = describeTargetView(activity, activity.currentFocus)
+                DiagnosticTimeline.recordAsync(
+                    stage = "UI_TAP",
+                    code = activity.javaClass.simpleName,
+                    detail = "(${event.x.toInt()},${event.y.toInt()}) focus=$focusDesc",
+                    process = "ui",
+                )
+            }
+            return delegate.dispatchTouchEvent(event)
+        }
     }
 
     fun getUiState(appContext: Context): JSONObject {
@@ -103,6 +208,7 @@ object DiagnosticUiBridge {
                             "open_home",
                             "open_settings",
                             "open_lan_mcp",
+                            "open_cli",
                             "open_diagnostics",
                             "open_byedpi_dialog",
                             "open_tv_overlay_dialog",
@@ -204,6 +310,12 @@ object DiagnosticUiBridge {
                 "open_home" -> {
                     val targetCls = if (TvUiPreferences.phoneMode) MainActivity::class.java else MainActivityTv::class.java
                     val intent = Intent(appContext, targetCls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    appContext.startActivity(intent)
+                    return@onMainSync JSONObject().put("action", action).put("accepted", true)
+                }
+                "open_cli" -> {
+                    val intent = Intent(appContext, CliConsoleActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     appContext.startActivity(intent)
                     return@onMainSync JSONObject().put("action", action).put("accepted", true)
                 }

@@ -32,6 +32,7 @@ object DiagnosticMcpProtocol {
         "manage_profile",
         "upload_apk_update",
         "run_diagnostic_sandbox",
+        "run_cli",
     )
 
     data class HttpResponseData(
@@ -69,6 +70,7 @@ object DiagnosticMcpProtocol {
         fun manageProfile(action: String, args: JSONObject): JSONObject
         fun uploadApkUpdate(args: JSONObject): JSONObject
         fun runDiagnosticSandbox(args: JSONObject): JSONObject
+        fun runCli(args: JSONObject): JSONObject
     }
 
     fun isAllowedClientIp(ip: String?): Boolean {
@@ -218,6 +220,11 @@ object DiagnosticMcpProtocol {
                     if (!backend.isRemoteControlAllowed()) return jsonError(403, "Remote control is disabled")
                     val req = parseJsonOrEmpty(body)
                     jsonOk(backend.runDiagnosticSandbox(req))
+                }
+                uri == "/api/v1/cli" && method == "POST" -> {
+                    if (!backend.isRemoteControlAllowed()) return jsonError(403, "Remote control is disabled")
+                    val req = parseJsonOrEmpty(body)
+                    jsonOk(backend.runCli(req))
                 }
                 else -> jsonError(404, "Not found")
             }
@@ -386,6 +393,7 @@ object DiagnosticMcpProtocol {
                 }
                 "upload_apk_update" -> backend.uploadApkUpdate(args)
                 "run_diagnostic_sandbox" -> backend.runDiagnosticSandbox(args)
+                "run_cli" -> backend.runCli(args)
                 else -> return mcpError(id, -32602, "Unknown tool: $name")
             }
         } catch (t: Throwable) {
@@ -435,10 +443,10 @@ object DiagnosticMcpProtocol {
         arr.put(tool("get_app_status", "Get TunXBox version, VPN state, active/selected profile summary, network and settings"))
         arr.put(tool("get_connection_diagnostics", "Get latest connection diagnostic, :bg core snapshot, and lifecycle timeline"))
         arr.put(tool("get_active_connections", "Get active and recently closed connections tracked by sing-box core"))
-        arr.put(tool("get_recent_logs", "Get sanitized core, neko.log, timeline, and app logcat entries", schema(
+        arr.put(tool("get_recent_logs", "Get sanitized core, neko.log, byedpi, structured events, timeline, and app logcat entries", schema(
             JSONObject()
                 .put("max_lines", JSONObject().put("type", "integer").put("description", "Max log lines (1..300)"))
-                .put("source", JSONObject().put("type", "string").put("enum", JSONArray(listOf("all", "core", "neko", "logcat", "timeline"))))
+                .put("source", JSONObject().put("type", "string").put("enum", JSONArray(listOf("all", "core", "neko", "byedpi", "events", "logcat", "timeline"))))
         )))
         arr.put(tool("list_profiles_and_groups", "List sanitized groups, profiles (id, name, type, ping), and failover order"))
         arr.put(tool("get_subscription_diagnostics", "Get last subscription update attempt results and NET_* error categories"))
@@ -574,6 +582,13 @@ object DiagnosticMcpProtocol {
                     .put("read_body_bytes", JSONObject().put("type", "integer"))
                     .put("measure_speed", JSONObject().put("type", "boolean")),
                 listOf("action")
+            )))
+            arr.put(tool("run_cli", "Execute any TunXBox CLI command or multi-line script with variables, loops, saved scripts, and structured output", schema(
+                JSONObject()
+                    .put("command", JSONObject().put("type", "string").put("description", "Single CLI command (e.g. 'status', 'byedpi probe --preset tls_split', 'events 40')"))
+                    .put("script", JSONObject().put("type", "string").put("description", "Multi-line TunXBox script with variables/sleep/repeat/script save|run"))
+                    .put("stop_on_error", JSONObject().put("type", "boolean"))
+                    .put("env", JSONObject().put("type", "object")),
             )))
         }
         return arr

@@ -178,6 +178,15 @@
                             android:text="@string/remote_diag_refresh_snapshot" />
                     </LinearLayout>
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/mcp_open_cli_button"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:focusable="true"
+                        android:minHeight="48dp"
+                        android:text="@string/remote_diag_open_cli" />
+
                     <LinearLayout
                         android:id="@+id/mcp_qr_container"
                         android:layout_width="match_parent"

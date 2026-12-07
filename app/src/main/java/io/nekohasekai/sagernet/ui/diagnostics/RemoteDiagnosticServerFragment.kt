@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.ui.diagnostics
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -102,6 +103,10 @@ class RemoteDiagnosticServerFragment : ToolbarFragment(R.layout.layout_remote_di
 
         binding.mcpRefreshButton.setOnClickListener {
             refreshUi()
+        }
+
+        binding.mcpOpenCliButton.setOnClickListener {
+            startActivity(Intent(requireContext(), CliConsoleActivity::class.java))
         }
 
         refreshUi()

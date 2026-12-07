@@ -122,6 +122,10 @@ class DiagnosticMcpAndFixesTest {
             actions += "sandbox:$action"
             return JSONObject().put("action", action).put("ok", true)
         }
+        override fun runCli(args: JSONObject): JSONObject {
+            actions += "cli:${args.optString("command").ifBlank { args.optString("script") }}"
+            return JSONObject().put("ok", true).put("exitCode", 0).put("output", "cli-ok")
+        }
     }
 
     @Test
@@ -344,5 +348,30 @@ class DiagnosticMcpAndFixesTest {
         ) { "<html/>" }
         assertEquals(200, restResp.status)
         assertTrue(okBackend.actions.contains("sandbox:runtime_env"))
+
+        val cliResp = DiagnosticMcpProtocol.handle(
+            "POST", "/api/v1/cli", emptyMap(), headers, "192.168.1.50", 8766, "secret123",
+            """{"command":"status"}""", okBackend
+        ) { "<html/>" }
+        assertEquals(200, cliResp.status)
+        assertTrue(okBackend.actions.contains("cli:status"))
+
+        val mcpCliBody = """{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"run_cli","arguments":{"command":"events 20"}}}"""
+        val mcpCliResp = DiagnosticMcpProtocol.handle(
+            "POST", "/mcp", emptyMap(), headers, "192.168.1.50", 8766, "secret123", mcpCliBody, okBackend
+        ) { "<html/>" }
+        assertFalse(JSONObject(mcpCliResp.body).getJSONObject("result").getBoolean("isError"))
+        assertTrue(okBackend.actions.contains("cli:events 20"))
+    }
+
+    @Test
+    fun lanNanoSocketPrepopulatesHostNameWithoutReverseDnsLookup() {
+        val raw = java.net.InetAddress.getByAddress(byteArrayOf(192.toByte(), 168.toByte(), 0, 20))
+        val t0 = System.nanoTime()
+        val fast = LanNanoHttpdSocket.withoutReverseDns(raw)!!
+        val hostName = fast.hostName
+        val elapsedMs = (System.nanoTime() - t0) / 1_000_000L
+        assertEquals("192.168.0.20", hostName)
+        assertTrue("Expected instant pre-populated hostname (<100ms), got ${elapsedMs}ms", elapsedMs < 100L)
     }
 }

@@ -5,6 +5,8 @@ import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ui.tv.TransferProtocol
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InputStream
+import java.net.Socket
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -24,6 +26,10 @@ class DiagnosticMcpServer private constructor(
 
     init {
         start(60_000, true)
+    }
+
+    override fun createClientHandler(finalAccept: Socket, inputStream: InputStream): ClientHandler {
+        return super.createClientHandler(LanNanoHttpdSocket.wrapWithoutReverseDns(finalAccept), inputStream)
     }
 
     override fun serve(session: IHTTPSession): Response {

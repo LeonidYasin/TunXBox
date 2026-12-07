@@ -16,6 +16,11 @@
     <string name="remote_diag_qr_stopped">Start the LAN MCP server to generate a QR code</string>
     <string name="remote_diag_rotate_token">Rotate token</string>
     <string name="remote_diag_refresh_snapshot">Refresh snapshot</string>
+    <string name="remote_diag_open_cli">Open CLI &amp; scripts console</string>
+    <string name="remote_diag_cli_title">TunXBox CLI &amp; Scripts</string>
+    <string name="remote_diag_cli_hint">Command or multi-line script (e.g. help, status, events 30)</string>
+    <string name="remote_diag_cli_run">Run</string>
+    <string name="remote_diag_cli_clear">Clear</string>
     <string name="remote_diag_live_snapshot_title">Live Runtime Snapshot</string>
     <string name="remote_diag_security_note">Only local loopback and private/CGNAT/link-local LAN clients with the Bearer token are accepted. All secrets, passwords, private keys, and subscription URLs are redacted automatically before leaving the device.</string>
     <string name="remote_diag_running">Running on port %1$d (requests served: %2$d)</string>

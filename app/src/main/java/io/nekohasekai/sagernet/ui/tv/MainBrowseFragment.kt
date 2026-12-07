@@ -992,12 +992,25 @@ class MainBrowseFragment : BrowseSupportFragment() {
         DataStore.selectedProxy = id
         DataStore.selectedGroup=card.groupId;profiles=groupProfiles[card.groupId].orEmpty()
         selectedName=card.name
+        io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.recordAsync(
+            stage = "UI_PROFILE_SELECT",
+            code = "SELECT",
+            profileId = id,
+            detail = "${card.name} (prev=$old)",
+            process = "ui",
+        )
         refreshCards()
         launchWork { withContext(Dispatchers.IO) { ProfileManager.postUpdate(old, true); ProfileManager.postUpdate(id, true) } }
     }
     private fun selectGroup(id: Long) {
         if(groups.none {it.id==id})return
         DataStore.selectedGroup=id;profiles=groupProfiles[id].orEmpty();refreshCards()
+        io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.recordAsync(
+            stage = "UI_GROUP_SELECT",
+            code = "SELECT",
+            detail = "group=$id",
+            process = "ui",
+        )
         // Browsing another group never reloads or switches the active VPN.
     }
     private fun chooseGroup() {
