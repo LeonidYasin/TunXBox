@@ -467,7 +467,7 @@ class LaunchRegressionTest {
                 .single {it.headerItem.id==4L}
             assertEquals(fragment.adapter.size()-2,(0 until fragment.adapter.size()).indexOfFirst {fragment.adapter[it]===toolsRow})
             val tools=toolsRow.adapter
-            assertEquals(listOf(4L,5L,15L,11L,6L,13L,14L),(0 until tools.size()).map {(tools[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
+            assertEquals(listOf(4L,5L,15L,11L,22L,6L,13L,14L),(0 until tools.size()).map {(tools[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
             val capabilities=fragment.adapter[fragment.adapter.size()-1] as androidx.leanback.widget.ListRow
             assertEquals(2L,capabilities.headerItem.id)
             assertEquals(10L,(capabilities.adapter[0] as io.nekohasekai.sagernet.ui.tv.TvAction).id)

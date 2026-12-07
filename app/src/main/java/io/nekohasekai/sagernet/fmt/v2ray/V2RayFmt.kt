@@ -453,26 +453,27 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
 
     if (isVLESS) {
         builder.addQueryParameter("encryption", "none")
-        if (encryption != "auto") builder.addQueryParameter("flow", encryption)
+        if (!encryption.isNullOrBlank() && encryption != "auto") builder.addQueryParameter("flow", encryption)
     }
 
     when (type) {
         "tcp" -> {}
         "ws", "http", "httpupgrade", "xhttp", "splithttp" -> {
-            if (host.isNotBlank()) {
+            if (!host.isNullOrBlank()) {
                 builder.addQueryParameter("host", host)
             }
-            if (path.isNotBlank()) {
+            if (!path.isNullOrBlank()) {
                 builder.addQueryParameter("path", path)
             }
             if (type == "ws") {
-                if (wsMaxEarlyData > 0) {
-                    builder.addQueryParameter("ed", "$wsMaxEarlyData")
-                    if (earlyDataHeaderName.isNotBlank()) {
+                val ed = wsMaxEarlyData ?: 0
+                if (ed > 0) {
+                    builder.addQueryParameter("ed", "$ed")
+                    if (!earlyDataHeaderName.isNullOrBlank()) {
                         builder.addQueryParameter("eh", earlyDataHeaderName)
                     }
                 }
-            } else if ((type == "xhttp" || type == "splithttp") && earlyDataHeaderName.isNotBlank()) {
+            } else if ((type == "xhttp" || type == "splithttp") && !earlyDataHeaderName.isNullOrBlank()) {
                 builder.addQueryParameter("mode", earlyDataHeaderName)
             } else if (type == "http" && !isTLS()) {
                 builder.setQueryParameter("type", "tcp")
@@ -481,35 +482,35 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
         }
 
         "grpc" -> {
-            if (path.isNotBlank()) {
+            if (!path.isNullOrBlank()) {
                 builder.setQueryParameter("serviceName", path)
             }
         }
     }
 
-    if (security.isNotBlank() && security != "none") {
+    if (!security.isNullOrBlank() && security != "none") {
         builder.addQueryParameter("security", security)
         when (security) {
             "tls" -> {
-                if (sni.isNotBlank()) {
+                if (!sni.isNullOrBlank()) {
                     builder.addQueryParameter("sni", sni)
                 }
-                if (alpn.isNotBlank()) {
+                if (!alpn.isNullOrBlank()) {
                     builder.addQueryParameter("alpn", alpn.replace("\n", ","))
                 }
-                if (certificates.isNotBlank()) {
+                if (!certificates.isNullOrBlank()) {
                     builder.addQueryParameter("cert", certificates)
                 }
                 if (allowInsecure) {
                     builder.addQueryParameter("allowInsecure", "1")
                 }
-                if (utlsFingerprint.isNotBlank()) {
+                if (!utlsFingerprint.isNullOrBlank()) {
                     builder.addQueryParameter("fp", utlsFingerprint)
                 }
-                if (realityPubKey.isNotBlank()) {
+                if (!realityPubKey.isNullOrBlank()) {
                     builder.setQueryParameter("security", "reality")
                     builder.addQueryParameter("pbk", realityPubKey)
-                    builder.addQueryParameter("sid", realityShortId)
+                    builder.addQueryParameter("sid", realityShortId.orEmpty())
                 }
             }
         }
@@ -525,7 +526,7 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
         }
     }
 
-    if (name.isNotBlank()) {
+    if (!name.isNullOrBlank()) {
         builder.encodedFragment(name.urlSafe())
     }
 
