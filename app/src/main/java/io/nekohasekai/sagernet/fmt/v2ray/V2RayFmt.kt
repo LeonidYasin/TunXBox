@@ -446,10 +446,10 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
 
     // VLESS & Trojan (ducksoft fmt)
     val builder = linkBuilder()
-        .username(if (this is TrojanBean) password else uuid)
-        .host(serverAddress)
-        .port(serverPort)
-        .addQueryParameter("type", type)
+        .username((if (this is TrojanBean) password else uuid).orEmpty())
+        .host(serverAddress.orEmpty())
+        .port(serverPort ?: 443)
+        .addQueryParameter("type", type.orEmpty())
 
     if (isVLESS) {
         builder.addQueryParameter("encryption", "none")
@@ -501,7 +501,7 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
                 if (!certificates.isNullOrBlank()) {
                     builder.addQueryParameter("cert", certificates)
                 }
-                if (allowInsecure) {
+                if (allowInsecure == true) {
                     builder.addQueryParameter("allowInsecure", "1")
                 }
                 if (!utlsFingerprint.isNullOrBlank()) {
