@@ -65,7 +65,12 @@ object DiagnosticCliEngine {
         for (ch in line) {
             when {
                 escaping -> {
-                    cur.append(ch)
+                    when (ch) {
+                        'n' -> cur.append('\n')
+                        'r' -> cur.append('\r')
+                        't' -> cur.append('\t')
+                        else -> cur.append(ch)
+                    }
                     escaping = false
                     hasToken = true
                 }

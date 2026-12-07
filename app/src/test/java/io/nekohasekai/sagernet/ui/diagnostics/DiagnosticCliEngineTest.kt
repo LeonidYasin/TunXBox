@@ -119,7 +119,7 @@ class DiagnosticCliEngineTest {
             scriptStore = store,
         )
 
-        assertTrue(saveRes.getBoolean("ok"))
+        assertTrue(saveRes.optString("output"), saveRes.getBoolean("ok"))
         assertEquals(0, saveRes.getInt("exitCode"))
         assertTrue(backend.log.contains("select:34:true"))
         assertEquals(2, backend.log.count { it == "test:34" })

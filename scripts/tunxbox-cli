@@ -36,7 +36,7 @@ def load_defaults():
                         token = auth[7:].strip()
             except Exception:
                 pass
-    return url or "http://192.168.0.60:8766", token
+    return url or "http://10.214.252.42:8766", token
 
 
 def http_json(base_url, token, path, payload=None, timeout=60):
