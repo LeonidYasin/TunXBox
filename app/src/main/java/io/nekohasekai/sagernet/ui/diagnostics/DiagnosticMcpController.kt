@@ -52,6 +52,7 @@ object DiagnosticMcpController {
     private val lock = Any()
     private val probeLock = Any()
     private var server: DiagnosticMcpServer? = null
+    private var discovery: LanDiscoveryService? = null
     private var connection: SagerConnection? = null
     private var appContext: Context? = null
 
@@ -109,7 +110,7 @@ object DiagnosticMcpController {
 
     fun lanUrls(): List<String> {
         val port = currentPort() ?: return emptyList()
-        val entries = LanProxyAddress.find().map { "http://${it.host}:$port" }
+        val entries = LanDiscoveryService.findPhysicalLanEntries().map { "http://${it.host}:$port" }
         return listOf("http://127.0.0.1:$port") + entries
     }
 
@@ -123,12 +124,18 @@ object DiagnosticMcpController {
                 backend
             ).also {
                 server = it
+                appContext?.let { ctx ->
+                    discovery?.stop()
+                    discovery = LanDiscoveryService(ctx, it.boundPort).apply { start() }
+                }
                 DiagnosticTimeline.record("MCP_SERVER", "STARTED", detail = "port=${it.boundPort}", process = "ui")
             }
         }.getOrNull()
     }
 
     private fun stopLocked() {
+        runCatching { discovery?.stop() }
+        discovery = null
         server?.let {
             runCatching { it.stop() }
             DiagnosticTimeline.record("MCP_SERVER", "STOPPED", detail = "port=${it.boundPort}", process = "ui")
@@ -168,7 +175,7 @@ object DiagnosticMcpController {
                 put("activeProfile", activeEntity?.let(::sanitizedProfile) ?: JSONObject.NULL)
                 put("underlyingNetworkPresent", SagerNet.underlyingNetwork != null)
                 put("bgSnapshot", bgSnapshot ?: JSONObject.NULL)
-                put("lanProxyAddresses", JSONArray(LanProxyAddress.find().map { "${it.host}:${DataStore.mixedPort} (${it.interfaceName})" }))
+                put("lanProxyAddresses", JSONArray(LanDiscoveryService.findPhysicalLanEntries().map { "${it.host}:${DataStore.mixedPort} (${it.interfaceName})" }))
                 put("settings", JSONObject().apply {
                     put("mixedPort", DataStore.mixedPort)
                     put("allowLanAccess", DataStore.allowAccess)
@@ -250,7 +257,21 @@ object DiagnosticMcpController {
                 }
             }
             if (includeAll || normalized == "byedpi") {
-                DiagnosticTimeline.readByeDpiLogLines(maxLines).forEach { line ->
+                val directLines = DiagnosticTimeline.readByeDpiLogLines(maxLines)
+                val merged = if (directLines.isNotEmpty()) {
+                    directLines
+                } else {
+                    val nekoTail = runCatching {
+                        val file = java.io.File(SagerNet.application.cacheDir, "neko.log")
+                        if (file.isFile) String(SendLog.getNekoLog(64 * 1024), Charsets.UTF_8) else ""
+                    }.getOrDefault("")
+                    nekoTail.lineSequence()
+                        .filter { it.contains("[libbyedpi]") || it.contains("ByeDPI", ignoreCase = true) }
+                        .map { DiagnosticLogRedactor.redactLine(it) }
+                        .toList()
+                        .takeLast(maxLines)
+                }
+                merged.forEach { line ->
                     out.put(JSONObject()
                         .put("source", "byedpi")
                         .put("message", line))

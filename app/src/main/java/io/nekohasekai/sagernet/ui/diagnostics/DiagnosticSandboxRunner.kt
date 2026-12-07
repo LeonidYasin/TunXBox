@@ -407,26 +407,47 @@ object DiagnosticSandboxRunner {
                 }
                 delay(300)
 
-                val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort))
-                val results = JSONArray()
-                for (u in probeUrls) {
-                    val res = executeHttpProbe(
-                        urlStr = u,
-                        proxy = proxy,
-                        timeoutMs = timeoutMs,
-                        maxReadBytes = 256,
-                        captureBodyPreview = 128,
-                    )
-                    results.put(res)
+                val shimPort = reserveLoopbackPort()
+                val shimServer = ServerSocket(shimPort, 16, InetAddress.getByName("127.0.0.1"))
+                val shimThread = Thread {
+                    while (!shimServer.isClosed) {
+                        val client = runCatching { shimServer.accept() }.getOrNull() ?: break
+                        Thread {
+                            handleSocksDirectResolveRelay(context, client, socksPort)
+                        }.apply {
+                            isDaemon = true
+                            start()
+                        }
+                    }
+                }.apply {
+                    isDaemon = true
+                    start()
                 }
+                try {
+                    val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", shimPort))
+                    val results = JSONArray()
+                    for (u in probeUrls) {
+                        val res = executeHttpProbe(
+                            urlStr = u,
+                            proxy = proxy,
+                            timeoutMs = timeoutMs,
+                            maxReadBytes = 256,
+                            captureBodyPreview = 128,
+                        )
+                        results.put(res)
+                    }
 
-                JSONObject()
-                    .put("action", "byedpi_probe")
-                    .put("presetId", presetId ?: JSONObject.NULL)
-                    .put("args", JSONArray(baseArgs))
-                    .put("useProtectPath", useProtect)
-                    .put("results", results)
-                    .put("byeDpiLogs", JSONArray(logLines.toList()))
+                    JSONObject()
+                        .put("action", "byedpi_probe")
+                        .put("presetId", presetId ?: JSONObject.NULL)
+                        .put("args", JSONArray(baseArgs))
+                        .put("useProtectPath", useProtect)
+                        .put("results", results)
+                        .put("byeDpiLogs", JSONArray(logLines.toList()))
+                } finally {
+                    runCatching { shimServer.close() }
+                    runCatching { shimThread.join(200) }
+                }
             } finally {
                 runCatching { proc?.destroy() }
                 runCatching {
@@ -641,6 +662,142 @@ object DiagnosticSandboxRunner {
         } finally {
             runCatching { conn?.disconnect() }
         }
+    }
+
+    private fun handleSocksDirectResolveRelay(context: Context, client: Socket, targetSocksPort: Int) {
+        var upstream: Socket? = null
+        try {
+            client.soTimeout = 10_000
+            val cIn = client.getInputStream()
+            val cOut = client.getOutputStream()
+
+            val ver = cIn.read()
+            val nMethods = cIn.read()
+            if (ver != 0x05 || nMethods <= 0) return
+            val methods = ByteArray(nMethods)
+            var mRead = 0
+            while (mRead < nMethods) {
+                val n = cIn.read(methods, mRead, nMethods - mRead)
+                if (n < 0) return
+                mRead += n
+            }
+
+            val up = Socket()
+            up.connect(InetSocketAddress("127.0.0.1", targetSocksPort), 5_000)
+            up.soTimeout = 10_000
+            upstream = up
+            val uIn = up.getInputStream()
+            val uOut = up.getOutputStream()
+
+            // Forward greeting (no-auth).
+            uOut.write(byteArrayOf(0x05, 0x01, 0x00))
+            uOut.flush()
+            val uChoice = ByteArray(2)
+            if (uIn.read(uChoice) != 2) return
+            cOut.write(byteArrayOf(0x05, uChoice[1]))
+            cOut.flush()
+
+            // Read SOCKS5 request header: VER, CMD, RSV, ATYP.
+            val reqHead = ByteArray(4)
+            var hRead = 0
+            while (hRead < 4) {
+                val n = cIn.read(reqHead, hRead, 4 - hRead)
+                if (n < 0) return
+                hRead += n
+            }
+            val atyp = reqHead[3].toInt() and 0xFF
+            val outReq = mutableListOf(reqHead[0], reqHead[1], reqHead[2])
+            if (atyp == 0x03) {
+                val dLen = cIn.read()
+                if (dLen <= 0) return
+                val domainBytes = ByteArray(dLen)
+                var dRead = 0
+                while (dRead < dLen) {
+                    val n = cIn.read(domainBytes, dRead, dLen - dRead)
+                    if (n < 0) return
+                    dRead += n
+                }
+                val portBytes = ByteArray(2)
+                if (cIn.read(portBytes) != 2) return
+                val host = String(domainBytes, Charsets.UTF_8)
+                val resolved = resolvePhysicalIpv4(context, host)
+                if (resolved != null) {
+                    outReq.add(0x01)
+                    resolved.address.forEach { outReq.add(it) }
+                } else {
+                    outReq.add(0x03)
+                    outReq.add(dLen.toByte())
+                    domainBytes.forEach { outReq.add(it) }
+                }
+                outReq.add(portBytes[0])
+                outReq.add(portBytes[1])
+                uOut.write(outReq.toByteArray())
+            } else {
+                val addrBytes = when (atyp) {
+                    0x01 -> ByteArray(6)
+                    0x04 -> ByteArray(18)
+                    else -> return
+                }
+                var aRead = 0
+                while (aRead < addrBytes.size) {
+                    val n = cIn.read(addrBytes, aRead, addrBytes.size - aRead)
+                    if (n < 0) return
+                    aRead += n
+                }
+                uOut.write(reqHead)
+                uOut.write(addrBytes)
+            }
+            uOut.flush()
+
+            client.soTimeout = 0
+            up.soTimeout = 0
+            val c2u = Thread {
+                runCatching {
+                    cIn.copyTo(uOut)
+                    uOut.flush()
+                }
+                runCatching { up.shutdownOutput() }
+            }.apply {
+                isDaemon = true
+                start()
+            }
+            runCatching {
+                uIn.copyTo(cOut)
+                cOut.flush()
+            }
+            runCatching { client.shutdownOutput() }
+            runCatching { c2u.join(300) }
+        } catch (_: Throwable) {
+        } finally {
+            runCatching { upstream?.close() }
+            runCatching { client.close() }
+        }
+    }
+
+    private fun resolvePhysicalIpv4(context: Context, host: String): Inet4Address? {
+        fun isFakeIp(addr: Inet4Address): Boolean {
+            val b = addr.address
+            val b0 = b[0].toInt() and 0xFF
+            val b1 = b[1].toInt() and 0xFF
+            return b0 == 198 && (b1 == 18 || b1 == 19)
+        }
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        if (cm != null) {
+            val physicalNets = cm.allNetworks.filter { net ->
+                val caps = cm.getNetworkCapabilities(net) ?: return@filter false
+                !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }
+            for (net in physicalNets) {
+                val resolved = runCatching { net.getAllByName(host) }.getOrNull().orEmpty()
+                    .filterIsInstance<Inet4Address>()
+                    .firstOrNull { !isFakeIp(it) && !it.isLoopbackAddress }
+                if (resolved != null) return resolved
+            }
+        }
+        return runCatching { InetAddress.getAllByName(host) }.getOrNull().orEmpty()
+            .filterIsInstance<Inet4Address>()
+            .firstOrNull { !isFakeIp(it) && !it.isLoopbackAddress }
     }
 
     private fun reserveLoopbackPort(): Int =

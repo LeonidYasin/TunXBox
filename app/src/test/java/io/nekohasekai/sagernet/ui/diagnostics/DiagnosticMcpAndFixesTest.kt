@@ -377,4 +377,22 @@ class DiagnosticMcpAndFixesTest {
         assertEquals("192.168.0.20", hostName)
         assertTrue("Expected instant pre-populated hostname (<100ms), got ${elapsedMs}ms", elapsedMs < 100L)
     }
+
+    @Test
+    fun lanDiscoveryFiltersVirtualInterfacesAndOmitsTokens() {
+        val entries = listOf(
+            io.nekohasekai.sagernet.ui.LanProxyAddress.Entry("10.214.252.42", "wlan0"),
+            io.nekohasekai.sagernet.ui.LanProxyAddress.Entry("172.19.0.1", "tun0"),
+            io.nekohasekai.sagernet.ui.LanProxyAddress.Entry("10.76.41.155", "rmnet_data0"),
+            io.nekohasekai.sagernet.ui.LanProxyAddress.Entry("192.168.43.1", "ap0"),
+        )
+        val filtered = LanDiscoveryService.physicalLanEntries(entries)
+        assertEquals(listOf("10.214.252.42", "192.168.43.1"), filtered.map { it.host })
+
+        val json = LanDiscoveryService.buildAnnouncementJson(8766, filtered, "1.7.0-test", "TestTV")
+        assertEquals("tunxbox-mcp", json.getString("service"))
+        assertEquals(8766, json.getInt("port"))
+        assertEquals("[\"http://10.214.252.42:8766\",\"http://192.168.43.1:8766\"]", json.getJSONArray("urls").toString())
+        assertFalse(json.toString().contains("token", ignoreCase = true))
+    }
 }

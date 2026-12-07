@@ -50,4 +50,6 @@
 4. Security & Privacy
 • The Diagnostic API & MCP server rejects non-LAN IPs and unauthenticated requests.
 • Passwords, UUIDs, REALITY private/short keys, WireGuard private keys, and subscription tokens are redacted from snapshots and logs.]]></string>
+    <string name="tv_cli_tile_title">CLI Terminal</string>
+    <string name="tv_cli_tile_hint">Built-in commands, scripts, sandbox probes &amp; event log</string>
 </resources>

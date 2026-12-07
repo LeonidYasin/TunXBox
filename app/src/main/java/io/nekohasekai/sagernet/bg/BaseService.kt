@@ -95,6 +95,7 @@ class BaseService {
         val failoverTracker = io.nekohasekai.sagernet.ui.tv.TvFailoverHealthTracker()
         val stallDetector = io.nekohasekai.sagernet.ui.tv.TvYoutubeStallDetector()
         @Volatile var pendingTrafficStall: Boolean = false
+        @Volatile var lastMeasuredRxRateBps: Long = 0L
 
         fun resetFailoverChain() {
             failoverSwitches = 0
@@ -105,6 +106,7 @@ class BaseService {
             failoverExhaustedRecorded = false
             hadConnectionAlert = false
             pendingTrafficStall = false
+            lastMeasuredRxRateBps = 0L
             failoverTracker.reset()
             stallDetector.reset()
         }
@@ -197,7 +199,7 @@ class BaseService {
                 return failed(io.nekohasekai.sagernet.group.SubscriptionFailureCategory.BUSY, save = false)
             }
             return try {
-                val elapsed = Libcore.urlTest(box, DataStore.connectionTestURL, 4000)
+                val elapsed = Libcore.urlTest(box, DataStore.connectionTestURL, 6000)
                 if (elapsed < 0) failed(io.nekohasekai.sagernet.group.SubscriptionFailureCategory.UNKNOWN)
                 else record(io.nekohasekai.sagernet.group.ConnectionTestResult(profile, time, elapsed))
             } catch (error: Exception) {
@@ -814,7 +816,8 @@ class BaseService {
                                 result.available,
                                 result.category,
                                 now,
-                                data.failoverLastSwitchAtMs
+                                data.failoverLastSwitchAtMs,
+                                activeRxBps = data.lastMeasuredRxRateBps,
                             )
                             if (eval.resetStableChain) {
                                 if (data.failoverSwitches > 0 || data.failoverTried.isNotEmpty()) {

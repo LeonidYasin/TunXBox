@@ -189,6 +189,27 @@ class TvAutoFailoverPolicyTest {
         )
     }
 
+    @Test fun activeRxTrafficPreventsFalsePositiveFailover() {
+        val tracker = TvFailoverHealthTracker()
+        tracker.onResult(
+            available = false,
+            category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TIMEOUT,
+            nowMs = now,
+            lastSwitchAtMs = 0L,
+            activeRxBps = 0L,
+        )
+        assertEquals(1, tracker.consecutiveFailures)
+        val guarded = tracker.onResult(
+            available = false,
+            category = io.nekohasekai.sagernet.group.SubscriptionFailureCategory.TIMEOUT,
+            nowMs = now + TvAutoFailoverPolicy.DEFAULT_CONFIRMATION_MS,
+            lastSwitchAtMs = 0L,
+            activeRxBps = 64_000L,
+        )
+        assertFalse(guarded.confirmedFailure)
+        assertEquals(0, tracker.consecutiveFailures)
+    }
+
     @Test fun busyOrChangedErrorsDoNotTriggerOrResetFailureWindow() {
         val tracker = TvFailoverHealthTracker()
         tracker.onResult(

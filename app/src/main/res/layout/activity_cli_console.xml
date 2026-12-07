@@ -17,7 +17,9 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/remote_diag_cli_title"
-            android:textAppearance="?attr/textAppearanceTitleMedium" />
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/cli_clear_button"

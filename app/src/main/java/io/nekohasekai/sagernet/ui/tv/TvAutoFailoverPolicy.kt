@@ -36,8 +36,9 @@ object TvAutoFailoverPolicy {
     const val DEFAULT_COOLDOWN_MS: Long = 30_000L
     const val DEFAULT_MONITOR_COOLDOWN_MS: Long = 15_000L
     const val DEFAULT_CHECK_INTERVAL_MS: Long = 10_000L
-    const val DEFAULT_CONFIRMATION_MS: Long = 10_000L
+    const val DEFAULT_CONFIRMATION_MS: Long = 20_000L
     const val INITIAL_CHECK_DELAY_MS: Long = 2_000L
+    const val MIN_ACTIVE_RX_BPS: Long = 8_192L
 
     /**
      * A single successful check right after a switch proves almost nothing: the profile may pass
@@ -166,8 +167,9 @@ class TvFailoverHealthTracker {
         lastSwitchAtMs: Long,
         confirmationMs: Long = TvAutoFailoverPolicy.DEFAULT_CONFIRMATION_MS,
         stableMs: Long = TvAutoFailoverPolicy.STABLE_CONNECTION_MS,
+        activeRxBps: Long = 0L,
     ): TvFailoverHealthEvaluation {
-        if (available) {
+        if (available || activeRxBps >= TvAutoFailoverPolicy.MIN_ACTIVE_RX_BPS) {
             reset()
             return TvFailoverHealthEvaluation(
                 confirmedFailure = false,
@@ -183,7 +185,7 @@ class TvFailoverHealthTracker {
             firstFailureAtMs = nowMs
         }
         consecutiveFailures += 1
-        val confirmed = consecutiveFailures >= 2 && (nowMs - firstFailureAtMs) >= confirmationMs
+        val confirmed = consecutiveFailures >= 3 && (nowMs - firstFailureAtMs) >= confirmationMs
         return TvFailoverHealthEvaluation(confirmedFailure = confirmed, resetStableChain = false)
     }
 }

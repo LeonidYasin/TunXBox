@@ -126,6 +126,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
         private const val YOUTUBE_RESTART = 20L
         private const val TV_OVERLAY = 21L
         private const val BYEDPI_STANDALONE = 22L
+        private const val CLI_CONSOLE = 23L
         // Replaced by instrumentation before a fixture ranking. A cancelled screen must not
         // leave its unfinished probe occupying the next explicit test in the same process.
         internal var qualityWorker=io.nekohasekai.sagernet.group.BoundedConnectionCheck()
@@ -472,6 +473,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
             TvAction(SUBSCRIPTION_DIAGNOSTICS, getString(R.string.subscription_attempt_title), getString(R.string.subscription_attempt_description), R.drawable.ic_baseline_bug_report_24, group?.type == GroupType.SUBSCRIPTION),
             TvAction(HOME, getString(R.string.tv_home), getString(R.string.tv_home_hint), R.drawable.ic_maps_directions),
             TvAction(BYEDPI_STANDALONE, getString(R.string.byedpi_standalone_tile_title), getString(R.string.byedpi_standalone_tile_hint), R.drawable.ic_baseline_security_24),
+            TvAction(CLI_CONSOLE, getString(R.string.tv_cli_tile_title), getString(R.string.tv_cli_tile_hint), R.drawable.ic_baseline_bug_report_24),
             TvAction(MORE, getString(R.string.tv_more_import), getString(R.string.tv_more_hint), R.drawable.ic_action_note_add),
             TvAction(RESTART_APP, getString(R.string.app_restart), getString(R.string.app_restart_hint), R.drawable.ic_baseline_refresh_24),
             TvAction(CLOSE_APP, getString(R.string.app_close), getString(R.string.app_close_hint), R.drawable.ic_navigation_close)
@@ -900,6 +902,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
             selectProfile(created.id)
             openProfileActions(created.id)
         }
+        CLI_CONSOLE -> startActivity(Intent(requireContext(), io.nekohasekai.sagernet.ui.diagnostics.CliConsoleActivity::class.java))
         APP_UPDATE -> handleAppUpdateTile()
         AUTO_FAILOVER -> showAutoFailover()
         TV_OVERLAY -> TvOverlayUiHelper.openSettingsDialog(requireActivity()) { refreshConnectionCards() }
@@ -924,6 +927,7 @@ class MainBrowseFragment : BrowseSupportFragment() {
             "open_all_functions" -> { handleAction(FULL_TOOLS); true }
             "open_diagnostics" -> { showConnectionDiagnostics(); true }
             "open_lan_mcp" -> { openFullScreen(R.id.nav_remote_diagnostics); true }
+            "open_cli" -> { handleAction(CLI_CONSOLE); true }
             "open_settings" -> { openFullScreen(R.id.nav_settings); true }
             "open_profile_actions" -> {
                 val targetId = idArg.takeIf { it > 0L } ?: DataStore.selectedProxy

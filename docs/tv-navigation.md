@@ -37,6 +37,7 @@ flowchart LR
     GROUP_DELETE["Подтверждение удаления группы"]
     LAN_PROXY["Адрес прокси в локальной сети"]
     BYEDPI_STANDALONE["Автономный ByeDPI (локальный обход без VPN)"]
+    CLI_CONSOLE["CLI-терминал и скрипты"]
     TV -->|"TOGGLE / OK 1"| CONNECT
     CONNECT -->|"автоматически / OK 0"| CONNECTED
     CONNECTED -->|"Авто URL-тест (foreground) / OK 0"| HEALTH
@@ -72,6 +73,7 @@ flowchart LR
     TV -->|"AUTO_FAILOVER / OK 1"| AUTO_FAILOVER
     TV -->|"YOUTUBE_RESTART / OK 1"| YOUTUBE_RESTART
     TV -->|"TV_OVERLAY / OK 1"| TV_OVERLAY
+    TV -->|"CLI_CONSOLE / OK 1"| CLI_CONSOLE
     TV -->|"OK на плитке группы / OK 1"| GROUP_ACTIONS
     GROUP_ACTIONS -->|"Сортировка профилей / OK 1"| GROUP_SORT
     GROUP_ACTIONS -->|"Удалить группу / OK 1"| GROUP_DELETE

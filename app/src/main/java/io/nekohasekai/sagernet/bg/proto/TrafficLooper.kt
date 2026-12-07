@@ -164,6 +164,7 @@ class TrafficLooper
                 mainRx
             )
 
+            data.lastMeasuredRxRateBps = mainRxRate
             peakWindowRxRate = maxOf(peakWindowRxRate, mainRxRate)
             peakWindowTxRate = maxOf(peakWindowTxRate, mainTxRate)
             if (data.state == BaseService.State.Connected &&

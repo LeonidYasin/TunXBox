@@ -31,6 +31,9 @@ class CliConsoleActivity : ThemedActivity() {
             "events 30",
             "logs byedpi 40",
             "byedpi status",
+            "byedpi probe",
+            "matrix",
+            "failover status",
             "env",
             "test",
         )
