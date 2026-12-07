@@ -1262,4 +1262,70 @@ class LaunchRegressionTest {
         }
     }
 
+    @Test
+    fun `tv overlay settings and permission dialogs work under Theme Leanback without AppCompat crash`() {
+        io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.mode =
+            io.nekohasekai.sagernet.ui.tv.TvOverlayMode.OFF
+        val controller = Robolectric.buildActivity(MainActivityTv::class.java).setup().visible()
+        try {
+            val activity = controller.get()
+            activity.supportFragmentManager.executePendingTransactions()
+            shadowOf(Looper.getMainLooper()).idle()
+            val fragment = activity.supportFragmentManager.findFragmentById(R.id.tv_container) as MainBrowseFragment
+
+            // 1. Clicking TV_OVERLAY (21L) on Leanback TV theme must open framework AlertDialog, not crash AppCompat.
+            fragment.javaClass.getDeclaredMethod("handleAction", Long::class.javaPrimitiveType)
+                .apply { isAccessible = true }
+                .invoke(fragment, 21L)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            val settingsDialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(settingsDialog.isShowing)
+            assertEquals(
+                activity.getString(
+                    R.string.tv_overlay_dialog_title,
+                    activity.getString(R.string.tv_overlay_short_off),
+                    activity.getString(R.string.tv_overlay_perm_missing_short),
+                ),
+                shadowOf(settingsDialog).title.toString(),
+            )
+
+            // 2. Selecting "ALL" (index 0) updates preference, shows permission recommendation AlertDialog cleanly,
+            // and pressing positive button when TV firmware hides overlay settings opens fallback dialog cleanly.
+            shadowOf(settingsDialog).clickOnItem(0)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(
+                io.nekohasekai.sagernet.ui.tv.TvOverlayMode.ALL,
+                io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.mode,
+            )
+
+            val permDialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(permDialog.isShowing)
+            assertEquals(
+                activity.getString(R.string.tv_overlay_perm_needed_title),
+                shadowOf(permDialog).title.toString(),
+            )
+
+            permDialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val unavailableDialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(unavailableDialog.isShowing)
+            assertEquals(
+                activity.getString(R.string.tv_overlay_perm_unavailable_tv, activity.packageName),
+                shadowOf(unavailableDialog).message.toString(),
+            )
+
+            // 3. Triggering test banner & service alerts falls back to Toast safely without crashing.
+            io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.showTestOverlay(activity)
+            io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyConnected(activity, "Iceland", afterFailover = false)
+            io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyCoreError(activity, "Iceland", "test")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNotNull(org.robolectric.shadows.ShadowToast.getLatestToast())
+        } finally {
+            io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.mode =
+                io.nekohasekai.sagernet.ui.tv.TvOverlayMode.OFF
+            controller.pause().stop().destroy()
+        }
+    }
+
 }

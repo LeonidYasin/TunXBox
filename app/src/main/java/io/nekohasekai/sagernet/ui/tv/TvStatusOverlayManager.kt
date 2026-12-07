@@ -237,11 +237,12 @@ object TvStatusOverlayManager {
             val view = ensureView(appContext)
             bindMessage(appContext, message)
             if (!view.isAttachedToWindow) {
+                view.animate().withEndAction(null).cancel()
                 view.alpha = 0f
                 wm.addView(view, buildLayoutParams(appContext))
                 view.animate().alpha(1f).setDuration(180L).start()
             } else {
-                view.animate().cancel()
+                view.animate().withEndAction(null).cancel()
                 view.alpha = 1f
             }
             scheduleDismiss(wm, view, message.durationMs)

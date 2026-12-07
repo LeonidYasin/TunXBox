@@ -1,19 +1,21 @@
 package io.nekohasekai.sagernet.ui.tv
 
-import android.content.ActivityNotFoundException
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import io.nekohasekai.sagernet.R
 
 /**
  * Shared TV & Phone configuration dialog for the bottom overlay alerts rendered on top of
  * YouTube and other fullscreen apps.
+ *
+ * Uses framework [AlertDialog] rather than AppCompat AlertDialog because [MainActivityTv] uses
+ * `@style/Theme.Leanback.TunXBox` (not a `Theme.AppCompat` descendant).
  */
 object TvOverlayUiHelper {
 
@@ -21,6 +23,7 @@ object TvOverlayUiHelper {
         activity: FragmentActivity,
         onChanged: () -> Unit = {},
     ) {
+        if (activity.isFinishing || activity.isDestroyed) return
         val currentMode = TvOverlayPreferences.mode
         val hasPerm = TvOverlayPreferences.canDrawSystemOverlays(activity)
 
@@ -96,6 +99,7 @@ object TvOverlayUiHelper {
     ) {
         TvOverlayPreferences.mode = mode
         onChanged()
+        if (activity.isFinishing || activity.isDestroyed) return
         if (!TvOverlayPreferences.canDrawSystemOverlays(activity) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             AlertDialog.Builder(activity)
                 .setTitle(R.string.tv_overlay_perm_needed_title)
@@ -114,33 +118,32 @@ object TvOverlayUiHelper {
     }
 
     fun requestOverlayPermission(activity: FragmentActivity) {
+        if (activity.isFinishing || activity.isDestroyed) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             Toast.makeText(activity, R.string.tv_overlay_perm_granted, Toast.LENGTH_SHORT).show()
             return
         }
-        val specific = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${activity.packageName}"),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val launched = runCatching {
-            activity.startActivity(specific)
-            true
-        }.getOrElse { ex ->
-            if (ex is ActivityNotFoundException) {
+        val candidates = listOf(
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${activity.packageName}"),
+            ),
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+        )
+        val launched = candidates.any { intent ->
+            intent.resolveActivity(activity.packageManager) != null &&
                 runCatching {
-                    activity.startActivity(
-                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
+                    activity.startActivity(intent)
                     true
                 }.getOrDefault(false)
-            } else {
-                false
-            }
         }
-        if (!launched) {
+        if (!launched && !activity.isFinishing && !activity.isDestroyed) {
             AlertDialog.Builder(activity)
                 .setTitle(R.string.tv_overlay_perm_needed_title)
                 .setMessage(activity.getString(R.string.tv_overlay_perm_unavailable_tv, activity.packageName))
+                .setNeutralButton(R.string.tv_overlay_test_now) { _, _ ->
+                    TvStatusOverlayManager.showTestOverlay(activity)
+                }
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }
