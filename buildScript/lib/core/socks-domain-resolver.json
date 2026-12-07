@@ -1,0 +1,15 @@
+{
+  "sourceCommit": "aed32ee3066cdbc7d471e3e0415c5134088962df",
+  "files": [
+    {
+      "path": "protocol/socks/outbound.go",
+      "beforeSha256": "edc57028537833b7fca366fcef62ba3ce00016644ca7243ee26b0039bba0bd32",
+      "afterSha256": "6670c273de8020c2b69c93c400c185494f81ad6f9b37e4ca04c4746d31b56227"
+    },
+    {
+      "path": "protocol/socks/outbound_test.go",
+      "beforeSha256": null,
+      "afterSha256": "6f157225f0497ef482f46eb55c9bb819d73d18d7a3b65e4366746f30c02c6897"
+    }
+  ]
+}

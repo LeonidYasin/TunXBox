@@ -223,6 +223,10 @@ abstract class BoxInstance(
                     commands.add("--protect-path")
                     commands.add("protect_path")
                 }
+                if (DataStore.logLevel > 0) {
+                    commands.add("-x")
+                    commands.add("1")
+                }
                 commands.addAll(spec.args)
                 processes.start(commands)
             }

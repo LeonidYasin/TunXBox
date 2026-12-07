@@ -270,15 +270,23 @@ object DiagnosticMcpController {
         }
 
         private fun readAppLogcatLines(maxLines: Int): List<String> = runCatching {
-            val cmd = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                arrayOf("logcat", "-d", "-v", "time", "-t", maxLines.toString(), "--uid=${android.os.Process.myUid()}")
+            val baseCmd = arrayOf("logcat", "-d", "-v", "time", "-t", maxLines.toString())
+            val cmds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                listOf(baseCmd + "--uid=${android.os.Process.myUid()}", baseCmd)
             } else {
-                arrayOf("logcat", "-d", "-v", "time", "-t", maxLines.toString())
+                listOf(baseCmd)
             }
-            val proc = ProcessBuilder(*cmd).redirectErrorStream(true).start()
-            val lines = proc.inputStream.bufferedReader().use { it.readLines() }
-            proc.waitFor()
-            lines.filter { it.isNotBlank() && !it.startsWith("--------- ") }.takeLast(maxLines)
+            for (cmd in cmds) {
+                val proc = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+                val lines = proc.inputStream.bufferedReader().use { it.readLines() }
+                val exit = proc.waitFor()
+                if (exit == 0 && lines.none { it.startsWith("Usage: logcat") }) {
+                    return@runCatching lines
+                        .filter { it.isNotBlank() && !it.startsWith("--------- ") }
+                        .takeLast(maxLines)
+                }
+            }
+            emptyList()
         }.getOrDefault(emptyList())
 
         override fun profilesAndGroups(): JSONObject {

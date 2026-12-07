@@ -19,12 +19,12 @@
     {
       "path": "transport/v2rayxhttp/client.go",
       "beforeSha256": null,
-      "afterSha256": "2a484824407ed414a697717ac6d7081b11f28660bcd39b5b3ead613ef703925a"
+      "afterSha256": "7290a663aa691534bb9c13407174f0c90b300df0971a957c93636436acfac172"
     },
     {
       "path": "transport/v2rayxhttp/client_test.go",
       "beforeSha256": null,
-      "afterSha256": "47987a6f4647d3242044a0796c2d96644b7259daf02665223bd6e507cd06e206"
+      "afterSha256": "a795b074f2c50d0a8161e2aaa14a6722e86e18496dc9ffe67c9825f906ef79b8"
     }
   ]
 }

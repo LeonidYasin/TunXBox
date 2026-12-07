@@ -1237,6 +1237,7 @@ class LaunchRegressionTest {
             val spec = tunedConfig.byeDpiServices.single()
             assertEquals("oob_disorder", spec.presetId)
             val outbounds = org.json.JSONObject(tunedConfig.config).getJSONArray("outbounds")
+            assertEquals(io.nekohasekai.sagernet.fmt.TAG_PROXY, outbounds.getJSONObject(0).optString("tag"))
             var proxyDetour: String? = null
             var hasByeDpiSocks = false
             for (i in 0 until outbounds.length()) {
@@ -1259,6 +1260,18 @@ class LaunchRegressionTest {
             val standaloneEntity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, standaloneBean)
             val standaloneConfig = io.nekohasekai.sagernet.fmt.buildConfig(standaloneEntity, forTest = true)
             assertEquals(1, standaloneConfig.byeDpiServices.size)
+            val standaloneRoot = org.json.JSONObject(standaloneConfig.config)
+            val standaloneProxy = standaloneRoot.getJSONArray("outbounds").getJSONObject(0)
+            assertEquals(io.nekohasekai.sagernet.fmt.TAG_PROXY, standaloneProxy.optString("tag"))
+            assertEquals("dns-direct", standaloneProxy.optJSONObject("domain_resolver")?.optString("server"))
+            assertFalse(standaloneRoot.getJSONObject("route").optBoolean("auto_detect_interface", true))
+
+            val xhttpExtraBean = io.nekohasekai.sagernet.fmt.v2ray.parseV2Ray(
+                "vless://11111111-1111-1111-1111-111111111111@example.com:443?type=xhttp&security=reality&path=%2Fxhttp&extra=%7B%22mode%22%3A%22stream-one%22%7D#XhttpExtra",
+            )
+            assertEquals("xhttp", xhttpExtraBean.type)
+            assertEquals("/xhttp", xhttpExtraBean.path)
+            assertEquals("stream-one", xhttpExtraBean.earlyDataHeaderName)
         }
     }
 

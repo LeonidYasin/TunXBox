@@ -247,6 +247,7 @@ fun buildConfig(
         }
 
         outbounds = mutableListOf()
+        val byeDpiDetourOutbounds = mutableListOf<Outbound_SocksOptions>()
 
         fun ensureByeDpiPort(preset: ByeDpiPreset): Int {
             return byeDpiServices.getOrPut(preset.id) {
@@ -262,7 +263,7 @@ fun buildConfig(
             return byeDpiDetourTags.getOrPut(preset.id) {
                 val port = ensureByeDpiPort(preset)
                 val detourTag = "byedpi-${preset.id}-$port"
-                outbounds!!.add(Outbound_SocksOptions().apply {
+                byeDpiDetourOutbounds.add(Outbound_SocksOptions().apply {
                     type = "socks"
                     tag = detourTag
                     server = LOCALHOST
@@ -274,7 +275,7 @@ fun buildConfig(
 
         // init routing object
         route = RouteOptions().apply {
-            auto_detect_interface = true
+            auto_detect_interface = !forTest || DataStore.serviceState.started
             rules = mutableListOf()
             rule_set = mutableListOf()
         }
@@ -360,6 +361,7 @@ fun buildConfig(
                 }
 
                 var appliedByeDpiDetour = false
+                var isStandaloneByeDpiTarget = false
                 if (proxyEntity.needExternal()) { // externel outbound
                     val localPort = mkPort()
                     externalChainMap[localPort] = proxyEntity
@@ -372,6 +374,7 @@ fun buildConfig(
                     val preset = ByeDpiProfileStore.resolveEffectivePreset(entity, bean, byeDpiOverridePresetId)
                         ?: ByeDpiPresets.defaultStandalonePreset()
                     val localPort = ensureByeDpiPort(preset)
+                    isStandaloneByeDpiTarget = true
                     currentOutbound = Outbound_SocksOptions().apply {
                         type = "socks"
                         server = LOCALHOST
@@ -454,8 +457,8 @@ fun buildConfig(
                             domainListDNSDirectForce.add("full:$serverAddress")
                         }
                     }
-                    if (appliedByeDpiDetour) {
-                        // Resolve proxy server domain inside sing-box via physical direct DNS so
+                    if (appliedByeDpiDetour || isStandaloneByeDpiTarget) {
+                        // Resolve target/server domain inside sing-box via physical direct DNS so
                         // `libbyedpi.so` receives a real IP rather than resolving via netd/FakeDNS.
                         val strategy = defaultServerDomainStrategy.ifEmpty {
                             genDomainStrategy(true).ifEmpty { "prefer_ipv4" }
@@ -679,6 +682,8 @@ fun buildConfig(
         if (route.rule_set != null) {
             route.rule_set = route.rule_set.distinctBy { it.tag }
         }
+
+        outbounds.addAll(byeDpiDetourOutbounds)
 
         for (freedom in arrayOf(TAG_DIRECT, TAG_BYPASS)) outbounds.add(Outbound().apply {
             tag = freedom

@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.fmt.v2ray
 
 import android.text.TextUtils
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
@@ -37,6 +38,15 @@ fun StandardV2RayBean.isTLS(): Boolean {
 
 fun StandardV2RayBean.setTLS(boolean: Boolean) {
     security = if (boolean) "tls" else ""
+}
+
+internal fun parseXhttpExtraMode(extraRaw: String?): String? {
+    val raw = extraRaw?.trim()?.takeIf { it.startsWith("{") } ?: return null
+    return runCatching {
+        val obj = JsonParser.parseString(raw).asJsonObject
+        val el = obj.get("mode")?.takeIf { !it.isJsonNull } ?: return@runCatching null
+        el.asString.trim().takeIf { it.isNotBlank() }
+    }.getOrNull()
 }
 
 fun parseV2Ray(link: String): StandardV2RayBean {
@@ -126,8 +136,10 @@ fun parseV2Ray(link: String): StandardV2RayBean {
                     bean.host = it
                 }
                 if (protocol == "xhttp" || protocol == "splithttp") {
-                    url.queryParameter("mode")?.let {
-                        bean.earlyDataHeaderName = it
+                    val modeParam = url.queryParameter("mode")?.takeIf { it.isNotBlank() }
+                        ?: parseXhttpExtraMode(url.queryParameter("extra"))
+                    if (!modeParam.isNullOrBlank()) {
+                        bean.earlyDataHeaderName = modeParam
                     }
                 }
             }
@@ -232,8 +244,10 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
                 path = it
             }
             if (type == "xhttp" || type == "splithttp") {
-                url.queryParameter("mode")?.let {
-                    earlyDataHeaderName = it
+                val modeParam = url.queryParameter("mode")?.takeIf { it.isNotBlank() }
+                    ?: parseXhttpExtraMode(url.queryParameter("extra"))
+                if (!modeParam.isNullOrBlank()) {
+                    earlyDataHeaderName = modeParam
                 }
             }
         }

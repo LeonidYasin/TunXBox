@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -128,5 +130,26 @@ func TestCoreLogRingAndDiagnosticTracker(t *testing.T) {
 	snapAfter := tracker.snapshot("proxy")
 	if snapAfter["activeCount"] != 0 {
 		t.Fatalf("expected activeCount=0 after close, got %v", snapAfter["activeCount"])
+	}
+}
+
+func TestAutoDetectInterfaceControlSkipsMissingProtectPathWhenStopped(t *testing.T) {
+	prevBg := isBgProcess
+	isBgProcess = false
+	defer func() { isBgProcess = prevBg }()
+
+	tmp := t.TempDir()
+	origWd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(tmp); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(origWd) }()
+
+	wrapper := &boxPlatformInterfaceWrapper{}
+	if err := wrapper.AutoDetectInterfaceControl(1); err != nil {
+		t.Fatalf("expected nil when protect_path is absent (%s), got %v", filepath.Join(tmp, "protect_path"), err)
 	}
 }

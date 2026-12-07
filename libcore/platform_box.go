@@ -21,6 +21,7 @@ import (
 	E "github.com/sagernet/sing/common/exceptions"
 	"github.com/sagernet/sing/common/logger"
 	N "github.com/sagernet/sing/common/network"
+	"golang.org/x/sys/unix"
 )
 
 var boxPlatformInterfaceInstance platform.Interface = &boxPlatformInterfaceWrapper{}
@@ -57,7 +58,12 @@ func (w *boxPlatformInterfaceWrapper) UsePlatformAutoDetectInterfaceControl() bo
 func (w *boxPlatformInterfaceWrapper) AutoDetectInterfaceControl(fd int) error {
 	// call protect_path
 	if !isBgProcess {
-		return sendFdToProtect(fd, "protect_path")
+		err := sendFdToProtect(fd, "protect_path")
+		if err != nil && (errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ECONNREFUSED)) {
+			// When VPN service is stopped, protect_path is inactive and sockets do not need exclusion.
+			return nil
+		}
+		return err
 	}
 	// bg process call VPNService
 	return intfBox.AutoDetectInterfaceControl(int32(fd))

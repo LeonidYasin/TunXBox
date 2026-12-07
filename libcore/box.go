@@ -7,6 +7,7 @@ import (
 	"io"
 	"libcore/device"
 	"log"
+	"os"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -266,6 +267,7 @@ func goServeProtect(start bool) {
 	if protectCloser != nil {
 		protectCloser.Close()
 		protectCloser = nil
+		_ = os.Remove("protect_path")
 	}
 	if start {
 		protectCloser = protect_server.ServeProtect("protect_path", false, 0, func(fd int) {

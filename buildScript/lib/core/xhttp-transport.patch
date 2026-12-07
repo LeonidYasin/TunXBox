@@ -73,10 +73,10 @@ index ab52f55..8186c06 100644
  	}
 diff --git a/transport/v2rayxhttp/client.go b/transport/v2rayxhttp/client.go
 new file mode 100644
-index 0000000..1c956fc
+index 0000000..08c2a44
 --- /dev/null
 +++ b/transport/v2rayxhttp/client.go
-@@ -0,0 +1,394 @@
+@@ -0,0 +1,545 @@
 +package v2rayxhttp
 +
 +import (
@@ -108,7 +108,10 @@ index 0000000..1c956fc
 +
 +var _ adapter.V2RayClientTransport = (*Client)(nil)
 +
-+const maxPacketUploadBytes = 1000 * 1000
++const (
++	maxPacketUploadBytes = 1000 * 1000
++	maxAutoReplayBytes   = 64 * 1024
++)
 +
 +type Client struct {
 +	ctx        context.Context
@@ -119,17 +122,30 @@ index 0000000..1c956fc
 +	baseURL    url.URL
 +	rawQuery   string
 +	host       string
-+	mode       string
++	modes      []string
++	autoMode   bool
++	modeIdx    atomic.Int32
 +	headers    http.Header
 +}
 +
 +func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, options option.V2RayXHTTPOptions, tlsConfig tls.Config) (adapter.V2RayClientTransport, error) {
++	isH2 := tlsConfig != nil && !(len(tlsConfig.NextProtos()) == 1 && strings.EqualFold(tlsConfig.NextProtos()[0], "http/1.1"))
 +	var transport http.RoundTripper
-+	isH2 := tlsConfig != nil
-+	if !isH2 {
++	if tlsConfig == nil {
 +		transport = &http.Transport{
 +			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 +				return dialer.DialContext(ctx, network, serverAddr)
++			},
++			IdleConnTimeout: 90 * time.Second,
++		}
++	} else if !isH2 {
++		transport = &http.Transport{
++			DialTLSContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
++				conn, err := dialer.DialContext(ctx, network, serverAddr)
++				if err != nil {
++					return nil, err
++				}
++				return tls.ClientHandshake(ctx, conn, tlsConfig)
 +			},
 +			IdleConnTimeout: 90 * time.Second,
 +		}
@@ -157,18 +173,26 @@ index 0000000..1c956fc
 +	if rawPath == "" || rawPath[0] != '/' {
 +		rawPath = "/" + rawPath
 +	}
++	if !strings.HasSuffix(rawPath, "/") {
++		rawPath += "/"
++	}
 +
-+	mode := strings.ToLower(strings.TrimSpace(options.Mode))
-+	switch mode {
++	rawMode := strings.ToLower(strings.TrimSpace(options.Mode))
++	var modes []string
++	var autoMode bool
++	switch rawMode {
 +	case "", "auto":
++		autoMode = true
 +		if isH2 {
-+			mode = "stream-up"
++			// Xray XHTTP defaults to stream-one over TLS/H2, falling back to stream-up/packet-up if rejected.
++			modes = []string{"stream-one", "stream-up", "packet-up"}
 +		} else {
-+			mode = "packet-up"
++			modes = []string{"packet-up", "stream-up", "stream-one"}
 +		}
 +	case "stream-one", "stream-up", "packet-up":
++		modes = []string{rawMode}
 +	default:
-+		return nil, E.New("unsupported xhttp mode: ", mode)
++		return nil, E.New("unsupported xhttp mode: ", rawMode)
 +	}
 +
 +	host := strings.TrimSpace(options.Host)
@@ -180,7 +204,7 @@ index 0000000..1c956fc
 +	}
 +
 +	scheme := "http"
-+	if isH2 {
++	if tlsConfig != nil {
 +		scheme = "https"
 +	}
 +	baseURL := url.URL{
@@ -197,7 +221,8 @@ index 0000000..1c956fc
 +		baseURL:    baseURL,
 +		rawQuery:   rawQuery,
 +		host:       host,
-+		mode:       mode,
++		modes:      modes,
++		autoMode:   autoMode,
 +		headers:    options.Headers.Build(),
 +	}, nil
 +}
@@ -207,110 +232,154 @@ index 0000000..1c956fc
 +	return nil
 +}
 +
++func shouldRetryFallbackStatus(statusCode int) bool {
++	return statusCode == http.StatusNotFound ||
++		statusCode == http.StatusMethodNotAllowed ||
++		statusCode == http.StatusNotImplemented
++}
++
 +func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
 +	connCtx, connCancel := context.WithCancel(context.Background())
-+	sessionId := randomUUIDv4()
-+
-+	if c.mode == "stream-one" {
-+		pipeR, pipeW := io.Pipe()
-+		reqURL := c.buildRequestURL("", "")
-+		req, err := c.newRequest(connCtx, http.MethodPost, reqURL, pipeR)
-+		if err != nil {
-+			connCancel()
-+			pipeR.Close()
-+			pipeW.Close()
-+			return nil, err
-+		}
-+		xc := newXHTTPConn(connCancel, pipeW, c.serverAddr)
-+		go func() {
-+			resp, err := c.transport.RoundTrip(req)
-+			if err != nil {
-+				xc.setupReader(nil, err)
-+				return
-+			}
-+			if resp.StatusCode != http.StatusOK {
-+				resp.Body.Close()
-+				xc.setupReader(nil, E.New("v2ray-xhttp stream-one unexpected status: ", resp.Status))
-+				return
-+			}
-+			xc.setupReader(resp.Body, nil)
-+		}()
-+		return xc, nil
++	startIdx := int(c.modeIdx.Load())
++	if startIdx < 0 || startIdx >= len(c.modes) {
++		startIdx = 0
 +	}
-+
-+	downURL := c.buildRequestURL(sessionId, "")
-+	downReq, err := c.newRequest(connCtx, http.MethodGet, downURL, nil)
-+	if err != nil {
-+		connCancel()
++	xc := newXHTTPConn(connCancel, c.serverAddr, c.autoMode && startIdx < len(c.modes)-1)
++	if err := c.startAttempt(connCtx, xc, startIdx, 0, nil); err != nil {
++		xc.Close()
 +		return nil, err
 +	}
++	return xc, nil
++}
 +
-+	var pipeW *io.PipeWriter
++func (c *Client) startAttempt(connCtx context.Context, xc *xhttpConn, idx int, retriesUsed int, replay []byte) error {
++	mode := c.modes[idx]
++	attemptCtx, attemptCancel := context.WithCancel(connCtx)
++	sessionId := randomUUIDv4()
++	canRetry := c.autoMode && idx+1 < len(c.modes) && retriesUsed < len(c.modes)-1
++
++	attempt := &xhttpAttempt{cancel: attemptCancel}
 +	var pipeR *io.PipeReader
-+	if c.mode == "stream-up" {
-+		pipeR, pipeW = io.Pipe()
-+	}
-+	xc := newXHTTPConn(connCancel, pipeW, c.serverAddr)
-+
-+	go func() {
-+		resp, err := c.transport.RoundTrip(downReq)
-+		if err != nil {
-+			xc.setupReader(nil, err)
-+			return
-+		}
-+		if resp.StatusCode != http.StatusOK {
-+			resp.Body.Close()
-+			xc.setupReader(nil, E.New("v2ray-xhttp downlink unexpected status: ", resp.Status))
-+			return
-+		}
-+		xc.setupReader(resp.Body, nil)
-+	}()
-+
-+	if c.mode == "stream-up" {
-+		upURL := c.buildRequestURL(sessionId, "")
-+		upReq, err := c.newRequest(connCtx, http.MethodPost, upURL, pipeR)
-+		if err != nil {
-+			xc.Close()
-+			return nil, err
-+		}
-+		go func() {
-+			resp, err := c.transport.RoundTrip(upReq)
++	if mode == "stream-one" || mode == "stream-up" {
++		pr, pw := io.Pipe()
++		pipeR = pr
++		attempt.pipeW = pw
++	} else {
++		attempt.packetSender = func(data []byte, seq int64) error {
++			postURL := c.buildRequestURL(sessionId, strconv.FormatInt(seq, 10))
++			postReq, err := c.newRequest(attemptCtx, http.MethodPost, postURL, bytes.NewReader(data))
 +			if err != nil {
-+				pipeR.CloseWithError(err)
++				return err
++			}
++			postReq.ContentLength = int64(len(data))
++			postReq.GetBody = func() (io.ReadCloser, error) {
++				return io.NopCloser(bytes.NewReader(data)), nil
++			}
++			resp, err := c.transport.RoundTrip(postReq)
++			if err != nil {
++				return err
++			}
++			_, _ = io.Copy(io.Discard, resp.Body)
++			resp.Body.Close()
++			if resp.StatusCode != http.StatusOK {
++				return E.New("v2ray-xhttp packet-up unexpected status: ", resp.Status)
++			}
++			return nil
++		}
++	}
++
++	var req *http.Request
++	var upReq *http.Request
++	var err error
++	if mode == "stream-one" {
++		reqURL := c.buildRequestURL("", "")
++		req, err = c.newRequest(attemptCtx, http.MethodPost, reqURL, pipeR)
++	} else {
++		downURL := c.buildRequestURL(sessionId, "")
++		req, err = c.newRequest(attemptCtx, http.MethodGet, downURL, nil)
++		if err == nil && mode == "stream-up" {
++			upURL := c.buildRequestURL(sessionId, "")
++			upReq, err = c.newRequest(attemptCtx, http.MethodPost, upURL, pipeR)
++		}
++	}
++	if err != nil {
++		attemptCancel()
++		if attempt.pipeW != nil {
++			_ = attempt.pipeW.Close()
++			_ = pipeR.Close()
++		}
++		return err
++	}
++
++	xc.setAttempt(attempt)
++
++	if len(replay) > 0 {
++		go func() {
++			if _, werr := attempt.write(replay); werr != nil && attempt.pipeW != nil {
++				_ = attempt.pipeW.CloseWithError(werr)
++			}
++		}()
++	}
++
++	if mode == "stream-up" && upReq != nil {
++		go func() {
++			resp, rerr := c.transport.RoundTrip(upReq)
++			if rerr != nil {
++				_ = pipeR.CloseWithError(rerr)
 +				return
 +			}
 +			_, _ = io.Copy(io.Discard, resp.Body)
 +			resp.Body.Close()
 +			if resp.StatusCode != http.StatusOK {
-+				pipeR.CloseWithError(E.New("v2ray-xhttp stream-up unexpected status: ", resp.Status))
++				_ = pipeR.CloseWithError(E.New("v2ray-xhttp stream-up unexpected status: ", resp.Status))
 +			}
 +		}()
-+		return xc, nil
 +	}
 +
-+	// packet-up: write serialized HTTP POST chunks
-+	xc.packetSender = func(data []byte, seq int64) error {
-+		postURL := c.buildRequestURL(sessionId, strconv.FormatInt(seq, 10))
-+		postReq, err := c.newRequest(connCtx, http.MethodPost, postURL, bytes.NewReader(data))
-+		if err != nil {
-+			return err
++	go func() {
++		resp, rerr := c.transport.RoundTrip(req)
++		if rerr != nil {
++			if xc.closed.Load() {
++				attempt.abort(net.ErrClosed)
++				xc.setupReader(nil, net.ErrClosed)
++				return
++			}
++			attempt.abort(rerr)
++			label := "downlink"
++			if mode == "stream-one" {
++				label = "stream-one"
++			}
++			_ = label
++			xc.setupReader(nil, rerr)
++			return
 +		}
-+		postReq.ContentLength = int64(len(data))
-+		postReq.GetBody = func() (io.ReadCloser, error) {
-+			return io.NopCloser(bytes.NewReader(data)), nil
-+		}
-+		resp, err := c.transport.RoundTrip(postReq)
-+		if err != nil {
-+			return err
-+		}
-+		_, _ = io.Copy(io.Discard, resp.Body)
-+		resp.Body.Close()
 +		if resp.StatusCode != http.StatusOK {
-+			return E.New("v2ray-xhttp packet-up unexpected status: ", resp.Status)
++			resp.Body.Close()
++			if canRetry && shouldRetryFallbackStatus(resp.StatusCode) && !xc.closed.Load() {
++				nextIdx := idx + 1
++				c.modeIdx.CompareAndSwap(int32(idx), int32(nextIdx))
++				attempt.abort(E.New("retrying xhttp mode"))
++				buffered, ok := xc.snapshotReplay()
++				if ok {
++					if serr := c.startAttempt(connCtx, xc, nextIdx, retriesUsed+1, buffered); serr == nil {
++						return
++					}
++				}
++			}
++			label := "downlink"
++			if mode == "stream-one" {
++				label = "stream-one"
++			}
++			errStatus := E.New("v2ray-xhttp ", label, " unexpected status: ", resp.Status)
++			attempt.abort(errStatus)
++			xc.setupReader(nil, errStatus)
++			return
 +		}
-+		return nil
-+	}
-+	return xc, nil
++		xc.markConfirmed()
++		xc.setupReader(resp.Body, nil)
++	}()
++
++	return nil
 +}
 +
 +func (c *Client) buildRequestURL(sessionId, seqStr string) string {
@@ -354,7 +423,12 @@ index 0000000..1c956fc
 +		}
 +	}
 +	if req.Header.Get("Referer") == "" {
-+		req.Header.Set("Referer", rawURL)
++		if refURL, err := url.Parse(rawURL); err == nil && c.host != "" {
++			refURL.Host = c.host
++			req.Header.Set("Referer", refURL.String())
++		} else {
++			req.Header.Set("Referer", rawURL)
++		}
 +	}
 +	if req.Header.Get("User-Agent") == "" {
 +		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
@@ -371,13 +445,65 @@ index 0000000..1c956fc
 +	return hexStr[0:8] + "-" + hexStr[8:12] + "-" + hexStr[12:16] + "-" + hexStr[16:20] + "-" + hexStr[20:32]
 +}
 +
-+type xhttpConn struct {
++type xhttpAttempt struct {
 +	cancel       context.CancelFunc
 +	pipeW        *io.PipeWriter
 +	packetSender func([]byte, int64) error
 +	seq          atomic.Int64
 +	writeMu      sync.Mutex
-+	serverAddr   M.Socksaddr
++	aborted      atomic.Bool
++}
++
++func (a *xhttpAttempt) write(b []byte) (int, error) {
++	if a == nil {
++		return 0, net.ErrClosed
++	}
++	if a.pipeW != nil {
++		return a.pipeW.Write(b)
++	}
++	a.writeMu.Lock()
++	defer a.writeMu.Unlock()
++	total := 0
++	for len(b) > 0 {
++		chunk := b
++		if len(chunk) > maxPacketUploadBytes {
++			chunk = b[:maxPacketUploadBytes]
++		}
++		copied := make([]byte, len(chunk))
++		copy(copied, chunk)
++		seq := a.seq.Add(1) - 1
++		if err := a.packetSender(copied, seq); err != nil {
++			return total, err
++		}
++		total += len(chunk)
++		b = b[len(chunk):]
++	}
++	return total, nil
++}
++
++func (a *xhttpAttempt) abort(err error) {
++	if a == nil {
++		return
++	}
++	a.aborted.Store(true)
++	a.cancel()
++	if a.pipeW != nil {
++		if err != nil {
++			_ = a.pipeW.CloseWithError(err)
++		} else {
++			_ = a.pipeW.Close()
++		}
++	}
++}
++
++type xhttpConn struct {
++	cancel     context.CancelFunc
++	serverAddr M.Socksaddr
++
++	attemptMu sync.Mutex
++	attempt   *xhttpAttempt
++	buffering bool
++	replayBuf []byte
 +
 +	readyOnce sync.Once
 +	readyCh   chan struct{}
@@ -386,13 +512,37 @@ index 0000000..1c956fc
 +	closed    atomic.Bool
 +}
 +
-+func newXHTTPConn(cancel context.CancelFunc, pipeW *io.PipeWriter, serverAddr M.Socksaddr) *xhttpConn {
++func newXHTTPConn(cancel context.CancelFunc, serverAddr M.Socksaddr, enableReplay bool) *xhttpConn {
 +	return &xhttpConn{
 +		cancel:     cancel,
-+		pipeW:      pipeW,
 +		serverAddr: serverAddr,
++		buffering:  enableReplay,
 +		readyCh:    make(chan struct{}),
 +	}
++}
++
++func (c *xhttpConn) setAttempt(a *xhttpAttempt) {
++	c.attemptMu.Lock()
++	c.attempt = a
++	c.attemptMu.Unlock()
++}
++
++func (c *xhttpConn) snapshotReplay() ([]byte, bool) {
++	c.attemptMu.Lock()
++	defer c.attemptMu.Unlock()
++	if !c.buffering {
++		return nil, false
++	}
++	copied := make([]byte, len(c.replayBuf))
++	copy(copied, c.replayBuf)
++	return copied, true
++}
++
++func (c *xhttpConn) markConfirmed() {
++	c.attemptMu.Lock()
++	c.buffering = false
++	c.replayBuf = nil
++	c.attemptMu.Unlock()
 +}
 +
 +func (c *xhttpConn) setupReader(r io.ReadCloser, err error) {
@@ -418,27 +568,23 @@ index 0000000..1c956fc
 +	if c.closed.Load() {
 +		return 0, net.ErrClosed
 +	}
-+	if c.pipeW != nil {
-+		return c.pipeW.Write(b)
++	c.attemptMu.Lock()
++	attempt := c.attempt
++	canBuffer := c.buffering && len(c.replayBuf)+len(b) <= maxAutoReplayBytes
++	if canBuffer {
++		c.replayBuf = append(c.replayBuf, b...)
++	} else if c.buffering {
++		c.buffering = false
++		c.replayBuf = nil
 +	}
-+	c.writeMu.Lock()
-+	defer c.writeMu.Unlock()
-+	total := 0
-+	for len(b) > 0 {
-+		chunk := b
-+		if len(chunk) > maxPacketUploadBytes {
-+			chunk = b[:maxPacketUploadBytes]
-+		}
-+		copied := make([]byte, len(chunk))
-+		copy(copied, chunk)
-+		seq := c.seq.Add(1) - 1
-+		if err := c.packetSender(copied, seq); err != nil {
-+			return total, err
-+		}
-+		total += len(chunk)
-+		b = b[len(chunk):]
++	c.attemptMu.Unlock()
++
++	n, err := attempt.write(b)
++	if err != nil && !c.closed.Load() && attempt != nil && attempt.aborted.Load() && canBuffer {
++		// Previous probe attempt aborted to switch fallback mode; replayBuf holds this write for retry.
++		return len(b), nil
 +	}
-+	return total, nil
++	return n, err
 +}
 +
 +func (c *xhttpConn) Close() error {
@@ -446,8 +592,13 @@ index 0000000..1c956fc
 +		return nil
 +	}
 +	c.cancel()
-+	if c.pipeW != nil {
-+		_ = c.pipeW.Close()
++	c.attemptMu.Lock()
++	attempt := c.attempt
++	c.buffering = false
++	c.replayBuf = nil
++	c.attemptMu.Unlock()
++	if attempt != nil {
++		attempt.abort(net.ErrClosed)
 +	}
 +	select {
 +	case <-c.readyCh:
@@ -473,14 +624,15 @@ index 0000000..1c956fc
 +}
 diff --git a/transport/v2rayxhttp/client_test.go b/transport/v2rayxhttp/client_test.go
 new file mode 100644
-index 0000000..90cfc93
+index 0000000..710bf0c
 --- /dev/null
 +++ b/transport/v2rayxhttp/client_test.go
-@@ -0,0 +1,161 @@
+@@ -0,0 +1,321 @@
 +package v2rayxhttp
 +
 +import (
 +	"context"
++	"crypto/tls"
 +	"io"
 +	"net"
 +	"net/http"
@@ -490,6 +642,8 @@ index 0000000..90cfc93
 +	"sync"
 +	"testing"
 +
++	"github.com/sagernet/sing-box/adapter"
++	sbTLS "github.com/sagernet/sing-box/common/tls"
 +	"github.com/sagernet/sing-box/option"
 +	M "github.com/sagernet/sing/common/metadata"
 +	N "github.com/sagernet/sing/common/network"
@@ -503,6 +657,31 @@ index 0000000..90cfc93
 +
 +func (directTestDialer) ListenPacket(context.Context, M.Socksaddr) (net.PacketConn, error) {
 +	panic("unused")
++}
++
++func newLocalH2TestServer(t *testing.T, handler http.Handler) (*httptest.Server, sbTLS.Config, M.Socksaddr) {
++	t.Helper()
++	srv := httptest.NewUnstartedServer(handler)
++	srv.EnableHTTP2 = true
++	srv.TLS = &tls.Config{
++		NextProtos: []string{"h2"},
++	}
++	srv.StartTLS()
++	t.Cleanup(srv.Close)
++
++	tlsCfg, err := sbTLS.NewSTDClient(context.Background(), "localhost", option.OutboundTLSOptions{
++		Enabled:    true,
++		ServerName: "localhost",
++		Insecure:   true,
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	u, err := url.Parse(srv.URL)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return srv, tlsCfg, M.ParseSocksaddr(u.Host)
 +}
 +
 +func TestPacketUpRoundTripAndOptionsJSON(t *testing.T) {
@@ -580,6 +759,10 @@ index 0000000..90cfc93
 +func TestStreamUpAndStreamOneModes(t *testing.T) {
 +	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 +		if r.Method == http.MethodPost {
++			if r.URL.Path != "/xhttp/" {
++				w.WriteHeader(http.StatusNotFound)
++				return
++			}
 +			body, _ := io.ReadAll(r.Body)
 +			w.WriteHeader(http.StatusOK)
 +			_, _ = w.Write(body)
@@ -605,7 +788,7 @@ index 0000000..90cfc93
 +		t.Fatal(err)
 +	}
 +	_, _ = conn.Write([]byte("ping"))
-+	conn.(*xhttpConn).pipeW.Close()
++	conn.(*xhttpConn).attempt.pipeW.Close()
 +	resp, err := io.ReadAll(conn)
 +	if err != nil {
 +		t.Fatal(err)
@@ -637,4 +820,132 @@ index 0000000..90cfc93
 +	conn2.Close()
 +}
 +
++func TestAutoModePrefersStreamOneOnH2AndFallsBackOn404(t *testing.T) {
++	// 1. Server configured like Xray stream-one: accepts POST /xhttp/, rejects /xhttp/<uuid> with 404.
++	_, tlsCfg1, addr1 := newLocalH2TestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.URL.Path != "/xhttp/" || r.Method != http.MethodPost {
++			w.WriteHeader(http.StatusNotFound)
++			return
++		}
++		w.WriteHeader(http.StatusOK)
++		if fl, ok := w.(http.Flusher); ok {
++			fl.Flush()
++		}
++		buf := make([]byte, 1024)
++		for {
++			n, err := r.Body.Read(buf)
++			if n > 0 {
++				_, _ = w.Write(buf[:n])
++				if fl, ok := w.(http.Flusher); ok {
++					fl.Flush()
++				}
++			}
++			if err != nil {
++				break
++			}
++		}
++	}))
++	client1, err := NewClient(context.Background(), directTestDialer{}, addr1, option.V2RayXHTTPOptions{
++		Path: "/xhttp",
++		Mode: "auto",
++	}, tlsCfg1)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer client1.Close()
++
++	c1, err := client1.DialContext(context.Background())
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := c1.Write([]byte("hello-stream-one")); err != nil {
++		t.Fatal(err)
++	}
++	out1 := make([]byte, len("hello-stream-one"))
++	if _, err := io.ReadFull(c1, out1); err != nil {
++		t.Fatal(err)
++	}
++	if string(out1) != "hello-stream-one" {
++		t.Fatalf("got %q want hello-stream-one", string(out1))
++	}
++	c1.Close()
++
++	// 2. Server rejects stream-one POST /xhttp/ with 404 and expects stream-up session GET/POST /xhttp/<session>.
++	var mu sync.Mutex
++	sessions := map[string]io.ReadCloser{}
++	pipes := map[string]*io.PipeWriter{}
++	_, tlsCfg2, addr2 := newLocalH2TestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		rest := strings.TrimPrefix(r.URL.Path, "/xhttp/")
++		if rest == "" || r.URL.Path == "/xhttp/" {
++			w.WriteHeader(http.StatusNotFound)
++			return
++		}
++		sid := strings.SplitN(rest, "/", 2)[0]
++		mu.Lock()
++		pr, ok := sessions[sid]
++		pw := pipes[sid]
++		if !ok {
++			rPipe, wPipe := io.Pipe()
++			pr, pw = rPipe, wPipe
++			sessions[sid] = pr
++			pipes[sid] = pw
++		}
++		mu.Unlock()
++		switch r.Method {
++		case http.MethodGet:
++			w.WriteHeader(http.StatusOK)
++			if fl, ok := w.(http.Flusher); ok {
++				fl.Flush()
++			}
++			buf := make([]byte, 1024)
++			for {
++				n, err := pr.Read(buf)
++				if n > 0 {
++					_, _ = w.Write(buf[:n])
++					if fl, ok := w.(http.Flusher); ok {
++						fl.Flush()
++					}
++				}
++				if err != nil {
++					break
++				}
++			}
++		case http.MethodPost:
++			buf := make([]byte, 1024)
++			n, _ := r.Body.Read(buf)
++			if n > 0 {
++				_, _ = pw.Write(buf[:n])
++			}
++			_, _ = io.Copy(pw, r.Body)
++			_ = pw.Close()
++			w.WriteHeader(http.StatusOK)
++		}
++	}))
++	client2, err := NewClient(context.Background(), directTestDialer{}, addr2, option.V2RayXHTTPOptions{
++		Path: "/xhttp",
++		Mode: "auto",
++	}, tlsCfg2)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer client2.Close()
++
++	c2, err := client2.DialContext(context.Background())
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := c2.Write([]byte("hello-fallback")); err != nil {
++		t.Fatal(err)
++	}
++	out2 := make([]byte, len("hello-fallback"))
++	if _, err := io.ReadFull(c2, out2); err != nil {
++		t.Fatal(err)
++	}
++	if string(out2) != "hello-fallback" {
++		t.Fatalf("got %q want hello-fallback", string(out2))
++	}
++	c2.Close()
++}
++
++var _ adapter.V2RayClientTransport = (*Client)(nil)
 +var _ N.Dialer = directTestDialer{}

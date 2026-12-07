@@ -46,4 +46,11 @@ class UnsupportedV2RayTransportTest {
         assertFalse(error.message!!.contains("synthetic-secret"))
         assertFalse(error.message!!.contains("synthetic-token"))
     }
+
+    @Test fun parseXhttpExtraModeExtractsModeFromExtraJsonOnly() {
+        assertEquals("stream-one", parseXhttpExtraMode("""{"mode":"stream-one","xPaddingBytes":"100-1000"}"""))
+        assertNull(parseXhttpExtraMode("""{"xPaddingBytes":"100-1000"}"""))
+        assertNull(parseXhttpExtraMode("not-json"))
+        assertNull(parseXhttpExtraMode(null))
+    }
 }
