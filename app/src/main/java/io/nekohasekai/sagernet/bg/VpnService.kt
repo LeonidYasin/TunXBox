@@ -21,6 +21,10 @@ import android.net.VpnService as BaseVpnService
 class VpnService : BaseVpnService(),
     BaseService.Interface {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(io.nekohasekai.sagernet.utils.AppLanguage.wrapBaseContext(newBase))
+    }
+
     companion object {
 
         const val PRIVATE_VLAN4_CLIENT = "172.19.0.1"
@@ -76,6 +80,9 @@ class VpnService : BaseVpnService(),
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             } else return super<BaseService.Interface>.onStartCommand(intent, flags, startId)
+        }
+        if (data.notification == null) {
+            data.notification = createNotification("")
         }
         stopRunner()
         return Service.START_NOT_STICKY
@@ -208,7 +215,17 @@ class VpnService : BaseVpnService(),
         }
     }
 
-    override fun onRevoke() = stopRunner()
+    override fun onRevoke() {
+        io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyCoreError(
+            this,
+            data.proxy?.profile?.displayName(),
+            io.nekohasekai.sagernet.utils.AppLanguage.string(
+                this,
+                R.string.vpn_permission_revoked,
+            ) { "System VPN permission revoked" },
+        )
+        stopRunner()
+    }
 
     override fun onDestroy() {
         DataStore.vpnService = null

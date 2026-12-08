@@ -16,6 +16,13 @@ Proxy credentials/private keys, subscription URLs (opaque path/query может 
 - Payload/decompressed group bytes ограничены 2 MiB; group record count и known types/dependencies проверяются; group import выполняется в transaction.
 - Closing/backgrounding QR/phone export UI останавливает server. Sender status “provided for import” не выдаётся за подтверждение remote success.
 
+## Встроенный LAN API диагностики и MCP сервер
+
+- Доступен локально и в доверенной локальной сети (`127.0.0.1`, `::1`, private/link-local/CGNAT, по умолчанию порт `8766` с проверкой занятости).
+- Обязательная 256-bit Bearer-аутентификация (constant-time сравнение), проверка `Host` header и запрет cross-origin запросов (DNS rebinding protection).
+- Автоматическое редактирование (`DiagnosticLogRedactor`) скрывает UUID, пароли, REALITY `public_key`/`short_id`, WireGuard `private_key`, `auth_str` и URL userinfo/tokens перед выдачей логов и снимков.
+- Удалённое управление (`select_profile`, `control_vpn`, `update_subscription`) может быть отключено переключателем в «LAN и MCP диагностика». Не следует открывать порт в ненадёжные сети или Интернет (transport — локальный HTTP).
+
 ## Storage, permissions и ОС
 
 Room содержит секретные профили. [backup descriptors](../app/src/main/res/xml/backup_descriptor.xml) включают базы; ручной JSON backup также может содержать credentials. App-local backup не следует автоматически считать зашифрованным. Защита platform backup зависит от Android/провайдера; хранить exports безопасно.

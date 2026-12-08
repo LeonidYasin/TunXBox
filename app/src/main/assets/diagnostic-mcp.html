@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TunXBox Local Diagnostics &amp; MCP</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 16px; }
+  h1 { font-size: 1.25rem; margin: 0 0 12px; color: #38bdf8; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  label { display: block; font-size: 0.85rem; color: #94a3b8; margin-bottom: 4px; }
+  input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-family: monospace; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button { background: #0284c7; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #0369a1; }
+  pre { background: #020617; border-radius: 8px; padding: 12px; overflow: auto; max-height: 480px; font-size: 0.82rem; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
+</style>
+</head>
+<body>
+  <h1>TunXBox Local Diagnostics &amp; MCP Console</h1>
+  <div class="card">
+    <label for="token">Bearer Token (from TunXBox → Remote Diagnostics, or #token=... URL fragment)</label>
+    <input id="token" type="password" placeholder="Paste 64-char hex Bearer token">
+    <div class="row">
+      <button onclick="load('/api/v1/status')">Status</button>
+      <button onclick="load('/api/v1/diagnostics')">Diagnostics + Timeline</button>
+      <button onclick="load('/api/v1/connections')">Active Connections</button>
+      <button onclick="load('/api/v1/logs?lines=120')">Logs</button>
+      <button onclick="load('/api/v1/profiles')">Profiles</button>
+      <button onclick="post('/api/v1/actions/test', {})">Run URL Test</button>
+      <button onclick="post('/api/v1/actions/extended', {})">Extended Check</button>
+    </div>
+  </div>
+  <div class="card">
+    <pre id="out">Ready. Enter Bearer token and choose a view.</pre>
+  </div>
+<script>
+const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+if (hash.get('token')) document.getElementById('token').value = hash.get('token');
+function headers() {
+  return { 'Authorization': 'Bearer ' + document.getElementById('token').value.trim(), 'Content-Type': 'application/json' };
+}
+async function load(path) {
+  const out = document.getElementById('out');
+  out.textContent = 'Loading ' + path + '...';
+  try {
+    const r = await fetch(path, { headers: headers() });
+    out.textContent = JSON.stringify(await r.json(), null, 2);
+  } catch (e) { out.textContent = 'Error: ' + e; }
+}
+async function post(path, body) {
+  const out = document.getElementById('out');
+  out.textContent = 'Running ' + path + '...';
+  try {
+    const r = await fetch(path, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+    out.textContent = JSON.stringify(await r.json(), null, 2);
+  } catch (e) { out.textContent = 'Error: ' + e; }
+}
+</script>
+</body>
+</html>

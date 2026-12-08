@@ -34,7 +34,7 @@ flowchart TB
 | Service control | Bind/callbacks, foreground state, stop/reload, VPN/proxy entry | [bg](../app/src/main/java/io/nekohasekai/sagernet/bg), [AIDL](../app/src/main/aidl) |
 | Native | Go mobile binding, sing-box, interface/DNS/platform bridge, HTTP, assets, STUN/ECH/procfs helpers | [libcore](../libcore), [NativeInterface](../app/src/main/java/moe/matsuri/nb4a/NativeInterface.kt) |
 | Data plane | TUN sockets, core routing/DNS/outbounds and optional plugin processes | VpnService/BoxInstance/ProxyInstance, native dependencies |
-| Transfer | Browser frontend, receive/export server, explicit scanner client, group codec | TvTransferServer/Client/GroupTransfer, [browser asset](../app/src/main/assets/tv-transfer.html) |
+| Transfer & Remote Control | Browser/QR transfer, LAN MCP/REST (`:8766`), LocalSend-style UDP/HTTP discovery (`:8767`), built-in CLI/Sandbox ([remote-diagnostics-and-cli](remote-diagnostics-and-cli.md)) | TvTransferServer/Client, DiagnosticMcpServer/Controller, LanDiscoveryService, CliConsoleActivity, [browser asset](../app/src/main/assets/tv-transfer.html) |
 | App lifecycle | UI-only close/rebirth; separate full configuration restart | AppLifecycleActions; ProcessPhoenix `:phoenix`; Backup restore/settings paths |
 
 ## Подключение

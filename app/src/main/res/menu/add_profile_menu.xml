@@ -101,6 +101,21 @@
                 android:id="@+id/action_remove_duplicate"
                 android:title="@string/remove_duplicate" />
             <item
+                android:id="@+id/action_connection_quality_bg"
+                android:title="@string/tv_quality_title" />
+            <item
+                android:id="@+id/action_connection_auto_check"
+                android:title="@string/tv_group_action_auto_check" />
+            <item
+                android:id="@+id/action_byedpi_group_tune"
+                android:title="@string/byedpi_group_tune_action" />
+            <item
+                android:id="@+id/action_byedpi_create_standalone"
+                android:title="@string/byedpi_create_standalone" />
+            <item
+                android:id="@+id/action_tv_overlay"
+                android:title="@string/tv_overlay_tile_title" />
+            <item
                 android:id="@+id/action_connection_tcp_ping"
                 android:title="@string/connection_test_tcp_ping" />
             <item
@@ -126,6 +141,9 @@
                         <item
                             android:id="@+id/action_order_by_delay"
                             android:title="@string/group_order_by_delay" />
+                        <item
+                            android:id="@+id/action_order_by_quality"
+                            android:title="@string/tv_group_sort_quality" />
                     </group>
                 </menu>
             </item>

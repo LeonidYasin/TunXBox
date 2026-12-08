@@ -175,6 +175,7 @@ class MainActivity : ThemedActivity(),
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }
+        io.nekohasekai.sagernet.ui.update.ApkPushUpdater.handleInstallIntent(this, intent)
     }
 
     fun refreshNavMenu(clashApi: Boolean) {
@@ -187,6 +188,7 @@ class MainActivity : ThemedActivity(),
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (io.nekohasekai.sagernet.ui.update.ApkPushUpdater.handleInstallIntent(this, intent)) return
         if (intent.getBooleanExtra("tv_tools", false)) {
             val allowed = io.nekohasekai.sagernet.ui.tv.TvFunctionCatalog.entries(this, DataStore.enableClashAPI, isPlay).map { it.id }.toSet()
             val destination = intent.getIntExtra("tv_destination", R.id.nav_configuration)
@@ -441,12 +443,14 @@ class MainActivity : ThemedActivity(),
                 })
             }
             R.id.nav_tools -> displayFragment(ToolsFragment())
+            R.id.nav_remote_diagnostics -> displayFragment(io.nekohasekai.sagernet.ui.diagnostics.RemoteDiagnosticServerFragment())
             R.id.nav_logcat -> displayFragment(LogcatFragment())
             R.id.nav_faq -> {
                 launchCustomTab(ProjectLinks.DOCUMENTATION)
                 return false
             }
 
+            R.id.nav_help_guide -> displayFragment(HelpReadmeFragment())
             R.id.nav_app_updates -> openAppUpdates(false)
             R.id.nav_about -> displayFragment(AboutFragment())
             R.id.nav_tuiguang -> displayFragment(PromotionsFragment())

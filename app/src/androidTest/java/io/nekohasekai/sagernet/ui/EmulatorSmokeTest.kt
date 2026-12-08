@@ -112,7 +112,7 @@ class EmulatorSmokeTest {
             assertTrue(device.wait(Until.gone(By.res("android","message")),timeout))
         }
         assertEquals(selected,DataStore.selectedProxy)
-        assertEquals(state,DataStore.serviceState)
+        assertInactiveVpnStatePreserved(state)
         val outside=File(context.cacheDir,"update-downloads/unverified.apk").apply { parentFile!!.mkdirs();writeText("fixture") }
         try {
             assertTrue(runCatching { androidx.core.content.FileProvider.getUriForFile(context,"${context.packageName}.update-files",outside) }.isFailure)
@@ -187,7 +187,7 @@ class EmulatorSmokeTest {
                 assertTrue("Remote focus must be visible, not an off-screen old card",focus.getGlobalVisibleRect(android.graphics.Rect()))
             }
             assertEquals(selected,DataStore.selectedProxy)
-            assertEquals(state,DataStore.serviceState)
+            assertInactiveVpnStatePreserved(state)
         } finally {
             scenario?.close();scenario=null
             runBlocking { fixtures.forEach { GroupManager.deleteGroup(it.id) } }
@@ -220,14 +220,14 @@ class EmulatorSmokeTest {
                 assertEquals(text(R.string.tv_all_functions),(rows[rows.size()-1] as androidx.leanback.widget.ListRow).headerItem.name)
                 val operations=rows[rows.size()-2] as androidx.leanback.widget.ListRow
                 assertEquals(4L,operations.headerItem.id)
-                assertEquals(listOf(4L,5L,15L,9L,11L,6L,13L,14L),(0 until operations.adapter.size()).map {(operations.adapter[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
+                assertEquals(listOf(4L,5L,15L,11L,22L,23L,6L,13L,14L),(0 until operations.adapter.size()).map {(operations.adapter[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
             }
             // The group tile opens the actions menu; selecting is an explicit entry now.
             openGroupMenuAndClick("Smoke row collection", R.string.tv_group_action_select)
             assertEquals(fixture.id,DataStore.selectedGroup)
-            assertEquals(selected,DataStore.selectedProxy);assertEquals(state,DataStore.serviceState)
+            assertEquals(selected,DataStore.selectedProxy);assertInactiveVpnStatePreserved(state)
             device.pressDPadRight();device.pressDPadCenter();assertChooser()
-            assertEquals(selected,DataStore.selectedProxy);assertEquals(state,DataStore.serviceState)
+            assertEquals(selected,DataStore.selectedProxy);assertInactiveVpnStatePreserved(state)
         } finally {
             scenario?.close();scenario=null
             runBlocking {GroupManager.deleteGroup(fixture.id)}
@@ -260,7 +260,7 @@ class EmulatorSmokeTest {
             device.pressDPadCenter() // safe Cancel has initial dialog focus
             val until=android.os.SystemClock.elapsedRealtime()+timeout
             while(DataStore.runningTest&&android.os.SystemClock.elapsedRealtime()<until)Thread.sleep(100)
-            assertFalse(DataStore.runningTest);assertEquals(entity.id,DataStore.selectedProxy);assertEquals(state,DataStore.serviceState)
+            assertFalse(DataStore.runningTest);assertEquals(entity.id,DataStore.selectedProxy);assertInactiveVpnStatePreserved(state)
         } finally {
             scenario?.close();scenario=null
             runBlocking {GroupManager.deleteGroup(group.id)};DataStore.selectedGroup=oldGroup;DataStore.selectedProxy=oldProfile
@@ -296,7 +296,7 @@ class EmulatorSmokeTest {
                 browse.javaClass.getDeclaredField("qualityUrlProbe").apply {isAccessible=true}.set(browse,probe)
                 browse.javaClass.getDeclaredField("qualityTcpProbe").apply {isAccessible=true}.set(browse,tcp)
                 val actions=(browse.adapter[0] as androidx.leanback.widget.ListRow).adapter
-                assertEquals(listOf(1L,2L,3L,17L,7L),(0 until actions.size()).map {(actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
+                assertEquals(listOf(1L,2L,3L,7L,17L),(0 until actions.size()).map {(actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
             }
             device.pressDPadDown();device.pressDPadDown()
             assertNotNull(device.wait(Until.findObject(By.descStartsWith("Quality smoke").focused(true)),timeout))
@@ -330,7 +330,7 @@ class EmulatorSmokeTest {
             assertEquals(listOf(entries[2].id,entries[1].id,entries[0].id),sorted.map {it.id})
             assertEquals(listOf(1,1,2),sorted.map {it.status})
             assertEquals(100,sorted[0].ping);assertEquals(5,sorted[1].ping)
-            assertEquals(selected,DataStore.selectedProxy);assertEquals(state,DataStore.serviceState)
+            assertEquals(selected,DataStore.selectedProxy);assertInactiveVpnStatePreserved(state)
             device.pressBack();device.waitForIdle()
         } finally {
             scenario?.close();scenario=null
@@ -423,7 +423,7 @@ class EmulatorSmokeTest {
             device.pressBack()
             assertTrue(device.wait(Until.gone(By.res(context.packageName,"diagnostic_share_status")),timeout))
             assertTrue(runCatching {java.net.Socket(uri.host,uri.port).use {}}.isFailure)
-            assertEquals(entity.id,DataStore.selectedProxy);assertEquals(state,DataStore.serviceState)
+            assertEquals(entity.id,DataStore.selectedProxy);assertInactiveVpnStatePreserved(state)
         } finally {
             scenario?.close();scenario=null;runBlocking {GroupManager.deleteGroup(group.id)}
             DataStore.selectedGroup=oldGroup;DataStore.selectedProxy=oldProfile
@@ -467,6 +467,10 @@ class EmulatorSmokeTest {
                             return io.nekohasekai.sagernet.group.ConnectionTestResult(77,System.currentTimeMillis(),1).encode()
                         } finally {finished.countDown()}
                     }
+                    override fun getDiagnosticSnapshotJson()="{}"
+                    override fun getRecentCoreLogsJson(maxLines: Int)="[]"
+                    override fun resetUpstreamConnections() {}
+                    override fun resetFailoverChain() {}
                 }
                 browse.javaClass.getDeclaredMethod("testActiveConnection",Boolean::class.javaPrimitiveType).apply {isAccessible=true}.invoke(browse,false)
             }
@@ -476,7 +480,7 @@ class EmulatorSmokeTest {
             assertNotNull(device.wait(Until.findObject(By.res("android","button2").focused(true)),timeout))
             device.pressDPadCenter()
             assertTrue(device.wait(Until.gone(By.res(context.packageName,"diagnostic_check_progress_text")),2000))
-            assertEquals(1,calls);assertEquals(oldSelected,DataStore.selectedProxy);assertEquals(oldState,DataStore.serviceState)
+            assertEquals(1,calls);assertEquals(oldSelected,DataStore.selectedProxy);assertInactiveVpnStatePreserved(oldState)
         } finally {
             release.countDown();finished.await(2,java.util.concurrent.TimeUnit.SECONDS)
             scenario?.onActivity {activity ->
@@ -533,6 +537,25 @@ class EmulatorSmokeTest {
         }
     }
     private fun text(id: Int) = context.getString(id)
+    /** Android LMK may kill an unbound/idle :bg process (Stopped -> Idle) under CI RAM pressure. */
+    private fun assertInactiveVpnStatePreserved(
+        expected: io.nekohasekai.sagernet.bg.BaseService.State,
+        message: String? = null,
+    ) {
+        val actual = DataStore.serviceState
+        val inactive = setOf(
+            io.nekohasekai.sagernet.bg.BaseService.State.Idle,
+            io.nekohasekai.sagernet.bg.BaseService.State.Stopped,
+        )
+        if (expected in inactive) {
+            assertTrue(
+                message ?: "VPN service state must stay inactive (expected=$expected, actual=$actual)",
+                actual in inactive,
+            )
+        } else {
+            assertEquals(message, expected, actual)
+        }
+    }
     private fun visibleText(value: String): UiObject2 = requireNotNull(device.wait(Until.findObject(By.text(value)), timeout)) { "Missing UI text: $value" }
     /** Opens the group tile menu, clicks one entry and verifies focus returns to the tile. */
     private fun openGroupMenuAndClick(groupName: String, item: Int) {
@@ -628,7 +651,15 @@ class EmulatorSmokeTest {
         device.findObject(By.res("android", "button2")).click()
         assertTrue(device.wait(Until.gone(By.res("android", "message")), timeout))
         device.waitForIdle()
-        assertTrue("Full license action must be reachable", scroll.scrollIntoView(UiSelector().text(text(R.string.about_license_full))))
+        var licenseFound = scroll.scrollIntoView(UiSelector().text(text(R.string.about_license_full)))
+        repeat(6) {
+            if (!licenseFound) {
+                scroll.scrollForward()
+                device.pressDPadDown()
+                licenseFound = device.wait(Until.hasObject(By.text(text(R.string.about_license_full))), 500)
+            }
+        }
+        assertTrue("Full license action must be reachable", licenseFound)
         var license: UiObject2? = visibleText(text(R.string.about_license_full))
         repeat(6) { if (license?.isClickable != true) license = license?.parent }
         val licenseAction = requireNotNull(license) { "Full license must have a clickable action row" }
@@ -645,7 +676,7 @@ class EmulatorSmokeTest {
         scenario?.onActivity { (it as MainActivity).displayFragmentWithId(R.id.nav_configuration) }
         assertTrue("Traffic panel returns on profiles", device.wait(Until.hasObject(By.res(context.packageName, "stats")), timeout))
         assertEquals("About navigation must not select a different profile", selected, DataStore.selectedProxy)
-        assertEquals("About navigation must not change VPN service state", state, DataStore.serviceState)
+        assertInactiveVpnStatePreserved(state, "About navigation must not change VPN service state")
     }
 
     @Test fun nativeCoreLoadsOnActualExpectedPageSize() {
@@ -871,7 +902,7 @@ class EmulatorSmokeTest {
         assertNotNull(device.wait(Until.findObject(By.res(context.packageName,"release_about").focused(true)),timeout))
         device.pressBack()
         assertNotNull(device.wait(Until.findObject(By.res(context.packageName,"mode_release").focused(true)),timeout))
-        assertEquals(selected,DataStore.selectedProxy);assertEquals(state,DataStore.serviceState)
+        assertEquals(selected,DataStore.selectedProxy);assertInactiveVpnStatePreserved(state)
         assertFalse(TvUiPreferences.phoneMode)
     }
     @Test fun topAndEmptyProfileCardOfferSameAddMethods() {

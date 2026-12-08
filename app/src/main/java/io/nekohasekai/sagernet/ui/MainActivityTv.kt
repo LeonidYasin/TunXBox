@@ -16,6 +16,9 @@ import io.nekohasekai.sagernet.ui.tv.MainBrowseFragment
  * Phone rotation follows the user's system auto-rotate setting.
  */
 class MainActivityTv : FragmentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(io.nekohasekai.sagernet.utils.AppLanguage.wrapBaseContext(newBase))
+    }
     private val pointerScroll by lazy {
         io.nekohasekai.sagernet.ui.tv.TvPointerScrollController(this) {
             (supportFragmentManager.findFragmentById(R.id.tv_container) as? MainBrowseFragment)
@@ -72,5 +75,16 @@ class MainActivityTv : FragmentActivity() {
                 .replace(R.id.tv_container, MainBrowseFragment())
                 .commit()
         }
+        handleMcpInstallIntent(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleMcpInstallIntent(intent)
+    }
+
+    private fun handleMcpInstallIntent(intent: android.content.Intent?) {
+        io.nekohasekai.sagernet.ui.update.ApkPushUpdater.handleInstallIntent(this, intent)
     }
 }

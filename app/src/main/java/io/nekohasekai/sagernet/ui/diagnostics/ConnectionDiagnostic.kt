@@ -98,8 +98,8 @@ object ConnectionDiagnosticReport {
         appendLine("Snapshot only; VPN started != Internet verified. No endpoints/keys/logs.")
     }.also { require(it.toByteArray(Charsets.UTF_8).size<=1400) }
 
-    fun text(context: Context,record: ConnectionDiagnostic?,sent: Long?=null,received: Long?=null): String = buildString {
-        appendLine(DiagnosticPresentation.summary(context,record))
+    fun text(context: Context,record: ConnectionDiagnostic?,sent: Long?=null,received: Long?=null,extended: ExtendedConnectionDiagnostics.Report?=null): String = buildString {
+        appendLine(DiagnosticPresentation.summary(context,record,extended))
         appendLine("TunXBox connection diagnostic · schema 1")
         appendLine("APK: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         appendLine("Commit: ${BuildConfig.BUILD_COMMIT}")
@@ -120,6 +120,19 @@ object ConnectionDiagnosticReport {
         }
         if(sent!=null&&received!=null)appendLine("Current session bytes: sent=$sent received=$received")
         else appendLine(context.getString(R.string.diagnostic_counters_missing))
+        val timelineEvents = runCatching { DiagnosticTimeline.read().takeLast(10) }.getOrDefault(emptyList())
+        if (timelineEvents.isNotEmpty()) {
+            appendLine()
+            appendLine("Recent diagnostic events (redacted):")
+            val iso = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }
+            for (ev in timelineEvents) {
+                val safeDetail = DiagnosticLogRedactor.redactLine(ev.detail, 140)
+                val suffix = if (safeDetail.isNotBlank()) " $safeDetail" else ""
+                appendLine("- ${iso.format(java.util.Date(ev.at))} [${ev.process}/${ev.stage}/${ev.code}]$suffix")
+            }
+        }
         appendLine();appendLine(context.getString(R.string.diagnostic_scope))
         appendLine(context.getString(R.string.diagnostic_privacy))
     }

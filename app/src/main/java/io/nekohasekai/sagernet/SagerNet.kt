@@ -39,7 +39,7 @@ class SagerNet : Application(),
     WorkConfiguration.Provider {
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
+        super.attachBaseContext(AppLanguage.wrapBaseContext(base))
 
         application = this
     }
@@ -57,6 +57,7 @@ class SagerNet : Application(),
         Thread.setDefaultUncaughtExceptionHandler(CrashHandler)
 
         if (isMainProcess || isBgProcess) {
+            AppLanguage.syncFromDataStoreOnStartup(this)
             externalAssets.mkdirs()
             Seq.setContext(this)
             Libcore.initCore(
@@ -81,12 +82,16 @@ class SagerNet : Application(),
         if (isMainProcess) {
             Theme.apply(this)
             Theme.applyNightTheme()
+            io.nekohasekai.sagernet.ui.diagnostics.DiagnosticUiBridge.register(this)
             runOnDefaultDispatcher {
+                io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.ensureInitialized(this@SagerNet)
                 DefaultNetworkListener.start(this) {
                     underlyingNetwork = it
                 }
 
                 updateNotificationChannels()
+                io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.cleanupObsoleteOnStartup(this@SagerNet)
+                io.nekohasekai.sagernet.ui.update.AutoAppUpdateManager.schedulePeriodic(this@SagerNet)
             }
         }
 

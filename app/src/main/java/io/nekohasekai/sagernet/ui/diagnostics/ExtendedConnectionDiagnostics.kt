@@ -69,6 +69,7 @@ object ExtendedConnectionDiagnostics {
    else->"OTHER"
   }
   val bean=profile.requireBean();val tls=bean as? StandardV2RayBean;val hysteria=bean as? HysteriaBean
+  val isStandaloneByeDpi = io.nekohasekai.sagernet.byedpi.ByeDpiPresets.isStandaloneByeDpiBean(bean)
   val sni=!tls?.sni.isNullOrBlank()||!hysteria?.sni.isNullOrBlank()
   val alpn=!tls?.alpn.isNullOrBlank()||hysteria?.protocolVersion==2||!hysteria?.alpn.isNullOrBlank()
   val custom=!tls?.certificates.isNullOrBlank()||!hysteria?.caText.isNullOrBlank();val ech=tls?.enableECH==true
@@ -100,8 +101,13 @@ object ExtendedConnectionDiagnostics {
   DiagnosticDeadline.collect(steps,LIMIT_MS) {
   val config=probe("CONFIG_COMPATIBILITY") {buildConfig(profile,true)}
   steps.add(Step("PHYSICAL_BINDING",if(physical==null)"SKIPPED_NO_UNIQUE_PHYSICAL_NETWORK" else "PASS",0))
-  val dns=if(physical==null)false else probe("ENDPOINT_DNS") {addresses=physical.getAllByName(bean.serverAddress).toList();check(addresses.isNotEmpty())}
-  if(physical==null)steps.add(Step("ENDPOINT_DNS","SKIPPED_NO_BINDING",0))
+  val dns=if(isStandaloneByeDpi) {
+   steps.add(Step("ENDPOINT_DNS","SKIPPED_LOCAL_DAEMON",0))
+   false
+  } else if(physical==null) {
+   steps.add(Step("ENDPOINT_DNS","SKIPPED_NO_BINDING",0))
+   false
+  } else probe("ENDPOINT_DNS") {addresses=physical.getAllByName(bean.serverAddress).toList();check(addresses.isNotEmpty())}
   fun socket()=checkNotNull(physical).socketFactory.createSocket().apply {
    soTimeout=4000
    try {connect(InetSocketAddress(checkNotNull(endpoint),bean.serverPort),3000)}catch(e: Exception){close();throw e}
@@ -119,7 +125,7 @@ object ExtendedConnectionDiagnostics {
        val family=if(address is java.net.Inet4Address)"V4" else "V6"
        steps.any {it.stage=="ENDPOINT_TCP_$family"&&it.outcome=="PASS"}
    }
-  } else steps.add(Step("ENDPOINT_TCP","SKIPPED_NOT_APPLICABLE_OR_DNS_FAILED",0))
+  } else steps.add(Step("ENDPOINT_TCP",if(isStandaloneByeDpi) "SKIPPED_LOCAL_DAEMON" else "SKIPPED_NOT_APPLICABLE_OR_DNS_FAILED",0))
   val strictTls=tls?.security=="tls"&&!reality&&tcp&&!custom&&!ech&&Build.VERSION.SDK_INT>=24
   if(strictTls)probe("ANDROID_STRICT_TLS") {
    val host=tls!!.sni.orEmpty().takeIf {it.isNotBlank()}?:bean.serverAddress

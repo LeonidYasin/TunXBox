@@ -82,7 +82,11 @@ class GitHubUpdater(private val context: Context) {
         val raw=text(url,4*1024*1024)
         val releases=if(channel==UpdateChannel.STABLE) listOf(org.json.JSONObject(raw)) else {
             val array=org.json.JSONArray(raw)
-            (0 until array.length()).map { array.getJSONObject(it) }.filter { !it.optBoolean("draft",true) && it.optBoolean("prerelease",false) }.take(5)
+            val listed=(0 until array.length()).map { array.getJSONObject(it) }.filter { !it.optBoolean("draft",true) && it.optBoolean("prerelease",false) }.take(5)
+            val rollingTag=runCatching {
+                org.json.JSONObject(text(io.nekohasekai.sagernet.ui.ProjectLinks.PREVIEW_API, 2*1024*1024))
+            }.getOrNull()?.takeIf { !it.optBoolean("draft",true) && it.optBoolean("prerelease",false) }
+            if (rollingTag!=null && listed.none { it.optString("tag_name")==rollingTag.optString("tag_name") }) listed+rollingTag else listed
         }
         var failure: Exception?=null
         val builds=mutableListOf<UpdateBuild>()

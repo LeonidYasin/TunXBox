@@ -31,6 +31,9 @@ object Logs {
 
     fun w(message: String) {
         Libcore.nekoLogPrintln("[Warning] [${mkTag()}] $message")
+        if (message.contains("[libbyedpi]") || message.contains("ByeDPI", ignoreCase = true)) {
+            io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.appendByeDpiLogLine(message)
+        }
     }
 
     fun w(message: String, exception: Throwable) {

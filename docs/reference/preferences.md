@@ -2,7 +2,7 @@
 
 Сгенерирован из всех tracked `app/src/main/res/xml/*preferences.xml`. Это inventory ключей/schema, не обещание, что каждый наследованный XML сейчас имеет доступный экран. Visibility/validation определяются Kotlin/Java; runtime values пользователя не включаются. Defaults здесь — XML literals, не полный результат миграций DataStore.
 
-Всего записей schema: **224**. Один ключ может присутствовать в разных редакторах; это не число независимых функций.
+Всего записей schema: **225**. Один ключ может присутствовать в разных редакторах; это не число независимых функций.
 ## anytls_preferences.xml
 
 [Источник](../../app/src/main/res/xml/anytls_preferences.xml)
@@ -49,6 +49,7 @@
 | isAutoConnect | Auto Connect | SwitchPreference | false |
 | appTheme | Theme | ColorPickerPreference | — |
 | nightTheme | Night Mode | SimpleMenuPreference | 0 |
+| appLanguage | Language | SimpleMenuPreference |  |
 | serviceMode | Service Mode | SimpleMenuPreference | vpn |
 | tunImplementation | TUN Implementation | SimpleMenuPreference | 0 |
 | mtu | MTU | MTUPreference | 9000 |

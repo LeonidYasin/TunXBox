@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.fmt.v2ray
 
 import android.text.TextUtils
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
@@ -37,6 +38,15 @@ fun StandardV2RayBean.isTLS(): Boolean {
 
 fun StandardV2RayBean.setTLS(boolean: Boolean) {
     security = if (boolean) "tls" else ""
+}
+
+internal fun parseXhttpExtraMode(extraRaw: String?): String? {
+    val raw = extraRaw?.trim()?.takeIf { it.startsWith("{") } ?: return null
+    return runCatching {
+        val obj = JsonParser.parseString(raw).asJsonObject
+        val el = obj.get("mode")?.takeIf { !it.isJsonNull } ?: return@runCatching null
+        el.asString.trim().takeIf { it.isNotBlank() }
+    }.getOrNull()
 }
 
 fun parseV2Ray(link: String): StandardV2RayBean {
@@ -118,12 +128,19 @@ fun parseV2Ray(link: String): StandardV2RayBean {
                 }
             }
 
-            "httpupgrade" -> {
+            "httpupgrade", "xhttp", "splithttp" -> {
                 url.queryParameter("path")?.let {
                     bean.path = it
                 }
                 url.queryParameter("host")?.let {
                     bean.host = it
+                }
+                if (protocol == "xhttp" || protocol == "splithttp") {
+                    val modeParam = url.queryParameter("mode")?.takeIf { it.isNotBlank() }
+                        ?: parseXhttpExtraMode(url.queryParameter("extra"))
+                    if (!modeParam.isNullOrBlank()) {
+                        bean.earlyDataHeaderName = modeParam
+                    }
                 }
             }
         }
@@ -204,8 +221,8 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
             url.queryParameter("path")?.let {
                 path = it
             }
-            url.queryParameter("ed")?.let { ed ->
-                wsMaxEarlyData = ed.toInt()
+            url.queryParameter("ed")?.toIntOrNull()?.let { ed ->
+                wsMaxEarlyData = ed
 
                 url.queryParameter("eh")?.let {
                     earlyDataHeaderName = it
@@ -219,12 +236,19 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
             }
         }
 
-        "httpupgrade" -> {
+        "httpupgrade", "xhttp", "splithttp" -> {
             url.queryParameter("host")?.let {
                 host = it
             }
             url.queryParameter("path")?.let {
                 path = it
+            }
+            if (type == "xhttp" || type == "splithttp") {
+                val modeParam = url.queryParameter("mode")?.takeIf { it.isNotBlank() }
+                    ?: parseXhttpExtraMode(url.queryParameter("extra"))
+                if (!modeParam.isNullOrBlank()) {
+                    earlyDataHeaderName = modeParam
+                }
             }
         }
     }
@@ -238,7 +262,7 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
 
     url.queryParameter("packetEncoding")?.let {
         when (it) {
-            "packet" -> packetEncoding = 1
+            "packet", "packetaddr" -> packetEncoding = 1
             "xudp" -> packetEncoding = 2
         }
     }
@@ -436,32 +460,35 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
 
     // VLESS & Trojan (ducksoft fmt)
     val builder = linkBuilder()
-        .username(if (this is TrojanBean) password else uuid)
-        .host(serverAddress)
-        .port(serverPort)
-        .addQueryParameter("type", type)
+        .username((if (this is TrojanBean) password else uuid).orEmpty())
+        .host(serverAddress.orEmpty())
+        .port(serverPort ?: 443)
+        .addQueryParameter("type", type.orEmpty())
 
     if (isVLESS) {
         builder.addQueryParameter("encryption", "none")
-        if (encryption != "auto") builder.addQueryParameter("flow", encryption)
+        if (!encryption.isNullOrBlank() && encryption != "auto") builder.addQueryParameter("flow", encryption)
     }
 
     when (type) {
         "tcp" -> {}
-        "ws", "http", "httpupgrade" -> {
-            if (host.isNotBlank()) {
+        "ws", "http", "httpupgrade", "xhttp", "splithttp" -> {
+            if (!host.isNullOrBlank()) {
                 builder.addQueryParameter("host", host)
             }
-            if (path.isNotBlank()) {
+            if (!path.isNullOrBlank()) {
                 builder.addQueryParameter("path", path)
             }
             if (type == "ws") {
-                if (wsMaxEarlyData > 0) {
-                    builder.addQueryParameter("ed", "$wsMaxEarlyData")
-                    if (earlyDataHeaderName.isNotBlank()) {
+                val ed = wsMaxEarlyData ?: 0
+                if (ed > 0) {
+                    builder.addQueryParameter("ed", "$ed")
+                    if (!earlyDataHeaderName.isNullOrBlank()) {
                         builder.addQueryParameter("eh", earlyDataHeaderName)
                     }
                 }
+            } else if ((type == "xhttp" || type == "splithttp") && !earlyDataHeaderName.isNullOrBlank()) {
+                builder.addQueryParameter("mode", earlyDataHeaderName)
             } else if (type == "http" && !isTLS()) {
                 builder.setQueryParameter("type", "tcp")
                 builder.addQueryParameter("headerType", "http")
@@ -469,35 +496,35 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
         }
 
         "grpc" -> {
-            if (path.isNotBlank()) {
+            if (!path.isNullOrBlank()) {
                 builder.setQueryParameter("serviceName", path)
             }
         }
     }
 
-    if (security.isNotBlank() && security != "none") {
+    if (!security.isNullOrBlank() && security != "none") {
         builder.addQueryParameter("security", security)
         when (security) {
             "tls" -> {
-                if (sni.isNotBlank()) {
+                if (!sni.isNullOrBlank()) {
                     builder.addQueryParameter("sni", sni)
                 }
-                if (alpn.isNotBlank()) {
+                if (!alpn.isNullOrBlank()) {
                     builder.addQueryParameter("alpn", alpn.replace("\n", ","))
                 }
-                if (certificates.isNotBlank()) {
+                if (!certificates.isNullOrBlank()) {
                     builder.addQueryParameter("cert", certificates)
                 }
-                if (allowInsecure) {
+                if (allowInsecure == true) {
                     builder.addQueryParameter("allowInsecure", "1")
                 }
-                if (utlsFingerprint.isNotBlank()) {
+                if (!utlsFingerprint.isNullOrBlank()) {
                     builder.addQueryParameter("fp", utlsFingerprint)
                 }
-                if (realityPubKey.isNotBlank()) {
+                if (!realityPubKey.isNullOrBlank()) {
                     builder.setQueryParameter("security", "reality")
                     builder.addQueryParameter("pbk", realityPubKey)
-                    builder.addQueryParameter("sid", realityShortId)
+                    builder.addQueryParameter("sid", realityShortId.orEmpty())
                 }
             }
         }
@@ -513,7 +540,7 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
         }
     }
 
-    if (name.isNotBlank()) {
+    if (!name.isNullOrBlank()) {
         builder.encodedFragment(name.urlSafe())
     }
 
@@ -537,7 +564,8 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
 
                 if (bean.path.contains("?ed=")) {
                     path = bean.path.substringBefore("?ed=")
-                    max_early_data = bean.path.substringAfter("?ed=").toIntOrNull() ?: 2048
+                    val edRaw = bean.path.substringAfter("?ed=").substringBefore('&')
+                    max_early_data = edRaw.toIntOrNull() ?: 2048
                     early_data_header_name = "Sec-WebSocket-Protocol"
                 } else {
                     path = bean.path.takeIf { it.isNotBlank() } ?: "/"
@@ -582,6 +610,15 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
                 type = "httpupgrade"
                 host = bean.host
                 path = bean.path
+            }
+        }
+
+        "xhttp", "splithttp" -> {
+            return V2RayTransportOptions_XHTTPOptions().apply {
+                type = "xhttp"
+                host = bean.host
+                path = bean.path
+                mode = bean.earlyDataHeaderName.takeIf { it.isNotBlank() } ?: "auto"
             }
         }
     }

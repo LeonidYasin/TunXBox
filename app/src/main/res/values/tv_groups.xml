@@ -6,6 +6,8 @@
     <string name="tv_group_actions_title">Group: %1$s</string>
     <string name="tv_group_action_select">Select group</string>
     <string name="tv_group_action_check">Check group (ping)</string>
+    <string name="tv_group_action_stop_check">Stop background check</string>
+    <string name="tv_group_action_auto_check">Auto-check schedule &amp; speed test</string>
     <string name="tv_group_action_update">Update subscription</string>
     <string name="tv_group_action_sort">Sort profiles</string>
     <string name="tv_group_action_collapse">Collapse profiles</string>
@@ -16,6 +18,7 @@
     <string name="tv_group_sort_origin">Subscription order</string>
     <string name="tv_group_sort_name">By name</string>
     <string name="tv_group_sort_delay">By ping</string>
+    <string name="tv_group_sort_quality">By quality (uptime, speed, ping)</string>
     <string name="tv_group_sort_applied">Sorted: %1$s</string>
     <string name="tv_group_header_collapsed">%1$s · collapsed</string>
     <string name="tv_group_rename_title">Rename group</string>
@@ -26,4 +29,6 @@
     <string name="tv_group_delete_active">Disconnect the VPN before deleting a group with the active profile</string>
     <string name="tv_group_delete_done">Group deleted</string>
     <string name="tv_function_direct">Open this section directly</string>
+    <string name="tv_group_sub_auto_update_on">Subscription auto-update: ON (every %1$d h)</string>
+    <string name="tv_group_sub_auto_update_off">Subscription auto-update: OFF</string>
 </resources>

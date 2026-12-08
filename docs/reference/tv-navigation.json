@@ -7,6 +7,7 @@
     "HEALTH": "Результат URL-проверки",
     "STATUS": "Подробности текущего соединения",
     "YOUTUBE": "YouTube (внешнее приложение)",
+    "YOUTUBE_RESTART": "Перезапуск YouTube (после сна приставки)",
     "GROUPS": "Выбор группы",
     "ADD": "Способы добавления",
     "PROFILE_ACTIONS": "Действия профиля",
@@ -27,10 +28,13 @@
     "DIAGNOSTICS": "Полный отчёт соединения",
     "REPORT_PHONE": "QR → TXT на смартфон",
     "AUTO_FAILOVER": "Автопереключение при сбое (список профилей)",
+    "TV_OVERLAY": "Нижний ТВ-оверлей (поверх видео)",
     "GROUP_ACTIONS": "Меню действий группы",
     "GROUP_SORT": "Сортировка профилей группы",
     "GROUP_DELETE": "Подтверждение удаления группы",
-    "LAN_PROXY": "Адрес прокси в локальной сети"
+    "LAN_PROXY": "Адрес прокси в локальной сети",
+    "BYEDPI_STANDALONE": "Автономный ByeDPI (TCP-совместимость без VPN)",
+    "CLI_CONSOLE": "CLI-терминал и скрипты"
   },
   "edges": [
     {
@@ -99,10 +103,10 @@
       "confirm": 1
     },
     {
-      "from": "TV",
+      "from": "GROUP_ACTIONS",
       "to": "GROUP_TESTS",
-      "action": "TESTS",
-      "confirm": 1
+      "confirm": 1,
+      "label": "Фоновая проверка и частота"
     },
     {
       "from": "TV",
@@ -126,6 +130,12 @@
       "from": "TV",
       "to": "HOME",
       "action": "HOME",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
+      "to": "BYEDPI_STANDALONE",
+      "action": "BYEDPI_STANDALONE",
       "confirm": 1
     },
     {
@@ -228,6 +238,24 @@
     },
     {
       "from": "TV",
+      "to": "YOUTUBE_RESTART",
+      "action": "YOUTUBE_RESTART",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
+      "to": "TV_OVERLAY",
+      "action": "TV_OVERLAY",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
+      "to": "CLI_CONSOLE",
+      "action": "CLI_CONSOLE",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
       "to": "GROUP_ACTIONS",
       "confirm": 1,
       "label": "OK на плитке группы"
@@ -274,15 +302,17 @@
       "TOGGLE",
       "GROUPS",
       "ADD_PROFILE",
-      "APP_UPDATE",
-      "PHONE_MODE"
+      "PHONE_MODE",
+      "APP_UPDATE"
     ],
     "connection": [
       "STATUS",
       "LAN_PROXY",
       "DIAGNOSTICS",
       "YOUTUBE",
-      "AUTO_FAILOVER"
+      "AUTO_FAILOVER",
+      "YOUTUBE_RESTART",
+      "TV_OVERLAY"
     ],
     "tools": [
       "FULL_TOOLS"
@@ -300,8 +330,9 @@
       "PROFILE_ACTIONS",
       "UPDATE",
       "SUBSCRIPTION_DIAGNOSTICS",
-      "TESTS",
       "HOME",
+      "BYEDPI_STANDALONE",
+      "CLI_CONSOLE",
       "MORE",
       "RESTART_APP",
       "CLOSE_APP"

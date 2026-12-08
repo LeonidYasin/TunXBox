@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_recovery_title">TunXBox 意外停止运行</string>
+    <string name="crash_recovery_message">可关闭应用或重试。仅在您点击“分享日志”时才会导出诊断日志；日志中可能包含敏感信息。</string>
+    <string name="crash_recovery_retry">重试</string>
+    <string name="crash_recovery_close">关闭</string>
+    <string name="crash_recovery_share">分享日志</string>
+    <string name="crash_recovery_share_failed">无法打开日志分享。</string>
+</resources>

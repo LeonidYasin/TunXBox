@@ -17,6 +17,7 @@ class TvGroupActionsTest {
             listOf(
                 TvGroupAction.SELECT,
                 TvGroupAction.CHECK,
+                TvGroupAction.AUTO_CHECK,
                 TvGroupAction.UPDATE,
                 TvGroupAction.SORT,
                 TvGroupAction.TOGGLE_PROFILES,
@@ -55,11 +56,12 @@ class TvGroupActionsTest {
     }
 
     @Test fun sortIndexAndOrderRoundTrip() {
-        assertEquals(listOf(GroupOrder.ORIGIN, GroupOrder.BY_NAME, GroupOrder.BY_DELAY), TvGroupSort.orders)
+        assertEquals(listOf(GroupOrder.ORIGIN, GroupOrder.BY_NAME, GroupOrder.BY_DELAY, GroupOrder.BY_QUALITY), TvGroupSort.orders)
         for ((index, order) in TvGroupSort.orders.withIndex()) assertEquals(index, TvGroupSort.indexOf(order))
         assertEquals(0, TvGroupSort.indexOf(99))
         assertEquals(GroupOrder.BY_DELAY, TvGroupSort.orderAt(2))
-        assertNull(TvGroupSort.orderAt(3))
+        assertEquals(GroupOrder.BY_QUALITY, TvGroupSort.orderAt(3))
+        assertNull(TvGroupSort.orderAt(4))
         assertNull(TvGroupSort.orderAt(-1))
     }
 

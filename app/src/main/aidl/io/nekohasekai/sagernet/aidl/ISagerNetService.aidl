@@ -11,4 +11,8 @@ interface ISagerNetService {
 
   int urlTest();
   String testConnectionReport();
+  String getDiagnosticSnapshotJson();
+  String getRecentCoreLogsJson(int maxLines);
+  void resetUpstreamConnections();
+  void resetFailoverChain();
 }

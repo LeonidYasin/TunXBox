@@ -640,6 +640,75 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
             }
 
+            R.id.action_connection_quality_bg -> {
+                val groupId = DataStore.currentGroupId()
+                snackbar(getString(R.string.tv_quality_bg_started)).show()
+                io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.startExplicitGroupCheck(
+                    requireContext(),
+                    groupId,
+                )
+            }
+
+            R.id.action_connection_auto_check -> {
+                val ctx = requireContext()
+                val options = io.nekohasekai.sagernet.ui.tv.ProfileQualityMonitorPolicy.SUPPORTED_INTERVALS_MINUTES
+                val labels = options.map { min ->
+                    when (min) {
+                        0 -> getString(R.string.tv_quality_interval_off)
+                        15 -> getString(R.string.tv_quality_interval_15m)
+                        30 -> getString(R.string.tv_quality_interval_30m)
+                        60 -> getString(R.string.tv_quality_interval_1h)
+                        180 -> getString(R.string.tv_quality_interval_3h)
+                        360 -> getString(R.string.tv_quality_interval_6h)
+                        else -> getString(R.string.tv_quality_interval_24h)
+                    }
+                }.toTypedArray()
+                val current = options.indexOf(io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.intervalMinutes(ctx))
+                MaterialAlertDialogBuilder(ctx)
+                    .setTitle(R.string.tv_quality_auto_title)
+                    .setSingleChoiceItems(labels, current) { d, which ->
+                        io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.setIntervalMinutes(ctx, options[which])
+                        d.dismiss()
+                    }
+                    .setNeutralButton(
+                        if (io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.measureSpeedEnabled(ctx)) R.string.tv_quality_speed_on
+                        else R.string.tv_quality_speed_off,
+                    ) { _, _ ->
+                        io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.setMeasureSpeedEnabled(
+                            ctx,
+                            !io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.measureSpeedEnabled(ctx),
+                        )
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+
+            R.id.action_byedpi_group_tune -> {
+                val groupId = DataStore.currentGroupId()
+                snackbar(getString(R.string.byedpi_group_tune_started)).show()
+                io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.startExplicitGroupByeDpiTune(
+                    requireContext(),
+                    groupId,
+                ) { tuned, improved ->
+                    if (isAdded) {
+                        snackbar(getString(R.string.byedpi_group_tune_done, tuned, improved)).show()
+                    }
+                }
+            }
+
+            R.id.action_byedpi_create_standalone -> {
+                runOnDefaultDispatcher {
+                    io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.createOrGetStandaloneProfile(
+                        requireContext(),
+                        DataStore.currentGroupId(),
+                    )
+                }
+            }
+
+            R.id.action_tv_overlay -> {
+                io.nekohasekai.sagernet.ui.tv.TvOverlayUiHelper.openSettingsDialog(requireActivity())
+            }
+
             R.id.action_connection_tcp_ping -> {
                 pingTest(false)
             }
@@ -1183,6 +1252,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             val origin = menu.findItem(R.id.action_order_origin)
             val byName = menu.findItem(R.id.action_order_by_name)
             val byDelay = menu.findItem(R.id.action_order_by_delay)
+            val byQuality = menu.findItem(R.id.action_order_by_quality)
             when (proxyGroup.order) {
                 GroupOrder.ORIGIN -> {
                     origin.isChecked = true
@@ -1194,6 +1264,10 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                 GroupOrder.BY_DELAY -> {
                     byDelay.isChecked = true
+                }
+
+                GroupOrder.BY_QUALITY -> {
+                    byQuality?.isChecked = true
                 }
             }
 
@@ -1218,6 +1292,11 @@ class ConfigurationFragment @JvmOverloads constructor(
             byDelay.setOnMenuItemClickListener {
                 it.isChecked = true
                 updateTo(GroupOrder.BY_DELAY)
+                true
+            }
+            byQuality?.setOnMenuItemClickListener {
+                it.isChecked = true
+                updateTo(GroupOrder.BY_QUALITY)
                 true
             }
         }
@@ -1504,6 +1583,10 @@ class ConfigurationFragment @JvmOverloads constructor(
                         newProfiles =
                             newProfiles.sortedBy { if (it.status == 1) it.ping else 114514 }
                     }
+
+                    GroupOrder.BY_QUALITY -> {
+                        newProfiles = io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.sortEntities(newProfiles)
+                    }
                 }
 
                 configurationList.clear()
@@ -1600,8 +1683,28 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
 
                 profileName.text = proxyEntity.displayName()
-                profileType.text = proxyEntity.displayType()
+                val byeDpiBadge = io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.formatStatusLabel(proxyEntity.id, proxyEntity)
+                profileType.text = if (byeDpiBadge != null) {
+                    "${proxyEntity.displayType()} · $byeDpiBadge"
+                } else {
+                    proxyEntity.displayType()
+                }
                 profileType.setTextColor(requireContext().getProtocolColor(proxyEntity.type))
+                if (!select && io.nekohasekai.sagernet.byedpi.ByeDpiPresets.supportsByeDpiBean(runCatching { proxyEntity.requireBean() }.getOrNull())) {
+                    view.setOnLongClickListener {
+                        val active = DataStore.serviceState.started && DataStore.currentProfile == proxyEntity.id
+                        io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.openProfileByeDpiDialog(
+                            activity = requireActivity(),
+                            entity = proxyEntity,
+                            isActiveProfile = active,
+                        ) {
+                            adapter?.notifyItemChanged(bindingAdapterPosition)
+                        }
+                        true
+                    }
+                } else {
+                    view.setOnLongClickListener(null)
+                }
 
                 var rx = proxyEntity.rx
                 var tx = proxyEntity.tx

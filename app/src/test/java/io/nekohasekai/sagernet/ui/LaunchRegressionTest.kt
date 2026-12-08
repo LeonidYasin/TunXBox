@@ -6,7 +6,9 @@ import android.os.Looper
 import kotlinx.coroutines.launch
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.fmt.v2ray.parseDuckSoft
 import io.nekohasekai.sagernet.ktx.isPreview
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import io.nekohasekai.sagernet.ui.tv.MainBrowseFragment
 import io.nekohasekai.sagernet.ui.tv.TvUiPreferences
 import org.junit.Assert.*
@@ -282,7 +284,7 @@ class LaunchRegressionTest {
             val fragment = controller.get().supportFragmentManager.findFragmentById(R.id.tv_container) as MainBrowseFragment
             val row = fragment.adapter[0] as androidx.leanback.widget.ListRow
             val actions = row.adapter
-            assertEquals(listOf(1L, 2L, 3L, 17L, 7L), (0 until actions.size()).map { (actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id })
+            assertEquals(listOf(1L, 2L, 3L, 7L, 17L), (0 until actions.size()).map { (actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id })
             val info = controller.get().packageManager.getActivityInfo(controller.get().componentName, 0)
             assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER, info.screenOrientation)
             assertTrue(controller.get().resources.getDimension(R.dimen.tv_browse_rows_margin_start) / controller.get().resources.displayMetrics.density < 40)
@@ -360,7 +362,7 @@ class LaunchRegressionTest {
             presenter.onBindViewHolder(holder,changed)
             assertEquals(listOf(2,1,1,1),holder.lines.map {it.maxLines})
             val actions = (fragment.adapter[0] as androidx.leanback.widget.ListRow).adapter
-            assertEquals(listOf(1L, 2L, 3L, 17L, 7L), (0 until actions.size()).map { (actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id })
+            assertEquals(listOf(1L, 2L, 3L, 7L, 17L), (0 until actions.size()).map { (actions[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id })
         } finally { controller.pause().stop().destroy() }
     }
     @Test fun tvHomeActionLeavesAppWithoutSharingOrDisconnectCommand() {
@@ -435,6 +437,10 @@ class LaunchRegressionTest {
             override fun unregisterCallback(cb: io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback) { }
             override fun urlTest() = 1
             override fun testConnectionReport() = io.nekohasekai.sagernet.group.ConnectionTestResult(0, 1234, 1).encode()
+            override fun getDiagnosticSnapshotJson() = "{}"
+            override fun getRecentCoreLogsJson(maxLines: Int) = "[]"
+            override fun resetUpstreamConnections() {}
+            override fun resetFailoverChain() {}
         }
         val cls = io.nekohasekai.sagernet.bg.SagerConnection.serviceClass
         val component = ComponentName(app, cls)
@@ -463,7 +469,7 @@ class LaunchRegressionTest {
                 .single {it.headerItem.id==4L}
             assertEquals(fragment.adapter.size()-2,(0 until fragment.adapter.size()).indexOfFirst {fragment.adapter[it]===toolsRow})
             val tools=toolsRow.adapter
-            assertEquals(listOf(4L,5L,15L,9L,11L,6L,13L,14L),(0 until tools.size()).map {(tools[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
+            assertEquals(listOf(4L,5L,15L,11L,22L,23L,6L,13L,14L),(0 until tools.size()).map {(tools[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
             val capabilities=fragment.adapter[fragment.adapter.size()-1] as androidx.leanback.widget.ListRow
             assertEquals(2L,capabilities.headerItem.id)
             assertEquals(10L,(capabilities.adapter[0] as io.nekohasekai.sagernet.ui.tv.TvAction).id)
@@ -1150,6 +1156,255 @@ class LaunchRegressionTest {
             assertEquals(android.view.View.GONE,controller.get().findViewById<android.view.View>(R.id.lan_ports).visibility)
             assertFalse(controller.get().intent.hasExtra("gateway_quick"))
         } finally { controller.pause().stop().destroy() }
+    }
+    @Test fun topRowUpdateTileAtEndOffersReadyUpdateDialog() {
+        TvUiPreferences.phoneMode = false
+        val app = RuntimeEnvironment.getApplication()
+        val cacheApk = java.io.File(java.io.File(app.cacheDir, "updates"), "TunXBox-ready-fixture.apk").apply {
+            parentFile?.mkdirs()
+            writeText("fixture-apk")
+        }
+        val stateFile = java.io.File(app.filesDir, "app_update_auto_state_v1.json")
+        val nextCode = io.nekohasekai.sagernet.BuildConfig.VERSION_CODE.toLong() + 1L
+        val snapshot = io.nekohasekai.sagernet.ui.update.AutoUpdateSnapshot(
+            phase = io.nekohasekai.sagernet.ui.update.AutoUpdatePhase.READY,
+            channel = io.nekohasekai.sagernet.ui.update.UpdateChannel.TEST,
+            checkedAtMs = System.currentTimeMillis(),
+            version = "1.7.0-rc.999",
+            versionCode = nextCode,
+            apkName = cacheApk.name,
+            apkUrl = "https://github.com/LeonidYasin/TunXBox/releases/download/v1.7.0-rc/${cacheApk.name}",
+            apkSize = 123456L,
+            commit = "a".repeat(40),
+            abis = setOf("arm64-v8a"),
+            sha256 = "b".repeat(64),
+            downloadedBytes = 123456L,
+            totalBytes = 123456L,
+            readyFilePath = cacheApk.absolutePath,
+        )
+        stateFile.writeText(snapshot.toJson().toString())
+        val controller = Robolectric.buildActivity(MainActivityTv::class.java).setup().visible()
+        try {
+            controller.get().supportFragmentManager.executePendingTransactions()
+            shadowOf(Looper.getMainLooper()).idle()
+            val fragment = controller.get().supportFragmentManager.findFragmentById(R.id.tv_container) as MainBrowseFragment
+            val row = fragment.adapter[0] as androidx.leanback.widget.ListRow
+            val last = row.adapter[row.adapter.size() - 1] as io.nekohasekai.sagernet.ui.tv.TvAction
+            assertEquals(17L, last.id)
+            assertTrue(last.highlighted)
+            assertTrue(last.title.contains("1.7.0-rc.999"))
+            fragment.javaClass.getDeclaredMethod("handleAction", Long::class.javaPrimitiveType).apply { isAccessible = true }.invoke(fragment, 17L)
+            shadowOf(Looper.getMainLooper()).idle()
+            val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(dialog.isShowing)
+            assertEquals(
+                controller.get().getString(R.string.tv_update_install_now),
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).text.toString(),
+            )
+            assertNull(shadowOf(controller.get()).nextStartedActivity)
+        } finally {
+            controller.pause().stop().destroy()
+            cacheApk.delete()
+            stateFile.delete()
+        }
+    }
+
+    @Test
+    fun `config builder wires ByeDPI detour for TCP VPN profiles and standalone SOCKS profiles`() {
+        kotlinx.coroutines.runBlocking {
+            val group = io.nekohasekai.sagernet.database.GroupManager.createGroup(
+                io.nekohasekai.sagernet.database.ProxyGroup().apply { name = "ByeDpiTest" },
+            )
+            val tcpBean = io.nekohasekai.sagernet.fmt.v2ray.VMessBean().apply {
+                name = "VmessNode"
+                serverAddress = "vpn.example.org"
+                serverPort = 443
+                uuid = "11111111-1111-1111-1111-111111111111"
+            }
+            val tcpEntity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, tcpBean)
+
+            val directConfig = io.nekohasekai.sagernet.fmt.buildConfig(
+                tcpEntity,
+                forTest = true,
+                byeDpiOverridePresetId = io.nekohasekai.sagernet.byedpi.ByeDpiPresets.MODE_OFF,
+            )
+            assertTrue(directConfig.byeDpiServices.isEmpty())
+
+            val tunedConfig = io.nekohasekai.sagernet.fmt.buildConfig(
+                tcpEntity,
+                forTest = true,
+                byeDpiOverridePresetId = "oob_disorder",
+            )
+            assertEquals(1, tunedConfig.byeDpiServices.size)
+            val spec = tunedConfig.byeDpiServices.single()
+            assertEquals("oob_disorder", spec.presetId)
+            val outbounds = org.json.JSONObject(tunedConfig.config).getJSONArray("outbounds")
+            assertEquals(io.nekohasekai.sagernet.fmt.TAG_PROXY, outbounds.getJSONObject(0).optString("tag"))
+            var proxyDetour: String? = null
+            var hasByeDpiSocks = false
+            for (i in 0 until outbounds.length()) {
+                val ob = outbounds.getJSONObject(i)
+                if (ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_PROXY) {
+                    proxyDetour = ob.optString("detour", "")
+                }
+                if (ob.optString("type") == "socks" && ob.optInt("server_port") == spec.port) {
+                    hasByeDpiSocks = ob.optString("tag").startsWith("byedpi-oob_disorder-")
+                }
+            }
+            assertTrue(hasByeDpiSocks)
+            assertTrue(proxyDetour!!.startsWith("byedpi-oob_disorder-"))
+
+            val standaloneBean = io.nekohasekai.sagernet.fmt.socks.SOCKSBean().apply {
+                name = "StandaloneByeDpi"
+                serverAddress = io.nekohasekai.sagernet.byedpi.ByeDpiPresets.STANDALONE_HOST
+                serverPort = io.nekohasekai.sagernet.byedpi.ByeDpiPresets.STANDALONE_PORT
+            }
+            val standaloneEntity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, standaloneBean)
+            val standaloneConfig = io.nekohasekai.sagernet.fmt.buildConfig(standaloneEntity, forTest = true)
+            assertEquals(1, standaloneConfig.byeDpiServices.size)
+            val standaloneRoot = org.json.JSONObject(standaloneConfig.config)
+            val standaloneProxy = standaloneRoot.getJSONArray("outbounds").getJSONObject(0)
+            assertEquals(io.nekohasekai.sagernet.fmt.TAG_PROXY, standaloneProxy.optString("tag"))
+            assertEquals("dns-direct", standaloneProxy.optJSONObject("domain_resolver")?.optString("server"))
+            assertFalse(standaloneRoot.getJSONObject("route").optBoolean("auto_detect_interface", true))
+
+            val xhttpExtraBean = io.nekohasekai.sagernet.fmt.v2ray.VMessBean().apply {
+                alterId = -1
+                parseDuckSoft(
+                    "https://11111111-1111-1111-1111-111111111111@example.com:443?type=xhttp&security=reality&path=%2Fxhttp&extra=%7B%22mode%22%3A%22stream-one%22%7D#XhttpExtra".toHttpUrl(),
+                )
+            }
+            assertEquals("xhttp", xhttpExtraBean.type)
+            assertEquals("/xhttp", xhttpExtraBean.path)
+            assertEquals("stream-one", xhttpExtraBean.earlyDataHeaderName)
+        }
+    }
+
+    @Test
+    fun `tv overlay settings and permission dialogs work under Theme Leanback without AppCompat crash`() {
+        io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.mode =
+            io.nekohasekai.sagernet.ui.tv.TvOverlayMode.OFF
+        val controller = Robolectric.buildActivity(MainActivityTv::class.java).setup().visible()
+        try {
+            val activity = controller.get()
+            activity.supportFragmentManager.executePendingTransactions()
+            shadowOf(Looper.getMainLooper()).idle()
+            val fragment = activity.supportFragmentManager.findFragmentById(R.id.tv_container) as MainBrowseFragment
+
+            // 1. Clicking TV_OVERLAY (21L) on Leanback TV theme must open framework AlertDialog, not crash AppCompat.
+            fragment.javaClass.getDeclaredMethod("handleAction", Long::class.javaPrimitiveType)
+                .apply { isAccessible = true }
+                .invoke(fragment, 21L)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            val settingsDialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(settingsDialog.isShowing)
+            assertEquals(
+                activity.getString(
+                    R.string.tv_overlay_dialog_title,
+                    activity.getString(R.string.tv_overlay_short_off),
+                    activity.getString(R.string.tv_overlay_perm_missing_short),
+                ),
+                shadowOf(settingsDialog).title.toString(),
+            )
+
+            // 2. Selecting "ALL" (index 0) updates preference, shows permission recommendation AlertDialog cleanly,
+            // and pressing positive button when TV firmware hides overlay settings opens fallback dialog cleanly.
+            shadowOf(settingsDialog).clickOnItem(0)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(
+                io.nekohasekai.sagernet.ui.tv.TvOverlayMode.ALL,
+                io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.mode,
+            )
+
+            val permDialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(permDialog.isShowing)
+            assertEquals(
+                activity.getString(R.string.tv_overlay_perm_needed_title),
+                shadowOf(permDialog).title.toString(),
+            )
+
+            permDialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val unavailableDialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(unavailableDialog.isShowing)
+            assertEquals(
+                activity.getString(R.string.tv_overlay_perm_unavailable_tv, activity.packageName),
+                shadowOf(unavailableDialog).message.toString(),
+            )
+
+            // 3. Triggering test banner & service alerts falls back to Toast safely without crashing.
+            io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.showTestOverlay(activity)
+            io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyConnected(activity, "Iceland", afterFailover = false)
+            io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyCoreError(activity, "Iceland", "test")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNotNull(org.robolectric.shadows.ShadowToast.getLatestToast())
+        } finally {
+            io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.mode =
+                io.nekohasekai.sagernet.ui.tv.TvOverlayMode.OFF
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun `byedpi dialog works under Theme Leanback and standalone config avoids fakeip loop`() {
+        kotlinx.coroutines.runBlocking {
+            val group = io.nekohasekai.sagernet.database.GroupManager.createGroup(
+                io.nekohasekai.sagernet.database.ProxyGroup().apply { name = "ByeDpiUiTest" },
+            )
+            val vlessBean = io.nekohasekai.sagernet.fmt.v2ray.VMessBean().apply {
+                alterId = -1
+                name = "VlessNode"
+                serverAddress = "vpn.example.org"
+                serverPort = 443
+                uuid = "11111111-1111-1111-1111-111111111111"
+                security = "tls"
+                realityPubKey = "pub"
+            }
+            val entity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, vlessBean)
+            io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.setMode(entity.id, "tls_split")
+
+            val vpnWithByeDpi = io.nekohasekai.sagernet.fmt.buildConfig(entity, forTest = false)
+            val vpnJson = org.json.JSONObject(vpnWithByeDpi.config)
+            val outbounds = vpnJson.getJSONArray("outbounds")
+            var foundDomainResolver = false
+            for (i in 0 until outbounds.length()) {
+                val ob = outbounds.getJSONObject(i)
+                if (ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_PROXY) {
+                    foundDomainResolver = ob.optJSONObject("domain_resolver")?.optString("server") == "dns-direct"
+                }
+            }
+            assertTrue("ByeDPI detour outbound must resolve server via dns-direct", foundDomainResolver)
+
+            val standalone = io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.ensureStandaloneProfile(group.id)
+            io.nekohasekai.sagernet.database.DataStore.enableFakeDns = true
+            val standaloneCfg = io.nekohasekai.sagernet.fmt.buildConfig(standalone, forTest = false)
+            val standaloneJson = org.json.JSONObject(standaloneCfg.config)
+            assertFalse("Standalone ByeDPI must disable FakeIP", standaloneJson.getJSONObject("dns").has("fakeip"))
+            assertEquals("dns-direct", standaloneJson.getJSONObject("dns").optString("final"))
+            val rules = standaloneJson.getJSONObject("route").getJSONArray("rules")
+            assertTrue((0 until rules.length()).any { idx ->
+                val r = rules.getJSONObject(idx)
+                r.optString("action") == "resolve" && r.optString("server") == "dns-direct"
+            })
+
+            val controller = Robolectric.buildActivity(MainActivityTv::class.java).setup().visible()
+            try {
+                val activity = controller.get()
+                activity.supportFragmentManager.executePendingTransactions()
+                shadowOf(Looper.getMainLooper()).idle()
+                io.nekohasekai.sagernet.byedpi.ByeDpiUiHelper.openProfileByeDpiDialog(
+                    activity = activity,
+                    entity = entity,
+                    isActiveProfile = false,
+                ) {}
+                shadowOf(Looper.getMainLooper()).idle()
+                val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+                assertTrue(dialog.isShowing)
+            } finally {
+                controller.pause().stop().destroy()
+            }
+        }
     }
 
 }

@@ -34,6 +34,11 @@ data class TvFailoverState(
 
 object TvAutoFailoverPolicy {
     const val DEFAULT_COOLDOWN_MS: Long = 30_000L
+    const val DEFAULT_MONITOR_COOLDOWN_MS: Long = 15_000L
+    const val DEFAULT_CHECK_INTERVAL_MS: Long = 10_000L
+    const val DEFAULT_CONFIRMATION_MS: Long = 20_000L
+    const val INITIAL_CHECK_DELAY_MS: Long = 2_000L
+    const val MIN_ACTIVE_RX_BPS: Long = 8_192L
 
     /**
      * A single successful check right after a switch proves almost nothing: the profile may pass
@@ -70,6 +75,43 @@ object TvAutoFailoverPolicy {
         return rotated.firstOrNull { it != currentId && it !in triedIds }
     }
 
+    /**
+     * Smart selection over a rating-sorted fallback list (highest quality + speed first):
+     * skips [currentId] and [triedIds], prefers healthy/untested profiles over known [failingIds],
+     * and falls back to the top-ranked untried failing entry only if no healthy candidate remains.
+     */
+    fun selectBestFallback(
+        rankedOrder: List<Long>,
+        currentId: Long,
+        triedIds: Set<Long>,
+        failingIds: Set<Long> = emptySet(),
+    ): Long? {
+        if (rankedOrder.isEmpty()) return null
+        val eligible = rankedOrder.filter { it != currentId && it !in triedIds }
+        if (eligible.isEmpty()) return null
+        return eligible.firstOrNull { it !in failingIds } ?: eligible.first()
+    }
+
+    /**
+     * Returns true when a degraded/stalled active profile should proactively switch to a
+     * clearly superior healthy candidate from the user's checked failover list.
+     */
+    fun shouldOptimizeDegradedProfile(
+        currentScore: Int,
+        currentLatencyMs: Int,
+        candidateId: Long?,
+        candidateScore: Int,
+        candidateTier: Int,
+        minScoreLead: Int = 80,
+    ): Boolean {
+        if (candidateId == null || candidateId <= 0L) return false
+        if (candidateTier < 2) return false
+        if (currentLatencyMs >= TvYoutubeStallDetector.DEFAULT_HIGH_LATENCY_MS && candidateScore > currentScore) {
+            return true
+        }
+        return candidateScore >= currentScore + minScoreLead
+    }
+
     /** Stable preference encoding: positive profile ids only, user order preserved, no duplicates. */
     fun encodeFallbackOrder(ids: List<Long>): String = ids.filter { it > 0L }.distinct().joinToString(",")
 
@@ -96,4 +138,54 @@ object TvAutoFailoverPolicy {
             switchesThisSession = state.switchesThisSession + 1,
             triedIds = (state.triedIds + candidateId).distinct(),
         )
+}
+
+data class TvFailoverHealthEvaluation(
+    val confirmedFailure: Boolean,
+    val resetStableChain: Boolean,
+)
+
+/**
+ * Confirms persistent unreachability across two consecutive checks spaced by [confirmationMs]
+ * (10s default) so brief jitter never switches profiles while real outages switch promptly.
+ */
+class TvFailoverHealthTracker {
+    var firstFailureAtMs: Long = 0L
+        private set
+    var consecutiveFailures: Int = 0
+        private set
+
+    fun reset() {
+        firstFailureAtMs = 0L
+        consecutiveFailures = 0
+    }
+
+    fun onResult(
+        available: Boolean,
+        category: io.nekohasekai.sagernet.group.SubscriptionFailureCategory?,
+        nowMs: Long,
+        lastSwitchAtMs: Long,
+        confirmationMs: Long = TvAutoFailoverPolicy.DEFAULT_CONFIRMATION_MS,
+        stableMs: Long = TvAutoFailoverPolicy.STABLE_CONNECTION_MS,
+        activeRxBps: Long = 0L,
+    ): TvFailoverHealthEvaluation {
+        if (available || activeRxBps >= TvAutoFailoverPolicy.MIN_ACTIVE_RX_BPS) {
+            reset()
+            return TvFailoverHealthEvaluation(
+                confirmedFailure = false,
+                resetStableChain = TvAutoFailoverPolicy.shouldResetChainOnSuccess(nowMs, lastSwitchAtMs, stableMs),
+            )
+        }
+        if (category == io.nekohasekai.sagernet.group.SubscriptionFailureCategory.BUSY ||
+            category == io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED
+        ) {
+            return TvFailoverHealthEvaluation(confirmedFailure = false, resetStableChain = false)
+        }
+        if (consecutiveFailures == 0) {
+            firstFailureAtMs = nowMs
+        }
+        consecutiveFailures += 1
+        val confirmed = consecutiveFailures >= 3 && (nowMs - firstFailureAtMs) >= confirmationMs
+        return TvFailoverHealthEvaluation(confirmedFailure = confirmed, resetStableChain = false)
+    }
 }

@@ -1,0 +1,166 @@
+diff --git a/protocol/socks/outbound.go b/protocol/socks/outbound.go
+index 851412f..a857293 100644
+--- a/protocol/socks/outbound.go
++++ b/protocol/socks/outbound.go
+@@ -3,6 +3,7 @@ package socks
+ import (
+ 	"context"
+ 	"net"
++	"net/netip"
+ 
+ 	"github.com/sagernet/sing-box/adapter"
+ 	"github.com/sagernet/sing-box/adapter/outbound"
+@@ -28,11 +29,13 @@ var _ adapter.Outbound = (*Outbound)(nil)
+ 
+ type Outbound struct {
+ 	outbound.Adapter
+-	dnsRouter adapter.DNSRouter
+-	logger    logger.ContextLogger
+-	client    *socks.Client
+-	resolve   bool
+-	uotClient *uot.Client
++	dnsRouter    adapter.DNSRouter
++	dnsTransport adapter.DNSTransportManager
++	logger       logger.ContextLogger
++	client       *socks.Client
++	resolve      bool
++	resolveOpts  *option.DomainResolveOptions
++	uotClient    *uot.Client
+ }
+ 
+ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.SOCKSOutboundOptions) (adapter.Outbound, error) {
+@@ -50,12 +53,15 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	resolveOpts := options.DialerOptions.DomainResolver
+ 	outbound := &Outbound{
+-		Adapter:   outbound.NewAdapterWithDialerOptions(C.TypeSOCKS, tag, options.Network.Build(), options.DialerOptions),
+-		dnsRouter: service.FromContext[adapter.DNSRouter](ctx),
+-		logger:    logger,
+-		client:    socks.NewClient(outboundDialer, options.ServerOptions.Build(), version, options.Username, options.Password),
+-		resolve:   version == socks.Version4,
++		Adapter:      outbound.NewAdapterWithDialerOptions(C.TypeSOCKS, tag, options.Network.Build(), options.DialerOptions),
++		dnsRouter:    service.FromContext[adapter.DNSRouter](ctx),
++		dnsTransport: service.FromContext[adapter.DNSTransportManager](ctx),
++		logger:       logger,
++		client:       socks.NewClient(outboundDialer, options.ServerOptions.Build(), version, options.Username, options.Password),
++		resolve:      version == socks.Version4 || resolveOpts != nil,
++		resolveOpts:  resolveOpts,
+ 	}
+ 	uotOptions := common.PtrValueOrDefault(options.UDPOverTCP)
+ 	if uotOptions.Enabled {
+@@ -67,6 +73,26 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
+ 	return outbound, nil
+ }
+ 
++func (h *Outbound) lookupDestination(ctx context.Context, fqdn string) ([]netip.Addr, error) {
++	var queryOpts adapter.DNSQueryOptions
++	if h.resolveOpts != nil {
++		queryOpts = adapter.DNSQueryOptions{
++			Strategy:     C.DomainStrategy(h.resolveOpts.Strategy),
++			DisableCache: h.resolveOpts.DisableCache,
++			RewriteTTL:   h.resolveOpts.RewriteTTL,
++			ClientSubnet: h.resolveOpts.ClientSubnet.Build(netip.Prefix{}),
++		}
++		if h.resolveOpts.Server != "" && h.dnsTransport != nil {
++			transport, loaded := h.dnsTransport.Transport(h.resolveOpts.Server)
++			if !loaded {
++				return nil, E.New("domain resolver not found: " + h.resolveOpts.Server)
++			}
++			queryOpts.Transport = transport
++		}
++	}
++	return h.dnsRouter.Lookup(ctx, fqdn, queryOpts)
++}
++
+ func (h *Outbound) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
+ 	ctx, metadata := adapter.ExtendContext(ctx)
+ 	metadata.Outbound = h.Tag()
+@@ -84,7 +110,7 @@ func (h *Outbound) DialContext(ctx context.Context, network string, destination
+ 		return nil, E.Extend(N.ErrUnknownNetwork, network)
+ 	}
+ 	if h.resolve && destination.IsFqdn() {
+-		destinationAddresses, err := h.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
++		destinationAddresses, err := h.lookupDestination(ctx, destination.Fqdn)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+@@ -102,7 +128,7 @@ func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
+ 		return h.uotClient.ListenPacket(ctx, destination)
+ 	}
+ 	if h.resolve && destination.IsFqdn() {
+-		destinationAddresses, err := h.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
++		destinationAddresses, err := h.lookupDestination(ctx, destination.Fqdn)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+diff --git a/protocol/socks/outbound_test.go b/protocol/socks/outbound_test.go
+new file mode 100644
+index 0000000..6341048
+--- /dev/null
++++ b/protocol/socks/outbound_test.go
+@@ -0,0 +1,63 @@
++package socks
++
++import (
++	"context"
++	"net/netip"
++	"testing"
++
++	"github.com/sagernet/sing-box/adapter"
++	C "github.com/sagernet/sing-box/constant"
++	"github.com/sagernet/sing-box/option"
++	"github.com/sagernet/sing/common/logger"
++)
++
++type stubDNSRouter struct {
++	adapter.DNSRouter
++	gotDomain string
++	gotOpts   adapter.DNSQueryOptions
++}
++
++func (s *stubDNSRouter) Lookup(ctx context.Context, domain string, options adapter.DNSQueryOptions) ([]netip.Addr, error) {
++	s.gotDomain = domain
++	s.gotOpts = options
++	return []netip.Addr{netip.MustParseAddr("1.1.1.1")}, nil
++}
++
++func TestSOCKS5ResolvesFQDNWhenDomainResolverConfigured(t *testing.T) {
++	router := &stubDNSRouter{}
++	ob, err := NewOutbound(context.Background(), nil, logger.NOP(), "byedpi-test", option.SOCKSOutboundOptions{
++		ServerOptions: option.ServerOptions{Server: "127.0.0.1", ServerPort: 1080},
++		DialerOptions: option.DialerOptions{
++			DomainResolver: &option.DomainResolveOptions{
++				Server:   "dns-direct",
++				Strategy: option.DomainStrategy(C.DomainStrategyPreferIPv4),
++			},
++		},
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	socksOb := ob.(*Outbound)
++	if !socksOb.resolve {
++		t.Fatal("expected resolve=true when DomainResolver is configured")
++	}
++	socksOb.dnsRouter = router
++	socksOb.resolveOpts.Server = ""
++	addrs, err := socksOb.lookupDestination(context.Background(), "cp.cloudflare.com")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if router.gotDomain != "cp.cloudflare.com" || router.gotOpts.Strategy != C.DomainStrategyPreferIPv4 || len(addrs) != 1 {
++		t.Fatalf("unexpected resolve result domain=%q opts=%+v addrs=%v", router.gotDomain, router.gotOpts, addrs)
++	}
++
++	plainOb, err := NewOutbound(context.Background(), nil, logger.NOP(), "plain-socks5", option.SOCKSOutboundOptions{
++		ServerOptions: option.ServerOptions{Server: "192.168.0.20", ServerPort: 10808},
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if plainOb.(*Outbound).resolve {
++		t.Fatal("expected resolve=false for default SOCKS5 without DomainResolver")
++	}
++}

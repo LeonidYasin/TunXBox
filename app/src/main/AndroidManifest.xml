@@ -19,7 +19,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
 
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -256,6 +258,12 @@
             android:name="io.nekohasekai.sagernet.ui.StunActivity"
             android:configChanges="uiMode"
             android:launchMode="singleTask"
+            android:parentActivityName="io.nekohasekai.sagernet.ui.MainActivity" />
+        <activity
+            android:name="io.nekohasekai.sagernet.ui.diagnostics.CliConsoleActivity"
+            android:configChanges="uiMode|orientation|screenSize"
+            android:label="@string/remote_diag_cli_title"
+            android:launchMode="singleTop"
             android:parentActivityName="io.nekohasekai.sagernet.ui.MainActivity" />
 
         <activity

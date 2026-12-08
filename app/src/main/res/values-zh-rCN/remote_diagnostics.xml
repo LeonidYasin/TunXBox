@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_remote_diagnostics">局域网与 MCP 诊断</string>
+    <string name="menu_help_guide">帮助与 README</string>
+
+    <string name="remote_diag_status_title">诊断 API 与 MCP 服务器（局域网）</string>
+    <string name="remote_diag_enable_server">启用局域网诊断 API 与 MCP 服务器</string>
+    <string name="remote_diag_allow_control">允许远程控制操作（连接、断开、切换配置、URL 测试）</string>
+    <string name="remote_diag_endpoints_title">连接地址与 Bearer 令牌</string>
+    <string name="remote_diag_show_token">显示令牌</string>
+    <string name="remote_diag_hide_token">隐藏令牌</string>
+    <string name="remote_diag_copy_token">复制令牌</string>
+    <string name="remote_diag_copy_mcp_json">复制 MCP 配置</string>
+    <string name="remote_diag_show_qr">显示 MCP 二维码</string>
+    <string name="remote_diag_qr_title">MCP 连接二维码（扫码或拍照）</string>
+    <string name="remote_diag_qr_stopped">请先开启局域网 MCP 服务器以生成二维码</string>
+    <string name="remote_diag_rotate_token">轮换令牌</string>
+    <string name="remote_diag_refresh_snapshot">刷新状态快照</string>
+    <string name="remote_diag_open_cli">打开 CLI 与脚本控制台</string>
+    <string name="remote_diag_cli_title">TunXBox CLI 与脚本控制台</string>
+    <string name="remote_diag_cli_hint">输入单行命令或多行脚本（如 help、status、events 30）</string>
+    <string name="remote_diag_cli_run">执行</string>
+    <string name="remote_diag_cli_clear">清空</string>
+    <string name="remote_diag_live_snapshot_title">实时运行状态快照</string>
+    <string name="remote_diag_security_note">仅接受本地回环与可信私有局域网携带 Bearer 令牌的请求。所有密码、UUID、REALITY/WireGuard 私钥与订阅令牌在离开设备前均会自动脱敏隐藏。</string>
+    <string name="remote_diag_running">正在端口 %1$d 上运行（已处理请求：%2$d）</string>
+    <string name="remote_diag_stopped">已停止</string>
+    <string name="remote_diag_token_copied">Bearer 令牌已复制</string>
+    <string name="remote_diag_config_copied">MCP JSON 配置已复制</string>
+    <string name="remote_diag_token_rotated">令牌已轮换，服务器已重载</string>
+
+    <string name="help_tab_user_guide">使用帮助</string>
+    <string name="help_tab_readme">README</string>
+    <string name="help_user_guide_body"><![CDATA[TunXBox 快速帮助
+
+1. 连接模式
+• VPN 模式：通过后台 :bg 进程中的 sing-box 核心安全接管设备加密流量。
+• 仅代理模式：仅启动本地 SOCKS5/HTTP 监听端口，不建立 Android VPN 虚拟网卡。
+• 局域网共享：在“设置 -> 允许外部访问”开启后，可在可信局域网内提供代理访问。
+
+2. 连接诊断与调试
+• 出现网络异常时，可运行扩展诊断以依次核验 DNS、TCP、TLS/REALITY 与 URL 探测。
+• 在侧边栏（或 TV“全部功能”）中打开“局域网与 MCP 诊断”，可通过同局域网电脑或 AI 助手配合 Bearer 令牌查看实时活动连接、核心日志与事件时间线。
+
+3. TV 模式与自动切换 (Failover)
+• 专为 Android TV 遥控器优化：提供快捷操作、备用节点队列与本地诊断服务器。
+• 开启自动切换后，即使全屏观看视频或运行其他应用，后台 :bg 服务仍可持续监测链路健康状况。
+• 可使用“发送到电视”通过扫码在手机浏览器与电视之间高速传递配置和订阅。
+
+4. 安全与隐私保护
+• 诊断 API 与 MCP 服务器拒绝一切非局域网来源及未携带有效 Bearer 令牌的请求。
+• 所有密码、UUID、私钥和订阅令牌在日志及快照输出前均会自动脱敏。]]></string>
+    <string name="tv_cli_tile_title">CLI 终端</string>
+    <string name="tv_cli_tile_hint">内置命令、脚本、隔离测试沙盒与事件日志</string>
+</resources>

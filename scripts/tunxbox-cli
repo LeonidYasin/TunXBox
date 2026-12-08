@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""
+TunXBox LAN CLI client with LocalSend-style UDP + HTTP Hotspot auto-discovery.
+Usage:
+  python3 scripts/tunxbox-cli --discover
+  python3 scripts/tunxbox-cli status
+  python3 scripts/tunxbox-cli byedpi probe --preset tls_split
+  python3 scripts/tunxbox-cli --file check.txb
+  python3 scripts/tunxbox-cli --apk path/to/update.apk
+  python3 scripts/tunxbox-cli --events-follow
+  python3 scripts/tunxbox-cli                # interactive shell
+"""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+
+
+DISCOVERY_PORT = 8767
+MULTICAST_GROUP = "224.0.0.167"
+
+
+def load_defaults():
+    url = os.environ.get("TUNXBOX_URL", "").strip()
+    token = os.environ.get("TUNXBOX_TOKEN", "").strip()
+    if not url or not token:
+        mcp_cfg = os.path.expanduser("~/.gemini/config/mcp_config.json")
+        if os.path.isfile(mcp_cfg):
+            try:
+                srv = json.load(open(mcp_cfg))["mcpServers"]["tunxbox-tv"]
+                if not url:
+                    raw_url = srv.get("serverUrl") or srv.get("url") or ""
+                    url = raw_url.removesuffix("/mcp").rstrip("/")
+                if not token:
+                    auth = srv.get("headers", {}).get("Authorization", "")
+                    if auth.lower().startswith("bearer "):
+                        token = auth[7:].strip()
+            except Exception:
+                pass
+    return url, token
+
+
+def discover_via_udp(timeout_s=1.2, extra_broadcasts=None):
+    found = []
+    seen_urls = set()
+    targets = {"255.255.255.255", MULTICAST_GROUP}
+    if extra_broadcasts:
+        targets.update(extra_broadcasts)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.settimeout(0.25)
+        try:
+            sock.bind(("0.0.0.0", 0))
+        except Exception:
+            pass
+        for dst in targets:
+            try:
+                sock.sendto(b"TUNXBOX_DISCOVER", (dst, DISCOVERY_PORT))
+            except Exception:
+                pass
+        # Also listen briefly on DISCOVERY_PORT if available to catch periodic beacons.
+        beacon_sock = None
+        try:
+            beacon_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            beacon_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            beacon_sock.settimeout(0.2)
+            beacon_sock.bind(("0.0.0.0", DISCOVERY_PORT))
+        except Exception:
+            beacon_sock = None
+        deadline = time.time() + timeout_s
+        sockets = [s for s in (sock, beacon_sock) if s is not None]
+        while time.time() < deadline:
+            for s in sockets:
+                try:
+                    data, addr = s.recvfrom(2048)
+                    info = json.loads(data.decode("utf-8", errors="ignore"))
+                    if info.get("service") == "tunxbox-mcp":
+                        port = int(info.get("port", 8766))
+                        cand_url = f"http://{addr[0]}:{port}"
+                        if cand_url not in seen_urls:
+                            seen_urls.add(cand_url)
+                            info["discoveredVia"] = "udp"
+                            info["discoveredFrom"] = addr[0]
+                            info["url"] = cand_url
+                            found.append(info)
+                except Exception:
+                    pass
+        if beacon_sock is not None:
+            beacon_sock.close()
+    finally:
+        sock.close()
+    return found
+
+
+def candidate_hotspot_hosts(seed_url=None):
+    priority_ips = []
+    prefixes = set()
+    broadcasts = set()
+    # 1) Active Shizuku/adb view sees Android hotspot ap0/swlan0 ARP table cleanly.
+    try:
+        out = subprocess.check_output(
+            ["rish", "-c", "ip -4 addr show; ip neigh show"],
+            stderr=subprocess.DEVNULL,
+            timeout=2.5,
+            text=True,
+        )
+        for m in re.finditer(r"\b(\d+\.\d+\.\d+\.\d+)(?:/(\d+))?\b", out):
+            ip_str = m.group(1)
+            try:
+                addr = ipaddress.IPv4Address(ip_str)
+            except Exception:
+                continue
+            if addr.is_private and not ip_str.startswith("127.") and not ip_str.startswith("172.19."):
+                priority_ips.append(ip_str)
+                net = ipaddress.IPv4Network(f"{ip_str}/24", strict=False)
+                prefixes.add(str(net.network_address).rsplit(".", 1)[0])
+                broadcasts.add(str(net.broadcast_address))
+    except Exception:
+        pass
+    # 2) Seed from configured URL / UDP local route IP.
+    if seed_url:
+        m = re.search(r"http://(\d+\.\d+\.\d+)\.(\d+)", seed_url)
+        if m:
+            prefixes.add(m.group(1))
+            broadcasts.add(f"{m.group(1)}.255")
+            priority_ips.append(f"{m.group(1)}.{m.group(2)}")
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(("10.255.255.255", 1))
+        local_ip = probe.getsockname()[0]
+        probe.close()
+        if not local_ip.startswith("127."):
+            p3 = local_ip.rsplit(".", 1)[0]
+            prefixes.add(p3)
+            broadcasts.add(f"{p3}.255")
+    except Exception:
+        pass
+    seen = set()
+    pri = []
+    for h in priority_ips:
+        if h not in seen:
+            seen.add(h)
+            pri.append(h)
+    sweep = []
+    for p3 in sorted(prefixes):
+        for last in range(1, 255):
+            h = f"{p3}.{last}"
+            if h not in seen:
+                seen.add(h)
+                sweep.append(h)
+    return pri, sweep, list(broadcasts)
+
+
+def discover_via_http_scan(token, priority_hosts, sweep_hosts, port=8766):
+    found = []
+
+    def scan_batch(batch, timeout_s, workers):
+        if not batch:
+            return []
+        hits = []
+
+        def check_ip(ip):
+            try:
+                headers = {"Authorization": f"Bearer {token}"} if token else {}
+                req = urllib.request.Request(f"http://{ip}:{port}/api/v1/health", headers=headers)
+                with urllib.request.urlopen(req, timeout=timeout_s) as r:
+                    body = json.loads(r.read().decode("utf-8"))
+                    if body.get("status") == "ready":
+                        return {
+                            "service": "tunxbox-mcp",
+                            "url": f"http://{ip}:{port}",
+                            "port": port,
+                            "discoveredFrom": ip,
+                            "discoveredVia": "http-scan",
+                        }
+            except Exception:
+                return None
+            return None
+
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futures = [ex.submit(check_ip, h) for h in batch]
+            for fut in as_completed(futures):
+                res = fut.result()
+                if res:
+                    hits.append(res)
+        return hits
+
+    if priority_hosts:
+        found.extend(scan_batch(priority_hosts, timeout_s=0.75, workers=16))
+        if found:
+            return found
+    for i in range(0, min(len(sweep_hosts), 512), 48):
+        found.extend(scan_batch(sweep_hosts[i:i + 48], timeout_s=0.55, workers=24))
+        if found:
+            break
+    return found
+
+
+def discover_tv_boxes(token="", seed_url=None):
+    pri, sweep, broadcasts = candidate_hotspot_hosts(seed_url)
+    udp_hits = discover_via_udp(timeout_s=1.0, extra_broadcasts=broadcasts)
+    if udp_hits:
+        return udp_hits
+    return discover_via_http_scan(token, pri, sweep)
+
+
+def http_json(base_url, token, path, payload=None, timeout=60):
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Authorization": f"Bearer {token}"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(f"{base_url.rstrip('/')}{path}", data=data, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def upload_apk_raw(base_url, token, apk_path, install=True):
+    raw = open(apk_path, "rb").read()
+    sha = hashlib.sha256(raw).hexdigest()
+    name = os.path.basename(apk_path)
+    qs = f"file_name={urllib.request.quote(name)}&sha256={sha}&install={'true' if install else 'false'}"
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/api/v1/update/apk?{qs}",
+        data=raw,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/vnd.android.package-archive",
+            "Content-Length": str(len(raw)),
+        },
+    )
+    t0 = time.time()
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        res = json.loads(resp.read().decode("utf-8"))
+    elapsed = time.time() - t0
+    mbps = (len(raw) * 8 / 1_000_000) / max(elapsed, 0.001)
+    print(f"Uploaded {len(raw)} bytes in {elapsed:.2f}s ({mbps:.2f} Mbps)")
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
+def follow_events(base_url, token):
+    last_at = 0
+    while True:
+        try:
+            res = http_json(base_url, token, "/api/v1/cli", {"command": f"events 100 {last_at}"})
+            for item in res.get("results", []):
+                ev_arr = item.get("data", {}).get("events", [])
+                for ev in ev_arr:
+                    at = int(ev.get("at", 0))
+                    if at > last_at:
+                        last_at = at
+                    print(f"[{ev.get('process','?')}] {ev.get('stage')}:{ev.get('code')} p={ev.get('profileId',0)} {ev.get('detail','')}")
+        except KeyboardInterrupt:
+            return
+        except Exception as e:
+            print(f"[poll err] {e}", file=sys.stderr)
+        time.sleep(1.0)
+
+
+def main():
+    def_url, def_tok = load_defaults()
+    p = argparse.ArgumentParser(description="TunXBox LAN CLI client")
+    p.add_argument("--url", default=def_url, help="Base URL, e.g. http://10.214.252.42:8766")
+    p.add_argument("--token", default=def_tok, help="Bearer token")
+    p.add_argument("--discover", action="store_true", help="Auto-discover TunXBox devices on LAN/Hotspot (UDP + HTTP fallback)")
+    p.add_argument("--file", help="Run a multi-line script file")
+    p.add_argument("--stop-on-error", action="store_true")
+    p.add_argument("--apk", help="Stream a signed APK directly via POST /api/v1/update/apk")
+    p.add_argument("--events-follow", action="store_true", help="Stream live TV/VPN events")
+    p.add_argument("--json", action="store_true", help="Print raw JSON result")
+    p.add_argument("command", nargs=argparse.REMAINDER, help="CLI command line")
+    args = p.parse_args()
+
+    if args.discover:
+        hits = discover_tv_boxes(args.token, args.url)
+        print(json.dumps(hits, ensure_ascii=False, indent=2))
+        sys.exit(0 if hits else 1)
+
+    target_url = args.url
+    if not target_url:
+        hits = discover_tv_boxes(args.token, None)
+        if hits:
+            target_url = hits[0]["url"]
+    if not target_url:
+        target_url = "http://10.214.252.42:8766"
+
+    if not args.token:
+        print("Error: Bearer token required (--token or TUNXBOX_TOKEN)", file=sys.stderr)
+        sys.exit(2)
+
+    if args.apk:
+        upload_apk_raw(target_url, args.token, args.apk)
+        return
+
+    if args.events_follow:
+        follow_events(target_url, args.token)
+        return
+
+    if args.file:
+        script = open(args.file, "r", encoding="utf-8").read()
+        res = http_json(target_url, args.token, "/api/v1/cli", {"script": script, "stop_on_error": args.stop_on_error})
+        print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else res.get("output", ""))
+        sys.exit(res.get("exitCode", 0))
+
+    cmd_tokens = [t for t in (args.command or []) if t != "--"] if args.command else []
+    if cmd_tokens:
+        cmd = " ".join(cmd_tokens)
+        res = http_json(target_url, args.token, "/api/v1/cli", {"command": cmd, "stop_on_error": args.stop_on_error})
+        print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else res.get("output", ""))
+        sys.exit(res.get("exitCode", 0))
+
+    print(f"Connected to {target_url} (type 'help' or 'exit')")
+    while True:
+        try:
+            line = input("tunxbox> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if not line:
+            continue
+        if line in ("exit", "quit"):
+            break
+        try:
+            res = http_json(target_url, args.token, "/api/v1/cli", {"command": line})
+            print(res.get("output", ""))
+        except Exception as e:
+            print(f"ERR: {e}")
+
+
+if __name__ == "__main__":
+    main()

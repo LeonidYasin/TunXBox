@@ -40,16 +40,24 @@ object TvInteractionPolicy {
 }
 
 /** Immutable rows allow DiffUtil to update labels without destroying focused views. */
-data class TvAction(val id: Long, val title: String, val subtitle: String, val icon: Int, val available: Boolean = true)
+data class TvAction(
+    val id: Long,
+    val title: String,
+    val subtitle: String,
+    val icon: Int,
+    val available: Boolean = true,
+    val highlighted: Boolean = false,
+    val iconTint: Int? = null,
+)
 data class TvProfileCard(val id: Long, val name: String, val protocol: String, val address: String,
                          val selected: Boolean, val activePhase: TvVpnPhase?,val groupId: Long=0)
 data class TvEmptyHint(val message: String,val groupId: Long=0)
-data class TvGroupCard(val id: Long,val name: String,val count: Int,val selected: Boolean,val collapsed: Boolean=false)
+data class TvGroupCard(val id: Long,val name: String,val count: Int,val selected: Boolean,val collapsed: Boolean=false,val progressText: String? = null)
 data class TvFunctionCard(val id: Int,val title: String)
 
-data class TvQualityCard(val id: Long,val title: String,val result: String,val age: String,val traffic: String)
+data class TvQualityCard(val id: Long,val title: String,val result: String,val age: String,val traffic: String,val healthy: Boolean? = null)
 
-data class TvConnectionCard(val id: Long,val name: String,val sent: String,val received: String,val result: String)
+data class TvConnectionCard(val id: Long,val name: String,val sent: String,val received: String,val result: String,val healthy: Boolean? = null)
 
 /** Read-only card listing every non-loopback address; one full `host:port` per line. */
 data class TvLanProxyCard(val id: Long,val entries: List<LanProxyAddress.Entry>,val port: Int)

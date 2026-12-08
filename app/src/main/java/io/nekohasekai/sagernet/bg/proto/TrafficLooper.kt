@@ -92,6 +92,11 @@ class TrafficLooper
 
         // for display
         val itemBypass = TrafficUpdater.TrafficLooperData(tag = TAG_BYPASS)
+        var lastQualityFlushAt = 0L
+        var lastFlushedRx = 0L
+        var lastFlushedTx = 0L
+        var peakWindowRxRate = 0L
+        var peakWindowTxRate = 0L
 
         while (sc.isActive) {
             proxy = data.proxy
@@ -158,6 +163,41 @@ class TrafficLooper
                 mainTx,
                 mainRx
             )
+
+            data.lastMeasuredRxRateBps = mainRxRate
+            peakWindowRxRate = maxOf(peakWindowRxRate, mainRxRate)
+            peakWindowTxRate = maxOf(peakWindowTxRate, mainTxRate)
+            if (data.state == BaseService.State.Connected &&
+                (io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.isEnabled() ||
+                    io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPreferences.enabled) &&
+                data.stallDetector.onTrafficSample(mainTxRate, mainRxRate, android.os.SystemClock.elapsedRealtime())
+            ) {
+                data.pendingTrafficStall = true
+                if (io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.isEnabled()) {
+                    io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyTrafficStall(
+                        io.nekohasekai.sagernet.SagerNet.application,
+                        proxy.displayProfileName,
+                    )
+                }
+            }
+            val nowMs = System.currentTimeMillis()
+            val deltaRx = (mainRx - lastFlushedRx).coerceAtLeast(0L)
+            val deltaTx = (mainTx - lastFlushedTx).coerceAtLeast(0L)
+            if (lastQualityFlushAt == 0L) lastQualityFlushAt = nowMs
+            if (nowMs - lastQualityFlushAt >= 15_000L && DataStore.currentProfile > 0L) {
+                lastQualityFlushAt = nowMs
+                lastFlushedRx = mainRx
+                lastFlushedTx = mainTx
+                io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordBandwidth(
+                    profileId = DataStore.currentProfile,
+                    rxRateBps = peakWindowRxRate,
+                    txRateBps = peakWindowTxRate,
+                    deltaRxBytes = deltaRx,
+                    deltaTxBytes = deltaTx,
+                )
+                peakWindowRxRate = 0L
+                peakWindowTxRate = 0L
+            }
 
             // broadcast (MainActivity)
             if (data.state == BaseService.State.Connected

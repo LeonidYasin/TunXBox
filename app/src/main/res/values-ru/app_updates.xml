@@ -28,4 +28,21 @@
     <string name="update_open_app">Открыть TunXBox</string>
     <string name="update_status_title">Статус и сведения об обновлении</string>
     <string name="update_details_action">Показать сведения целиком</string>
+    <string name="tv_update_ready_title">Обновить до %1$s</string>
+    <string name="tv_update_ready_subtitle">Скачано (%1$s) · ОК — установить</string>
+    <string name="tv_update_downloading_title">Загрузка %1$s</string>
+    <string name="tv_update_downloading_subtitle">%1$d%% · %2$s / %3$s</string>
+    <string name="tv_update_checking_subtitle">Поиск новой версии…</string>
+    <string name="tv_update_available_title">Доступна %1$s</string>
+    <string name="tv_update_available_subtitle">Найдено обновление · ОК — действия</string>
+    <string name="tv_update_uptodate_subtitle">Актуально (%1$s) · проверка раз в 1 ч</string>
+    <string name="tv_update_auto_hint">Автопроверка раз в 1 ч · ОК — проверить</string>
+    <string name="tv_update_offer_title">Обновить TunXBox до %1$s?</string>
+    <string name="tv_update_offer_body">Установлена: %1$s (code %2$d)\nГотова к установке: %3$s (code %4$d)\nФайл: %5$s (%6$s)\nКоммит: %7$s\n\nAPK уже скачан в фоне и проверен по SHA-256 и подписи. Профили и настройки VPN сохранятся.</string>
+    <string name="tv_update_install_now">Обновить сейчас</string>
+    <string name="tv_update_open_screen">Экран обновлений</string>
+    <string name="tv_update_later">Позже</string>
+    <string name="tv_update_check_now">Проверить и скачать</string>
+    <string name="tv_update_status_dialog_body">Установлена: %1$s (code %2$d)\nКанал: %3$s\nСостояние: %4$s</string>
+    <string name="tv_update_check_started">Запущена фоновая проверка обновления…</string>
 </resources>

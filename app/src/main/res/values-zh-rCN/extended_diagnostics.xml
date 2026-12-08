@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostic_extended">扩展诊断 · 最长 60 秒</string>
+    <string name="diagnostic_extended_scope">对配置节点执行显式 DNS/TCP/严格 Android TLS 探测，并通过隔离的临时核心发起三次 URL 请求。不会切换 VPN 或降低 TLS 安全校验，也非核心内部全链路跟踪，导出报告不含原始错误和私密参数。</string>
+    <string name="diagnostic_extended_progress">%1$s · %2$d / 60 秒</string>
+    <string name="diagnostic_timeout_explanation">有限时间的 URL 连接检测未能按时完成。这并非订阅下载失败。可能是 DNS、路由、链路限制、握手、核心或测试目标导致；仅凭此代码无法确定具体内部阶段。</string>
+    <string name="diagnostic_tls_explanation">TLS 证书校验失败。可能是证书链、主机名/SNI、设备时间或设备/核心信任库不匹配所致。仅凭此报告无法判定对端身份或运营商故障。未跳过证书校验。</string>
+</resources>

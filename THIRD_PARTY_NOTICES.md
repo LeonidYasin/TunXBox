@@ -7,6 +7,7 @@ TunXBox retains the original NekoBox/SagerNet authorship and GPL-3.0-or-later de
 | sing-box fork | buildScript/sources/lock.json | GPL-3.0-or-later declaration in source LICENSE; review dependencies too |
 | libneko | buildScript/sources/lock.json | **Unresolved:** selected snapshot contains no explicit LICENSE; ask upstream |
 | gomobile fork | buildScript/sources/lock.json | Preserve included LICENSE/AUTHORS/PATENTS and source notices |
+| ByeDPI (`ciadpi` v0.17.3) | buildScript/sources/lock.json (`hufrea/byedpi`, compiled from source into `libbyedpi.so`) | **MIT** License; full text in app/src/main/assets/third-party/byedpi-LICENSE.txt |
 | Yacd-meta dashboard | buildScript/sources/lock.json | package.json declares MIT; standalone license/copyright notices need confirmation |
 | sing-geoip / sing-geosite generators | buildScript/sources/lock.json | GPL declaration applies to generator code, not automatically to every data input |
 | JetBrains Mono Regular 1.0.3 | buildScript/sources/lock.json; exact official TTF SHA-256 match | Historical **Apache-2.0**, not later OFL. Original license and attribution bundled in app/src/main/assets/third-party/. FontLab outline sources preserved; font rebuild not verified |

@@ -33,4 +33,14 @@
     <string name="diagnostic_share_live">Link active: %1$d s left. Report responses sent: %2$d. Check the saved file on the phone.</string>
     <string name="diagnostic_dns_explanation">The server address could not be resolved. Check the device network and DNS. This alone does not prove that the profile credentials are wrong.</string>
     <string name="diagnostic_changed_explanation">The profile or physical network changed during the check. The old result does not describe the current connection; repeat the check.</string>
+    <string name="diagnostic_stage_startup">Starting core / tunnel</string>
+    <string name="diagnostic_stage_core_startup">Core initialization</string>
+    <string name="diagnostic_stage_dependency">Checking required plugins</string>
+    <string name="diagnostic_side_none">Fault isolation: NO FAULT DETECTED — local config, core and test probe succeeded.</string>
+    <string name="diagnostic_side_internal">Fault isolation: APP / CONFIG ISSUE — profile parameters, transport support, local plugin or core initialization failed before external transport.</string>
+    <string name="diagnostic_side_external">Fault isolation: EXTERNAL SIDE (remote server, transit network or target URL) — local config and core checks succeeded; failure occurred outside the app.</string>
+    <string name="diagnostic_side_device">Fault isolation: DEVICE NETWORK OR CLOCK — physical network unavailable/changed or system time rejected TLS certificate.</string>
+    <string name="diagnostic_side_inconclusive">Fault isolation: NOT ESTABLISHED — run extended diagnosis to isolate app config vs network vs server.</string>
+    <string name="diagnostic_side_verified">Verified steps passing locally: %1$s</string>
+    <string name="diagnostic_side_failed_at">First failing stage: %1$s</string>
 </resources>

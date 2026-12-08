@@ -4,11 +4,14 @@ import fi.iki.elonen.NanoHTTPD
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.ktx.app
+import io.nekohasekai.sagernet.ui.diagnostics.LanNanoHttpdSocket
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.io.EOFException
+import java.io.InputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.Socket
 import java.util.Collections
 
 /** Temporary LAN-only pairing server. The QR is the only source of the secret token.
@@ -32,6 +35,10 @@ class TvTransferServer(
     init {
         // Propagate bind errors so the UI never displays a QR for a nonexistent server.
         start(SOCKET_READ_TIMEOUT, true)
+    }
+
+    override fun createClientHandler(finalAccept: Socket, inputStream: InputStream): ClientHandler {
+        return super.createClientHandler(LanNanoHttpdSocket.wrapWithoutReverseDns(finalAccept), inputStream)
     }
 
     private fun expired() = (System.nanoTime() - startedNanos) / 1_000_000 >= TransferProtocol.SESSION_MILLIS

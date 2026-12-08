@@ -19,6 +19,14 @@
       "archive": "https://codeload.github.com/MatsuriDayo/gomobile/tar.gz/17d6af34f6bd6d7e1e428e0c652c8b54a46bda4f",
       "sha256": "492d77638c5481e61115bd72c73e63b1fe465d674619a420d51bfcaaacdf53ac"
     },
+    "byedpi": {
+      "repository": "https://github.com/hufrea/byedpi",
+      "revision": "7efde1b1296eaaa187b70e951894dde17527489c",
+      "archive": "https://codeload.github.com/hufrea/byedpi/tar.gz/7efde1b1296eaaa187b70e951894dde17527489c",
+      "sha256": "ca696af46ebe22f81dae66531aa7fcb53a77d636ffbb5685e68d08f6e61ebcc1",
+      "license": "MIT",
+      "version": "v0.17.3"
+    },
     "yacd": {
       "repository": "https://github.com/MetaCubeX/Yacd-meta",
       "revision": "e3bba3b401383a207da875b279d2e713048782ab",
@@ -52,15 +60,15 @@
   "assets": {
     "geoip": {
       "repository": "https://github.com/SagerNet/sing-geoip",
-      "version": "20261012",
-      "url": "https://github.com/SagerNet/sing-geoip/releases/download/20261012/geoip.db",
-      "sha256": "f24050f4ce11783cd632fe3982f24895d959fa01afc8fab6ca8a6a3615b5de56"
+      "version": "20261112",
+      "url": "https://github.com/SagerNet/sing-geoip/releases/download/20261112/geoip.db",
+      "sha256": "0da32148f688ba65c0c6b2e2e0b1e6261802534819545d6fd2e3c8e71322825e"
     },
     "geosite": {
       "repository": "https://github.com/SagerNet/sing-geosite",
-      "version": "20261020022354",
-      "url": "https://github.com/SagerNet/sing-geosite/releases/download/20261020022354/geosite.db",
-      "sha256": "45defe31866460a8362b575fd4649f37fab2e3cfc14324adfe8e0fcc1bfd8e6c"
+      "version": "20261205032744",
+      "url": "https://github.com/SagerNet/sing-geosite/releases/download/20261205032744/geosite.db",
+      "sha256": "f2304a86b52987833fe999b45db0e531d9e16400194d4c31e8a1c7ec9fb396f5"
     }
   },
   "dashboard": {

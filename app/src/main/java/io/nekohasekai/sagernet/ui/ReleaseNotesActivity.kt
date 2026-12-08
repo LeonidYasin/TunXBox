@@ -17,6 +17,9 @@ import io.nekohasekai.sagernet.R
 
 /** Notes travel with this APK's source/resources. No latest-release fetch, VPN command or mode selection. */
 class ReleaseNotesActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(io.nekohasekai.sagernet.utils.AppLanguage.wrapBaseContext(newBase))
+    }
     private var aboutButton: TextView? = null
     private val about = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         aboutButton?.post { aboutButton?.requestFocus() }

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_remote_diagnostics">LAN и MCP диагностика</string>
+    <string name="menu_help_guide">Справка и README</string>
+
+    <string name="remote_diag_status_title">Сервер диагностики и MCP (локальная сеть)</string>
+    <string name="remote_diag_enable_server">Включить LAN API диагностики и MCP сервер</string>
+    <string name="remote_diag_allow_control">Разрешить удалённое управление (подключение, отключение, смена профиля, URL-тест)</string>
+    <string name="remote_diag_endpoints_title">Адреса и Bearer-токен</string>
+    <string name="remote_diag_show_token">Показать токен</string>
+    <string name="remote_diag_hide_token">Скрыть токен</string>
+    <string name="remote_diag_copy_token">Копировать токен</string>
+    <string name="remote_diag_copy_mcp_json">Копировать MCP JSON</string>
+    <string name="remote_diag_show_qr">Показать QR-код MCP</string>
+    <string name="remote_diag_qr_title">QR-код подключения MCP (камера или фото)</string>
+    <string name="remote_diag_qr_stopped">Включите LAN MCP сервер для генерации QR-кода</string>
+    <string name="remote_diag_rotate_token">Обновить токен</string>
+    <string name="remote_diag_refresh_snapshot">Обновить снимок</string>
+    <string name="remote_diag_open_cli">Открыть CLI-консоль и скрипты</string>
+    <string name="remote_diag_cli_title">CLI-консоль и скрипты TunXBox</string>
+    <string name="remote_diag_cli_hint">Команда или многострочный скрипт (например: help, status, events 30)</string>
+    <string name="remote_diag_cli_run">Выполнить</string>
+    <string name="remote_diag_cli_clear">Очистить</string>
+    <string name="remote_diag_live_snapshot_title">Живой снимок состояния</string>
+    <string name="remote_diag_security_note">Доступ разрешён только с localhost и доверенной локальной сети при наличии Bearer-токена. Пароли, UUID, ключи REALITY/WireGuard и токены подписок автоматически редактируются (скрываются) во всех логах и снимках.</string>
+    <string name="remote_diag_running">Запущен на порту %1$d (обработано запросов: %2$d)</string>
+    <string name="remote_diag_stopped">Остановлен</string>
+    <string name="remote_diag_token_copied">Bearer-токен скопирован</string>
+    <string name="remote_diag_config_copied">Конфигурация MCP JSON скопирована</string>
+    <string name="remote_diag_token_rotated">Токен обновлён, сервер перезапущен</string>
+
+    <string name="help_tab_user_guide">Справка</string>
+    <string name="help_tab_readme">README</string>
+    <string name="help_user_guide_body"><![CDATA[Краткая справка TunXBox
+
+1. Режимы подключения
+• Режим VPN: направляет трафик устройства через ядро sing-box в фоновом процессе :bg.
+• Только прокси: поднимает локальные SOCKS5/HTTP порты без создания VPN-интерфейса.
+• Доступ по LAN: «Настройки -> Разрешить доступ извне» открывает локальный прокси в локальной сети.
+
+2. Диагностика подключений
+• При проблемах с сетью откройте расширенную диагностику для проверки DNS, TCP, TLS/REALITY и URL-теста.
+• Откройте раздел «LAN и MCP диагностика» в меню (или в функциях ТВ), чтобы просматривать активные соединения sing-box, логи ядра и таймлайн событий с компьютера или AI-агента в вашей локальной сети.
+
+3. Режим ТВ и автопереключение (Failover)
+• Полная навигация с пульта (D-Pad): быстрые действия, порядок резервных серверов и локальный сервер диагностики.
+• Когда автопереключение включено, фоновая проверка здоровья профиля продолжает работать в сервисе :bg даже во время просмотра полноэкранного видео или других приложений.
+• Профили и подписки можно передавать со смартфона по QR-коду через «Перенос на ТВ».
+
+4. Безопасность
+• Диагностический API и MCP сервер отклоняют подключения извне локальной сети и запросы без Bearer-токена.
+• Все секреты, ключи и ссылки подписок автоматически маскируются перед выдачей.]]></string>
+    <string name="tv_cli_tile_title">CLI-терминал</string>
+    <string name="tv_cli_tile_hint">Встроенные команды, скрипты, песочница и лог событий</string>
+</resources>

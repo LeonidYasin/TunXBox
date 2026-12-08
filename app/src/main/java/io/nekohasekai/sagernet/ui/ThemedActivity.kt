@@ -23,14 +23,15 @@ abstract class ThemedActivity : AppCompatActivity {
     constructor(contentLayoutId: Int) : super(contentLayoutId)
 
     override fun attachBaseContext(newBase: Context) {
-        val configuration = Configuration(newBase.resources.configuration)
+        val localizedBase = io.nekohasekai.sagernet.utils.AppLanguage.wrapBaseContext(newBase)
+        val configuration = Configuration(localizedBase.resources.configuration)
         val remoteOnly = configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION ||
             configuration.navigation == Configuration.NAVIGATION_DPAD && configuration.touchscreen == Configuration.TOUCHSCREEN_NOTOUCH
         val scale = RemoteReadability.fontScale(remoteOnly, configuration.fontScale)
         if (scale != configuration.fontScale) {
             configuration.fontScale = scale
-            super.attachBaseContext(newBase.createConfigurationContext(configuration))
-        } else super.attachBaseContext(newBase)
+            super.attachBaseContext(localizedBase.createConfigurationContext(configuration))
+        } else super.attachBaseContext(localizedBase)
     }
 
     private var remoteFocus: RemoteFocusHighlighter? = null

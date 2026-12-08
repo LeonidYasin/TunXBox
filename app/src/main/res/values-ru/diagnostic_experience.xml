@@ -32,4 +32,14 @@
     <string name="diagnostic_share_live">Ссылка действует ещё %1$d с. Ответов с отчётом передано: %2$d. Проверьте сохранение файла на телефоне.</string>
     <string name="diagnostic_dns_explanation">Не удалось определить адрес сервера. Проверьте сеть устройства и DNS. Это само по себе не доказывает ошибку учётных данных профиля.</string>
     <string name="diagnostic_changed_explanation">Во время проверки изменился профиль или физическая сеть. Старый результат не описывает текущее соединение; повторите проверку.</string>
+    <string name="diagnostic_stage_startup">Запуск ядра и туннеля</string>
+    <string name="diagnostic_stage_core_startup">Инициализация локального ядра</string>
+    <string name="diagnostic_stage_dependency">Проверка плагинов и зависимостей</string>
+    <string name="diagnostic_side_none">Зона сбоя: ОШИБОК НЕ ОБНАРУЖЕНО — конфигурация, ядро и проверка прошли успешно.</string>
+    <string name="diagnostic_side_internal">Зона сбоя: ПРИЛОЖЕНИЕ ИЛИ КОНФИГ — неподдерживаемый формат, параметры профиля, плагин или ошибка инициализации ядра.</string>
+    <string name="diagnostic_side_external">Зона сбоя: ВНЕШНЯЯ СТОРОНА (удалённый сервер, транзитный канал или целевой URL) — код и локальное ядро отработали без ошибок, отказ на внешнем этапе.</string>
+    <string name="diagnostic_side_device">Зона сбоя: СЕТЬ ИЛИ ЧАСЫ УСТРОЙСТВА — нет физической сети, сменилось подключение или неверная дата/время на ТВ.</string>
+    <string name="diagnostic_side_inconclusive">Зона сбоя: НЕ ПОДТВЕРЖДЕНА — запустите расширенную проверку для точного разделения локальных и внешних этапов.</string>
+    <string name="diagnostic_side_verified">Пройденные локальные этапы: %1$s</string>
+    <string name="diagnostic_side_failed_at">Первый отказ на этапе: %1$s</string>
 </resources>

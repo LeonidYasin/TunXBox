@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_health_checking">网络状态：检测中…</string>
+    <string name="tv_health_unchecked">网络状态：尚未检测</string>
+    <string name="tv_health_ok">网络状态：URL 正常 · %1$d 毫秒</string>
+    <string name="tv_health_failed">网络状态：检测失败 · %1$s</string>
+    <string name="tv_health_age">%1$d 秒前检测 · 按确定查看详情</string>
+    <string name="tv_health_rates">↑ %1$s/秒   ↓ %2$s/秒</string>
+    <string name="tv_health_reason_reality">REALITY 校验失败</string>
+    <string name="tv_health_reason_time">证书已过期或系统时间异常</string>
+    <string name="tv_health_reason_tls">TLS 校验或握手失败</string>
+    <string name="tv_health_reason_dns">无法解析服务器地址</string>
+    <string name="tv_health_reason_timeout">规定时间内无响应</string>
+    <string name="tv_health_reason_network">网络不可用</string>
+    <string name="tv_health_reason_refused">服务器拒绝连接</string>
+    <string name="tv_health_reason_unsupported">不支持的协议或传输方式</string>
+    <string name="tv_health_reason_core">核心未就绪</string>
+    <string name="tv_health_reason_busy">已有另一项检测正在运行</string>
+    <string name="tv_health_reason_http">测试网址返回错误</string>
+    <string name="tv_health_reason_unknown">无法确认连通性</string>
+</resources>
