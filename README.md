@@ -2,41 +2,51 @@
 
 # TunXBox for Android TV & Phone
 
-**Your own infrastructure. Your servers. Full local control.** TunXBox is an independent, open-source Android network client built on NekoBox/SagerNet and `sing-box` for Android TV (D-pad / Leanback) and smartphones. It provides structured profile & group management with automated subscription updates, built-in TCP packet segmentation compatibility (`ByeDPI`), a non-intrusive status overlay, seamless failover, and full local CLI / MCP / LAN diagnostics for authorized private, corporate, and self-hosted networks.
+**Your own infrastructure. Your servers. Full local control.** TunXBox is an independent, open-source Android VPN & proxy client built on [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid), [SagerNet](https://github.com/SagerNet/SagerNet), and `sing-box` for **Android TV (D-pad / Leanback)** and **smartphones**. It provides unified profile & group management, automated subscription updates, built-in TCP packet compatibility (`ByeDPI`), stream-safe auto-failover, and full local CLI / MCP / LAN diagnostics for your own self-hosted, corporate, and authorized remote networks.
 
-TunXBox does **not** sell VPN services, does **not** distribute public server lists or subscriptions, and contains no hidden advertising. You supply your own private, corporate, or lawfully authorized endpoint configurations and remain responsible for complying with applicable local laws and network policies.
+> [!NOTE]
+> **Based on / Forked from:** [MatsuriDayo/NekoBoxForAndroid](https://github.com/MatsuriDayo/NekoBoxForAndroid) and [SagerNet/SagerNet](https://github.com/SagerNet/SagerNet) under GNU GPL v3+. TunXBox does **not** sell VPN services, does **not** distribute public servers, and contains no hidden advertising. You supply your own authorized configurations and remain responsible for complying with local laws.
 
-- [Project Website](https://leonidyasin.github.io/TunXBox/) · [Documentation Index](docs/README.md) · [Architecture & Project Map](docs/project-map.md)
+- [Project Website (Docs & Downloads)](https://leonidyasin.github.io/TunXBox/en/) · [Latest Stable Release (`v1.7.0`)](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) · [Video Overview (EN)](https://youtu.be/BhYEbhZ4eCk) · [Documentation Index](docs/README.md)
 
-## Key Capabilities & Technical Focus
+![TunXBox Android TV, CLI & LAN MCP Showcase](docs/images/tunxbox-showcase.jpg)
 
-| Area | TunXBox Implementation |
+## Quick Start / Installation
+
+1. Download the signed APK from [**TunXBox v1.7.0 Releases**](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) (`arm64-v8a` for modern TV boxes/phones, `armeabi-v7a` for 32-bit Android TV, or `universal`).
+2. Install on your Android TV or smartphone and choose **TV** (Leanback D-pad) or **Smartphone** mode on first launch.
+3. Import your own server URI, subscription URL, or JSON config directly on TV or transfer from your phone via **QR / browser (`tv-transfer.html`)** or **LocalSend UDP discovery**.
+4. Update in-app anytime on the **Stable** (`v1.7.0`) or **Test** (`v1.7.0-rc`) channel with SHA-256 & signing certificate verification.
+
+## What's New & Differences from Upstream (`NekoBoxForAndroid`)
+
+| Area | TunXBox v1.7.0 Enhancements |
 |---|---|
-| **Native Android TV (Leanback)** | Built specifically for D-pad remotes: large cards, stable row focus, shortcut actions (`Menu` / `Info` / `Play/Pause`), automatic URL/speed probes, and smart failover without tearing down active streams (`rx >= 8 KB/s` guard). |
-| **Multilingual UI (`EN` / `RU` / `ZH-CN`)** | Complete interface localization in English, Russian, and Simplified Chinese across Phone, Android TV, notifications, overlays, and in-app documentation. |
-| **TCP Compatibility Module (`ByeDPI` / `libbyedpi.so`)** | Compiled from MIT-licensed `ciadpi` v0.17.3 with Android `protect_path`. Operates as a local SOCKS5 compatibility helper or per-profile TCP detour (ClientHello / TLS record segmentation) with an automated speed & latency benchmarker across RFC/fragmentation presets. |
-| **Non-Intrusive TV Status Overlay (opt-in)** | Lightweight bottom HUD (`alerts` or `all` modes, configurable duration) above fullscreen media or third-party apps that never steals remote focus (`FLAG_NOT_FOCUSABLE` / `FLAG_NOT_TOUCHABLE`). |
-| **LAN Sharing & Discovery** | Local QR / browser transfer (`tv-transfer.html`) and LocalSend-style UDP (`224.0.0.167:8767`) + Hotspot HTTP subnet discovery between phone and TV without cloud accounts. |
-| **On-Device CLI, Sandbox & LAN MCP/REST** | Embedded localhost/private-LAN HTTP & MCP server (`port 8766`, Bearer auth), interactive [CLI console](app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/CliConsoleActivity.kt), `.txb` script runner, isolated protocol matrix diagnostics, and signed APK LAN delivery. |
+| **Native Android TV (Leanback)** | Dedicated D-pad UI (`MainBrowseFragment`), large cards, stable row focus, `Menu` / `Info` / `Play/Pause` remote shortcuts, automatic post-connect URL probe, and stream-safe Smart Failover (`rx >= 8 KB/s` playback guard). |
+| **Multilingual UI (`EN` / `RU` / `ZH-CN`)** | Complete localization across Phone, Android TV, notifications, overlays, and bundled READMEs with an in-app language switcher (`Settings -> Language` or TV `All functions`). |
+| **TCP Compatibility (`ByeDPI` / `libbyedpi.so`)** | Compiled from MIT-licensed `ciadpi` v0.17.3 with Android `protect_path`. Runs as a standalone SOCKS5 profile or per-profile TCP detour with an automated speed & latency benchmarker. |
+| **Non-Intrusive TV Status Overlay (opt-in)** | Bottom HUD (`alerts` or `all` modes, configurable duration) over fullscreen apps without stealing remote focus (`FLAG_NOT_FOCUSABLE` / `FLAG_NOT_TOUCHABLE`). |
+| **LAN Sharing & LocalSend Discovery** | Local QR / browser transfer (`tv-transfer.html`) and LocalSend-style UDP (`224.0.0.167:8767`) + Hotspot HTTP subnet discovery without cloud accounts. |
+| **On-Device CLI, Sandbox & LAN MCP/REST** | Embedded localhost/private-LAN HTTP & MCP server (`port 8766`, 27 tools, Bearer auth), interactive [CLI console](app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/CliConsoleActivity.kt), `.txb` script runner, and signed APK Wi-Fi push (`tunxbox-cli`). |
 
-## Core Protocols, Transport & Diagnostics
+<p align="center">
+  <img src="docs/images/tv-cli-console.png" alt="TunXBox On-Device CLI and Telemetry on Xiaomi Mi Box 4" width="760">
+</p>
+
+## Core Protocols, Transport & Security
 
 | Component | Details |
 |---|---|
 | **Transport & Tunnel Formats** | `VLESS` (TCP Reality, XHTTP, gRPC, WS TLS), `VMess`, `Trojan`, `Shadowsocks`, `Hysteria2`, `TUIC`, `ShadowTLS`, `AnyTLS`, `SSH`, `WireGuard`, `SOCKS`, `HTTP`, custom `sing-box` JSON outbounds, and chained proxies. |
-| **Subscription Management** | Automated periodic updates enabled cleanly (`1440` min default cadence), smart 404/mismatch hints, group latency ranking, and encrypted-secret redaction in all diagnostic outputs. |
-| **Security & Privacy Model** | LAN HTTP/MCP binds locally with opt-in `mcpRemoteControl` + Bearer token authentication; UDP discovery beacons never broadcast secrets; logs redact UUIDs, private keys, and credentials via `DiagnosticLogRedactor`. |
+| **Subscription Management** | Automated periodic updates enabled cleanly (`1440` min default cadence), smart 404/mismatch hints, group latency ranking, and secret redaction across diagnostics. |
+| **Security & Privacy Model** | LAN HTTP/MCP binds locally with opt-in `mcpRemoteControl` + Bearer token auth; UDP discovery beacons never broadcast secrets; `DiagnosticLogRedactor` redacts UUIDs, private keys, and credentials. |
 
-## Quick Links for Developers & Contributors
+## Developer Links & Documentation
 
 - [Project Map](docs/project-map.md) · [Full Documentation](docs/README.md) · [Feature Catalog](docs/features.md) · [Roadmap](docs/roadmap.md)
 - [Remote Diagnostics, LAN Discovery & CLI](docs/remote-diagnostics-and-cli.md) · [Security Model](docs/security.md)
 - [Development, CI & Build Guide](docs/development.md) · [F-Droid Recipe Preparation](fdroid/metadata/com.tunxbox.app.yml)
 - [Contributing & Support](docs/contributing-and-support.md) · Email: [leonidyasin@gmail.com](mailto:leonidyasin@gmail.com)
-
-## Scope & Intent Notice
-
-TunXBox is strictly a **client-side network administration, tunneling, and diagnostics utility** for connecting to servers and corporate/home infrastructure you own or have explicit permission to use. It is intended for technical network testing, transport reliability optimization, private homelab/enterprise connectivity, and Android TV integration. TunXBox makes no guarantee about third-party network availability or upstream protocol behavior.
 
 ## License & Attributions
 

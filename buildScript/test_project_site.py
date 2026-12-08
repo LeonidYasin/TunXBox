@@ -37,11 +37,11 @@ class SiteTests(unittest.TestCase):
   for name in ['index.html','en/index.html']:
    s=(self.root/name).read_text();q=Links();q.feed(s)
    releases=[a['href'] for t,a in q.attrs if t=='a' and '/releases/tag/' in a.get('href','')]
+   self.assertIn(m.REPO+'/releases/tag/v1.7.0',releases)
+   self.assertIn(m.REPO+'/releases/tag/v1.7.0-rc',releases)
    self.assertIn(m.REPO+'/releases/tag/v1.6.0',releases)
-   self.assertIn(m.REPO+'/releases/tag/v1.6.0-rc',releases)
-   self.assertIn(m.REPO+'/releases/tag/v1.5.0',releases)
    self.assertNotIn(m.REPO+'/releases/tag/v1.6.0-rc.158',releases)
-   self.assertIn('rc.162',s)
+   self.assertIn('rc.215',s)
  def test_seo_survives_regeneration(self):
   import json
   urls=[]
@@ -58,5 +58,5 @@ class SiteTests(unittest.TestCase):
    self.assertEqual({'ru','en','x-default'},{a['hreflang'] for t,a in q.attrs if t=='link' and a.get('rel')=='alternate'})
    import re
    data=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',s).group(1))
-   self.assertEqual('1.6.0',data['softwareVersion']);self.assertNotIn('aggregateRating',data)
+   self.assertEqual('1.7.0',data['softwareVersion']);self.assertNotIn('aggregateRating',data)
 if __name__=='__main__':unittest.main()

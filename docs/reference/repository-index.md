@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **964**.
+Всего tracked файлов: **966**.
 
 | Раздел | Файлов |
 |---|---|
@@ -215,7 +215,7 @@
 | `app/src/test` | 45 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
-| `docs` | 50 |
+| `docs` | 52 |
 | `fastlane` | 8 |
 | `fdroid` | 3 |
 | `gradle` | 2 |
@@ -1635,6 +1635,8 @@
 - [`docs/features.md`](../../docs/features.md)
 - [`docs/github-pages.md`](../../docs/github-pages.md)
 - [`docs/hysteria-health.md`](../../docs/hysteria-health.md)
+- [`docs/images/tunxbox-showcase.jpg`](../../docs/images/tunxbox-showcase.jpg)
+- [`docs/images/tv-cli-console.png`](../../docs/images/tv-cli-console.png)
 - [`docs/lan-access.md`](../../docs/lan-access.md)
 - [`docs/lan-discovery.md`](../../docs/lan-discovery.md)
 - [`docs/monetization.md`](../../docs/monetization.md)
