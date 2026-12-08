@@ -40,7 +40,11 @@ object TvProfileImporter {
         val group = ProxyGroup(type = GroupType.SUBSCRIPTION).apply {
             name = io.nekohasekai.sagernet.group.SubscriptionTitle.clean(if (uri.scheme?.lowercase() == "sn" || uri.scheme?.lowercase() == "clash") uri.getQueryParameter("name") else null)
                 ?: "Subscription #${System.currentTimeMillis()}"
-            subscription = SubscriptionBean().apply { link = normalizedUrl }
+            subscription = SubscriptionBean().apply {
+                link = normalizedUrl
+                autoUpdate = true
+                autoUpdateDelay = 1440
+            }
         }
         GroupManager.createGroup(group)
         // The user explicitly requested this import. Use the upstream downloader/parser and

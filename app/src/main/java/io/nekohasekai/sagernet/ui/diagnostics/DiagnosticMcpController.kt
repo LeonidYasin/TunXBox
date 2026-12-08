@@ -16,8 +16,10 @@ import io.nekohasekai.sagernet.byedpi.ByeDpiAutoTuner
 import io.nekohasekai.sagernet.byedpi.ByeDpiPresets
 import io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
@@ -367,6 +369,8 @@ object DiagnosticMcpController {
                         put("groupId", group.id)
                         put("name", group.displayName())
                         put("lastUpdated", group.subscription?.lastUpdated ?: 0)
+                        put("autoUpdate", group.subscription?.autoUpdate ?: false)
+                        put("autoUpdateDelayMinutes", group.subscription?.autoUpdateDelay ?: 1440)
                         if (record != null) {
                             put("outcome", record.outcome.name)
                             put("stage", record.stage.name)
@@ -487,13 +491,39 @@ object DiagnosticMcpController {
             return JSONObject().put("action", action).put("accepted", true).put("serviceState", DataStore.serviceState.name)
         }
 
-        override fun updateSubscription(groupId: Long): JSONObject {
+        override fun updateSubscription(groupId: Long): JSONObject =
+            configureSubscription(groupId, autoUpdate = null, autoUpdateDelayMinutes = null, fetchNow = true)
+
+        override fun configureSubscription(
+            groupId: Long,
+            autoUpdate: Boolean?,
+            autoUpdateDelayMinutes: Int?,
+            fetchNow: Boolean,
+        ): JSONObject {
             val group = SagerDatabase.groupDao.getById(groupId) ?: error("Group not found: $groupId")
             require(group.type == GroupType.SUBSCRIPTION) { "Group $groupId is not a subscription" }
-            val ok = runBlocking(Dispatchers.IO) {
-                GroupUpdater.executeUpdate(group, byUser = false, userInterface = null, throwOnFailure = true)
+            if (autoUpdate != null || autoUpdateDelayMinutes != null) {
+                runBlocking(Dispatchers.IO) {
+                    val bean = group.subscription ?: SubscriptionBean()
+                    autoUpdate?.let { bean.autoUpdate = it }
+                    autoUpdateDelayMinutes?.let { bean.autoUpdateDelay = it.coerceIn(15, 10_080) }
+                    group.subscription = bean
+                    GroupManager.updateGroup(group)
+                }
             }
-            return JSONObject().put("groupId", groupId).put("updated", ok)
+            val updated = if (fetchNow) {
+                runBlocking(Dispatchers.IO) {
+                    GroupUpdater.executeUpdate(group, byUser = false, userInterface = null, throwOnFailure = true)
+                }
+            } else {
+                false
+            }
+            val latest = runCatching { SagerDatabase.groupDao.getById(groupId) }.getOrNull() ?: group
+            return JSONObject()
+                .put("groupId", groupId)
+                .put("updated", updated)
+                .put("autoUpdate", latest.subscription?.autoUpdate ?: false)
+                .put("autoUpdateDelayMinutes", latest.subscription?.autoUpdateDelay ?: 1440)
         }
 
         override fun getUiState(): JSONObject {

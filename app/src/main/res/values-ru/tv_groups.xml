@@ -29,4 +29,6 @@
     <string name="tv_group_delete_active">Отключите VPN, чтобы удалить группу с активным профилем</string>
     <string name="tv_group_delete_done">Группа удалена</string>
     <string name="tv_function_direct">Открыть раздел напрямую</string>
+    <string name="tv_group_sub_auto_update_on">Автообновление подписки: ВКЛ (каждые %1$d ч)</string>
+    <string name="tv_group_sub_auto_update_off">Автообновление подписки: ВЫКЛ</string>
 </resources>

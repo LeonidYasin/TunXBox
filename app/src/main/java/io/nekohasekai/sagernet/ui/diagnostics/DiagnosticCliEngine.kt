@@ -234,7 +234,27 @@ object DiagnosticCliEngine {
                     val res = if (pid != null) backend.runExtendedDiagnostics(pid) else backend.connectionDiagnostics()
                     jsonCmd(tokens, res, outputs)
                 }
-                "subscriptions", "subs" -> jsonCmd(tokens, JSONObject().put("subscriptions", backend.subscriptionDiagnostics()), outputs)
+                "subscriptions", "subs" -> {
+                    val subCmd = tokens.getOrNull(1)?.lowercase()
+                    when (subCmd) {
+                        "update" -> {
+                            val gid = tokens.getOrNull(2)?.toLongOrNull() ?: error("Usage: subscriptions update <group_id>")
+                            jsonCmd(tokens, backend.updateSubscription(gid), outputs)
+                        }
+                        "auto" -> {
+                            val gid = tokens.getOrNull(2)?.toLongOrNull() ?: error("Usage: subscriptions auto <group_id> <on|off> [delay_min]")
+                            val mode = tokens.getOrNull(3)?.lowercase() ?: error("Usage: subscriptions auto <group_id> <on|off> [delay_min]")
+                            val enabled = when (mode) {
+                                "on", "true", "1" -> true
+                                "off", "false", "0" -> false
+                                else -> error("Expected on|off")
+                            }
+                            val delayMin = tokens.getOrNull(4)?.toIntOrNull()
+                            jsonCmd(tokens, backend.configureSubscription(gid, autoUpdate = enabled, autoUpdateDelayMinutes = delayMin, fetchNow = false), outputs)
+                        }
+                        else -> jsonCmd(tokens, JSONObject().put("subscriptions", backend.subscriptionDiagnostics()), outputs)
+                    }
+                }
                 "profiles" -> {
                     val gid = tokens.getOrNull(1)?.toLongOrNull()
                     val full = backend.profilesAndGroups()

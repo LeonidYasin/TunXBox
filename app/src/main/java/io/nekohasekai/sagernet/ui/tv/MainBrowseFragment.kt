@@ -1563,6 +1563,27 @@ class MainBrowseFragment : BrowseSupportFragment() {
         val byeAutoEnabled = io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore.isAutoTuneInBackgroundEnabled()
 
         val items = mutableListOf<Pair<String, () -> Unit>>()
+        if (group.type == GroupType.SUBSCRIPTION) {
+            val sub = group.subscription
+            val subAuto = sub?.autoUpdate == true
+            val delayHours = ((sub?.autoUpdateDelay ?: 1440).coerceAtLeast(60)) / 60
+            items += getString(
+                if (subAuto) R.string.tv_group_sub_auto_update_on else R.string.tv_group_sub_auto_update_off,
+                delayHours,
+            ) to {
+                launchWork {
+                    withContext(Dispatchers.IO) {
+                        val liveGroup = SagerDatabase.groupDao.getById(group.id) ?: return@withContext
+                        val bean = liveGroup.subscription ?: io.nekohasekai.sagernet.database.SubscriptionBean()
+                        bean.autoUpdate = !subAuto
+                        if ((bean.autoUpdateDelay ?: 0) < 15) bean.autoUpdateDelay = 1440
+                        liveGroup.subscription = bean
+                        io.nekohasekai.sagernet.database.GroupManager.updateGroup(liveGroup)
+                    }
+                    requestSnapshot()
+                }
+            }
+        }
         items += getString(R.string.tv_quality_check_all_now) to {
             toast(R.string.tv_quality_bg_started)
             ProfileQualityBackgroundManager.triggerAllDueNow(ctx, force = true)

@@ -29,4 +29,6 @@
     <string name="tv_group_delete_active">Disconnect the VPN before deleting a group with the active profile</string>
     <string name="tv_group_delete_done">Group deleted</string>
     <string name="tv_function_direct">Open this section directly</string>
+    <string name="tv_group_sub_auto_update_on">Subscription auto-update: ON (every %1$d h)</string>
+    <string name="tv_group_sub_auto_update_off">Subscription auto-update: OFF</string>
 </resources>

@@ -399,4 +399,11 @@ class DiagnosticMcpAndFixesTest {
         )
         assertFalse(json.toString().contains("token", ignoreCase = true))
     }
+
+    @Test
+    fun subscriptionDefaultsEnableDailyAutoUpdate() {
+        val bean = io.nekohasekai.sagernet.database.SubscriptionBean().apply { initializeDefaultValues() }
+        assertEquals(true, bean.autoUpdate)
+        assertEquals(1440, bean.autoUpdateDelay)
+    }
 }

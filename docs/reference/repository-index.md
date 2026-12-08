@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **941**.
+Всего tracked файлов: **942**.
 
 | Раздел | Файлов |
 |---|---|
@@ -214,7 +214,7 @@
 | `app/src/test` | 44 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
-| `docs` | 49 |
+| `docs` | 50 |
 | `fastlane` | 8 |
 | `fdroid` | 3 |
 | `gradle` | 2 |
@@ -1629,6 +1629,7 @@
 - [`docs/releases/rc158-device-acceptance.json`](../../docs/releases/rc158-device-acceptance.json)
 - [`docs/releases/validation-4adc13e.json`](../../docs/releases/validation-4adc13e.json)
 - [`docs/releases/validation-pr16.json`](../../docs/releases/validation-pr16.json)
+- [`docs/remote-diagnostics-and-cli.md`](../../docs/remote-diagnostics-and-cli.md)
 - [`docs/roadmap.md`](../../docs/roadmap.md)
 - [`docs/scenarios.md`](../../docs/scenarios.md)
 - [`docs/security.md`](../../docs/security.md)

@@ -55,6 +55,12 @@ object DiagnosticMcpProtocol {
         fun selectProfile(profileId: Long, reload: Boolean): JSONObject
         fun controlVpn(action: String): JSONObject
         fun updateSubscription(groupId: Long): JSONObject
+        fun configureSubscription(
+            groupId: Long,
+            autoUpdate: Boolean? = null,
+            autoUpdateDelayMinutes: Int? = null,
+            fetchNow: Boolean = true,
+        ): JSONObject = updateSubscription(groupId)
         fun getUiState(): JSONObject
         fun captureUiScreenshot(): JSONObject
         fun getByeDpiStatus(): JSONObject
@@ -323,7 +329,12 @@ object DiagnosticMcpProtocol {
                 "update_subscription" -> {
                     val gid = args.optLong("group_id", -1L)
                     require(gid > 0) { "group_id must be positive" }
-                    backend.updateSubscription(gid)
+                    val autoUpdate = if (args.has("auto_update") && !args.isNull("auto_update")) args.optBoolean("auto_update") else null
+                    val delayMin = if (args.has("auto_update_delay_minutes") && !args.isNull("auto_update_delay_minutes")) {
+                        args.optInt("auto_update_delay_minutes")
+                    } else null
+                    val fetchNow = args.optBoolean("fetch_now", true)
+                    backend.configureSubscription(gid, autoUpdate, delayMin, fetchNow)
                 }
                 "perform_ui_action" -> {
                     val action = args.optString("action", "").trim()
@@ -474,8 +485,12 @@ object DiagnosticMcpProtocol {
                 JSONObject().put("action", JSONObject().put("type", "string").put("enum", JSONArray(listOf("start", "stop", "reload", "reset_connections")))),
                 listOf("action")
             )))
-            arr.put(tool("update_subscription", "Trigger subscription update for a subscription group ID", schema(
-                JSONObject().put("group_id", JSONObject().put("type", "integer")),
+            arr.put(tool("update_subscription", "Trigger subscription update and/or configure auto-update schedule for a subscription group ID", schema(
+                JSONObject()
+                    .put("group_id", JSONObject().put("type", "integer"))
+                    .put("auto_update", JSONObject().put("type", "boolean"))
+                    .put("auto_update_delay_minutes", JSONObject().put("type", "integer"))
+                    .put("fetch_now", JSONObject().put("type", "boolean")),
                 listOf("group_id")
             )))
             arr.put(tool("perform_ui_action", "Drive foreground TunXBox UI: open dialogs/screens, send DPAD keys, or click dialog buttons/items", schema(
