@@ -31,12 +31,12 @@ flowchart LR
     DIAGNOSTICS["Полный отчёт соединения"]
     REPORT_PHONE["QR → TXT на смартфон"]
     AUTO_FAILOVER["Автопереключение при сбое (список профилей)"]
-    TV_OVERLAY["Нижний ТВ-оверлей (поверх YouTube)"]
+    TV_OVERLAY["Нижний ТВ-оверлей (поверх видео)"]
     GROUP_ACTIONS["Меню действий группы"]
     GROUP_SORT["Сортировка профилей группы"]
     GROUP_DELETE["Подтверждение удаления группы"]
     LAN_PROXY["Адрес прокси в локальной сети"]
-    BYEDPI_STANDALONE["Автономный ByeDPI (локальный обход без VPN)"]
+    BYEDPI_STANDALONE["Автономный ByeDPI (TCP-совместимость без VPN)"]
     CLI_CONSOLE["CLI-терминал и скрипты"]
     TV -->|"TOGGLE / OK 1"| CONNECT
     CONNECT -->|"автоматически / OK 0"| CONNECTED

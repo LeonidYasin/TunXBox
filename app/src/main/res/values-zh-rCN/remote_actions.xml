@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_move_up">上移</string>
+    <string name="remote_move_down">下移</string>
+    <string name="remote_row_options">操作</string>
+    <string name="remote_protected_group">修改当前活动分组前，请先停止 VPN。</string>
+    <string name="remote_insert_tab">插入制表符</string>
+    <string name="remote_undo">撤销</string>
+    <string name="remote_redo">重做</string>
+    <string name="remote_format">格式化配置</string>
+</resources>

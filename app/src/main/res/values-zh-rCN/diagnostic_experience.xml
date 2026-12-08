@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostic_plain_title">报告说明</string>
+    <string name="diagnostic_plain_pass">最近一次 URL 检测已通过，但这不代表持续后台监控。</string>
+    <string name="diagnostic_plain_failure">最近一次连接尝试未通过。状态码仅描述观测现象，并非已证实的唯一故障原因。</string>
+    <string name="diagnostic_attempt_time">检测时间：%1$s</string>
+    <string name="diagnostic_snapshot_scope">以上为当前状态快照。VPN 服务运行中且空闲计数为零既不证明网络畅通，也不代表一定故障。若问题反复出现，请导出报告。</string>
+    <string name="diagnostic_next_pass">若网页仍无法打开，请记录具体无法访问的地址并导出报告；单次测试通过不代表所有目标均可达。</string>
+    <string name="diagnostic_next_clock">请先核对电视/设备的日期、时间与时区。请保持证书验证开启；重试一次，若仍失败再发送报告。</string>
+    <string name="diagnostic_next_tls">请勿盲目关闭证书校验或修改服务端参数。请运行“扩展诊断”后导出报告，仅凭此错误码尚无法定位具体的 TLS 对端节点。</string>
+    <string name="diagnostic_next_network">请确认设备已连接网络，先对比普通网络访问是否正常，再运行扩展诊断。切勿公开分享您的私网地址与完整配置。</string>
+    <string name="diagnostic_next_busy">上一次检测尚未结束，请稍候重试；这并不表示 VPN 本身出现故障。</string>
+    <string name="diagnostic_next_config">当前版本可能不支持此配置或传输协议。请发送诊断报告；系统不会悄悄替换协议。</string>
+    <string name="diagnostic_next_changed">检测期间配置或物理网络发生了变更，请针对当前配置重新检测。</string>
+    <string name="diagnostic_next_unknown">方便时可重试一次。若故障依旧，请运行扩展诊断并通过“发送报告到手机”导出。以上操作不会切换当前 VPN。</string>
+    <string name="diagnostic_tls_time_explanation">TLS 证书有效期校验失败。请检查设备系统时钟，证书也可能已过期或尚未生效。仅凭该状态码无法唯一确认远端证书节点。</string>
+    <string name="diagnostic_unknown_explanation">连接检测未能成功完成，具体原因尚未确立。此为连接检测报告，而非订阅下载失败证明。</string>
+    <string name="diagnostic_stage_config">检查配置兼容性</string>
+    <string name="diagnostic_stage_network">检查物理网络连接</string>
+    <string name="diagnostic_stage_dns">解析服务器地址（DNS）</string>
+    <string name="diagnostic_stage_tcp">检测 TCP 连通性</string>
+    <string name="diagnostic_stage_tls">使用 Android TLS 校验服务端证书</string>
+    <string name="diagnostic_stage_url">通过当前配置检测目标 URL</string>
+    <string name="diagnostic_stage_other">诊断阶段</string>
+    <string name="diagnostic_extended_results">扩展诊断：结果</string>
+    <string name="diagnostic_outcome_pass">通过</string>
+    <string name="diagnostic_outcome_fail">未通过</string>
+    <string name="diagnostic_outcome_timeout">已达时限，已保留完成阶段的结果</string>
+    <string name="diagnostic_outcome_skipped">未检查 / 不适用（不代表故障）</string>
+    <string name="diagnostic_extended_limitations">上述检测使用 Android 网络栈及独立测试核心，并非当前运行中 VPN 内部逐包轨迹。QUIC/REALITY 跳过 TCP/TLS 阶段属于正常现象。以下为脱敏后的技术依据。</string>
+    <string name="diagnostic_offline_button">无 Wi-Fi 短码二维码</string>
+    <string name="diagnostic_offline_help">此二维码无需网络连接：内含精简文本摘要，而非链接或完整 TXT。可用手机相机或扫码工具识别后手动复制文本。当前局域网分享已关闭；如需完整报告，请在同一可信局域网下重新开启分享。</string>
+    <string name="diagnostic_share_live">链接有效：剩余 %1$d 秒 · 已发送报告：%2$d 次。请在手机上确认已保存文件。</string>
+    <string name="diagnostic_dns_explanation">无法解析服务器域名。请检查设备网络与 DNS 设置，但仅凭此结果不足以证明配置凭据有误。</string>
+    <string name="diagnostic_changed_explanation">检测过程中配置或物理网络发生了变化，旧结果已不再对应当前连接，请重新检测。</string>
+    <string name="diagnostic_stage_startup">启动核心 / 隧道</string>
+    <string name="diagnostic_stage_core_startup">初始化核心服务</string>
+    <string name="diagnostic_stage_dependency">检查必需插件</string>
+    <string name="diagnostic_side_none">故障隔离：未检测到异常 — 本地配置、核心及探测均已通过。</string>
+    <string name="diagnostic_side_internal">故障隔离：应用或配置问题 — 参数、传输协议支持、本地插件或核心初始化在外部连接前即告失败。</string>
+    <string name="diagnostic_side_external">故障隔离：外部原因（远程服务器、传输网络或目标 URL）— 本地配置与核心检查均通过，故障发生在应用外部。</string>
+    <string name="diagnostic_side_device">故障隔离：设备网络或时钟异常 — 物理网络不可用/切换，或系统时间导致 TLS 证书校验被拒。</string>
+    <string name="diagnostic_side_inconclusive">故障隔离：尚未确认 — 请运行扩展诊断以区分本地配置、设备网络与服务端阶段。</string>
+    <string name="diagnostic_side_verified">本地已通过的步骤：%1$s</string>
+    <string name="diagnostic_side_failed_at">首个失败阶段：%1$s</string>
+</resources>

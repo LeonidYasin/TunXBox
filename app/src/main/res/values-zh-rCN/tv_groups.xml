@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_group_row_count">配置数量：%1$d</string>
+    <string name="tv_group_row_count_collapsed">配置数量：%1$d · 已折叠</string>
+    <string name="tv_group_row_selected">已选分组 · 按确定打开操作</string>
+    <string name="tv_group_row_choose">按确定 — 分组操作（不切换 VPN）</string>
+    <string name="tv_group_actions_title">分组：%1$s</string>
+    <string name="tv_group_action_select">选择该分组</string>
+    <string name="tv_group_action_check">检测分组（延迟）</string>
+    <string name="tv_group_action_stop_check">停止后台检测</string>
+    <string name="tv_group_action_auto_check">后台自动检测与测速</string>
+    <string name="tv_group_action_update">更新订阅</string>
+    <string name="tv_group_action_sort">排序配置</string>
+    <string name="tv_group_action_collapse">折叠列表</string>
+    <string name="tv_group_action_expand">展开列表</string>
+    <string name="tv_group_action_rename">重命名分组</string>
+    <string name="tv_group_action_delete">删除分组</string>
+    <string name="tv_group_sort_title">排序配置：%1$s</string>
+    <string name="tv_group_sort_origin">订阅原始顺序</string>
+    <string name="tv_group_sort_name">按名称</string>
+    <string name="tv_group_sort_delay">按延迟</string>
+    <string name="tv_group_sort_quality">按综合质量（在线率、速率、延迟）</string>
+    <string name="tv_group_sort_applied">已排序：%1$s</string>
+    <string name="tv_group_header_collapsed">%1$s · 已折叠</string>
+    <string name="tv_group_rename_title">重命名分组</string>
+    <string name="tv_group_rename_hint">分组名称</string>
+    <string name="tv_group_rename_empty">名称不能为空</string>
+    <string name="tv_group_delete_title">确认删除分组？</string>
+    <string name="tv_group_delete_message">将删除分组“%1$s”及其包含的所有配置（%2$d 个），此操作不可撤销。</string>
+    <string name="tv_group_delete_active">删除包含当前活动配置的分组前，请先断开 VPN</string>
+    <string name="tv_group_delete_done">分组已删除</string>
+    <string name="tv_function_direct">直接打开此页面</string>
+    <string name="tv_group_sub_auto_update_on">订阅自动更新：开启（每 %1$d 小时）</string>
+    <string name="tv_group_sub_auto_update_off">订阅自动更新：关闭</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_lan_proxy_label">局域网代理</string>
+    <string name="tv_lan_proxy_hint">HTTP 与 SOCKS5 · 本设备全部可用地址</string>
+    <string name="tv_lan_proxy_details">同一局域网下的其他设备可填写以下任一地址：\n%1$s\n\n支持 HTTP 与 SOCKS5。可在“设置 → 允许局域网连接”中关闭。</string>
+</resources>

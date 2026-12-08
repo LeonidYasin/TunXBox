@@ -1,11 +1,13 @@
 package io.nekohasekai.sagernet.byedpi
 
+import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
+import io.nekohasekai.sagernet.utils.AppLanguage
 import org.json.JSONObject
 import java.util.Locale
 
@@ -104,12 +106,27 @@ object ByeDpiProfileStore {
         val preset = ByeDpiPresets.findPreset(effective)
         return when {
             cfg.mode == ByeDpiPresets.MODE_AUTO -> {
-                val chosenLabel = preset?.shortLabel ?: "напрямую"
+                val chosenLabel = preset?.localizedShortLabel()
+                    ?: AppLanguage.appString(R.string.byedpi_direct_short_lower) { "direct" }
                 val speed = formatMbpsShort(cfg.chosenSpeedBps)
-                if (speed != null) "ByeDPI авто: $chosenLabel ($speed)" else "ByeDPI авто: $chosenLabel"
+                if (speed != null) {
+                    AppLanguage.appString(R.string.byedpi_status_auto_speed, chosenLabel, speed) {
+                        "ByeDPI Auto: $chosenLabel ($speed)"
+                    }
+                } else {
+                    AppLanguage.appString(R.string.byedpi_status_auto, chosenLabel) {
+                        "ByeDPI Auto: $chosenLabel"
+                    }
+                }
             }
-            preset != null -> "ByeDPI: ${preset.shortLabel}"
-            isStandalone -> "ByeDPI: ${ByeDpiPresets.defaultStandalonePreset().shortLabel}"
+            preset != null -> {
+                val label = preset.localizedShortLabel()
+                AppLanguage.appString(R.string.byedpi_status_preset, label) { "ByeDPI: $label" }
+            }
+            isStandalone -> {
+                val label = ByeDpiPresets.defaultStandalonePreset().localizedShortLabel()
+                AppLanguage.appString(R.string.byedpi_status_preset, label) { "ByeDPI: $label" }
+            }
             else -> null
         }
     }
@@ -127,7 +144,9 @@ object ByeDpiProfileStore {
             return existing
         }
         val bean = SOCKSBean().apply {
-            name = "ByeDPI · Локальный обход DPI"
+            name = AppLanguage.appString(R.string.byedpi_standalone_default_name) {
+                "ByeDPI · Local TCP Compatibility"
+            }
             serverAddress = ByeDpiPresets.STANDALONE_HOST
             serverPort = ByeDpiPresets.STANDALONE_PORT
             protocol = SOCKSBean.PROTOCOL_SOCKS5
@@ -141,9 +160,13 @@ object ByeDpiProfileStore {
         if (bytesPerSecond <= 0L) return null
         val mbps = (bytesPerSecond * 8.0) / 1_000_000.0
         return if (mbps >= 10.0) {
-            String.format(Locale.US, "%.0f Мбит/с", mbps)
+            AppLanguage.appString(R.string.byedpi_speed_mbps_int, mbps) {
+                String.format(Locale.US, "%.0f Mbps", mbps)
+            }
         } else {
-            String.format(Locale.US, "%.1f Мбит/с", mbps)
+            AppLanguage.appString(R.string.byedpi_speed_mbps_dec, mbps) {
+                String.format(Locale.US, "%.1f Mbps", mbps)
+            }
         }
     }
 

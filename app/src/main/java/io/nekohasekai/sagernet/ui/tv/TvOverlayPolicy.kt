@@ -158,24 +158,86 @@ class TvYoutubeStallDetector(
 }
 
 object TvOverlayFailureText {
-    fun describeCategoryRu(category: SubscriptionFailureCategory?): String = when (category) {
-        SubscriptionFailureCategory.TLS_TIME -> "неверное время устройства или истёк сертификат"
-        SubscriptionFailureCategory.TLS_TRUST -> "ошибка проверки сертификата TLS"
-        SubscriptionFailureCategory.REALITY -> "ошибка проверки REALITY (SNI / PublicKey)"
-        SubscriptionFailureCategory.UNSUPPORTED -> "неподдерживаемый транспорт или параметры профиля"
-        SubscriptionFailureCategory.DNS -> "ошибка DNS (имя сервера не найдено)"
-        SubscriptionFailureCategory.TIMEOUT -> "сервер не отвечает (таймаут)"
-        SubscriptionFailureCategory.HTTP -> "HTTP-ошибка узла или проверки"
-        SubscriptionFailureCategory.EMPTY -> "нет данных или пустой ответ"
-        SubscriptionFailureCategory.LOCAL_SAVE -> "ошибка локального сохранения"
-        SubscriptionFailureCategory.CHANGED -> "профиль изменён"
-        SubscriptionFailureCategory.CLOSED -> "соединение оборвано (EOF / сброс DPI)"
-        SubscriptionFailureCategory.REFUSED -> "сервер отклонил подключение"
-        SubscriptionFailureCategory.NETWORK -> "нет физической сети или маршрута"
-        SubscriptionFailureCategory.TLS_HANDSHAKE -> "сбой TLS-рукопожатия / DPI-блокировка"
-        SubscriptionFailureCategory.CORE -> "сбой ядра или ByeDPI"
-        SubscriptionFailureCategory.BUSY -> "проверка занята"
-        SubscriptionFailureCategory.INVALID -> "некорректные параметры профиля"
-        SubscriptionFailureCategory.UNKNOWN, null -> "сбой соединения"
+    fun describeCategoryRu(category: SubscriptionFailureCategory?): String =
+        describeCategory(category, context = null)
+
+    fun describeCategory(
+        category: SubscriptionFailureCategory?,
+        context: android.content.Context? = null,
+    ): String {
+        return when (category) {
+            SubscriptionFailureCategory.TLS_TIME -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_tls_time,
+            ) { "неверное время устройства или истёк сертификат" }
+            SubscriptionFailureCategory.TLS_TRUST -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_tls_trust,
+            ) { "ошибка проверки сертификата TLS" }
+            SubscriptionFailureCategory.REALITY -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_reality,
+            ) { "ошибка проверки REALITY (SNI / PublicKey)" }
+            SubscriptionFailureCategory.UNSUPPORTED -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_unsupported,
+            ) { "неподдерживаемый транспорт или параметры профиля" }
+            SubscriptionFailureCategory.DNS -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_dns,
+            ) { "ошибка DNS (имя сервера не найдено)" }
+            SubscriptionFailureCategory.TIMEOUT -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_timeout,
+            ) { "сервер не отвечает (таймаут)" }
+            SubscriptionFailureCategory.HTTP -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_http,
+            ) { "HTTP-ошибка узла или проверки" }
+            SubscriptionFailureCategory.EMPTY -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_empty,
+            ) { "нет данных или пустой ответ" }
+            SubscriptionFailureCategory.LOCAL_SAVE -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_local_save,
+            ) { "ошибка локального сохранения" }
+            SubscriptionFailureCategory.CHANGED -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_changed,
+            ) { "профиль изменён" }
+            SubscriptionFailureCategory.CLOSED -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_closed,
+            ) { "соединение оборвано (EOF / сброс узла)" }
+            SubscriptionFailureCategory.REFUSED -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_refused,
+            ) { "сервер отклонил подключение" }
+            SubscriptionFailureCategory.NETWORK -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_network,
+            ) { "нет физической сети или маршрута" }
+            SubscriptionFailureCategory.TLS_HANDSHAKE -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_tls_handshake,
+            ) { "сбой TLS-рукопожатия или сброс канала" }
+            SubscriptionFailureCategory.CORE -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_core,
+            ) { "сбой ядра или ByeDPI" }
+            SubscriptionFailureCategory.BUSY -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_busy,
+            ) { "проверка занята" }
+            SubscriptionFailureCategory.INVALID -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_invalid,
+            ) { "некорректные параметры профиля" }
+            SubscriptionFailureCategory.UNKNOWN, null -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                context,
+                io.nekohasekai.sagernet.R.string.tv_fail_cat_unknown,
+            ) { "сбой соединения" }
+        }
     }
 }

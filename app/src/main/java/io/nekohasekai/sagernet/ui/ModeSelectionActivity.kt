@@ -18,6 +18,9 @@ import io.nekohasekai.sagernet.ui.tv.TvUiPreferences
 
 /** Launcher only. VIEW/import intents keep the upstream MainActivity handler. */
 class ModeSelectionActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(io.nekohasekai.sagernet.utils.AppLanguage.wrapBaseContext(newBase))
+    }
     private var choosing = false
     private var releaseCard: View? = null
     private val releaseInfo = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {

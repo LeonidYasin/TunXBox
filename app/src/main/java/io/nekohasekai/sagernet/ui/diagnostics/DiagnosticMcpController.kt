@@ -542,9 +542,9 @@ object DiagnosticMcpController {
                 presets.put(
                     JSONObject()
                         .put("id", p.id)
-                        .put("label", p.labelRu)
-                        .put("shortLabel", p.shortLabel)
-                        .put("summary", p.summaryRu)
+                        .put("label", p.localizedLabel(appContext))
+                        .put("shortLabel", p.localizedShortLabel(appContext))
+                        .put("summary", p.localizedSummary(appContext))
                         .put("args", JSONArray(p.args))
                 )
             }

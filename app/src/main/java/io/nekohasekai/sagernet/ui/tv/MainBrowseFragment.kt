@@ -1551,9 +1551,34 @@ class MainBrowseFragment : BrowseSupportFragment() {
     private fun showAllFunctions() {
         // Reuse upstream screens, including their complete menus. Do not maintain a lossy copy.
         val entries = TvFunctionCatalog.entries(requireContext(), DataStore.enableClashAPI, io.nekohasekai.sagernet.ktx.isPlay)
+        val labels = entries.map { it.title } + getString(R.string.app_language)
         show(AlertDialog.Builder(requireContext()).setTitle(R.string.tv_all_functions)
-            .setItems(entries.map { it.title }.toTypedArray()) { _, index -> openFullScreen(entries[index].id) }
+            .setItems(labels.toTypedArray()) { _, index ->
+                if (index < entries.size) {
+                    openFullScreen(entries[index].id)
+                } else {
+                    showLanguagePicker()
+                }
+            }
             .setNegativeButton(android.R.string.cancel, null))
+    }
+    private fun showLanguagePicker() {
+        val ctx = requireContext()
+        val tags = resources.getStringArray(R.array.app_language_value)
+        val names = resources.getStringArray(R.array.app_language_entry)
+        val current = io.nekohasekai.sagernet.utils.AppLanguage.currentEffectiveTag(ctx)
+        val checked = tags.indexOfFirst { it == current }.let { if (it >= 0) it else 0 }
+        show(
+            AlertDialog.Builder(ctx)
+                .setTitle(R.string.app_language)
+                .setSingleChoiceItems(names, checked) { dialog, which ->
+                    dialog.dismiss()
+                    val chosenTag = tags.getOrNull(which).orEmpty()
+                    io.nekohasekai.sagernet.utils.AppLanguage.applyLanguageSelection(ctx, chosenTag)
+                    activity?.recreate()
+                }
+                .setNegativeButton(android.R.string.cancel, null),
+        )
     }
     private fun showGroupAutoCheckSettings(group: ProxyGroup) {
         val ctx = requireContext()

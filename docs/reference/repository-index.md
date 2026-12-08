@@ -8,14 +8,14 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **942**.
+Всего tracked файлов: **964**.
 
 | Раздел | Файлов |
 |---|---|
 | `.github` | 12 |
 | `app` | 12 |
 | `app/src/androidTest` | 1 |
-| `app/src/main` | 17 |
+| `app/src/main` | 19 |
 | `app/src/main/java/com/github/shadowsocks/plugin` | 2 |
 | `app/src/main/java/io/nekohasekai/sagernet/BootReceiver.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/Constants.kt` | 1 |
@@ -145,6 +145,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 42 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/update` | 11 |
+| `app/src/main/java/io/nekohasekai/sagernet/utils/AppLanguage.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/Commandline.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/CrashHandler.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/DefaultNetworkListener.kt` | 1 |
@@ -207,11 +208,11 @@
 | `app/src/main/res/values-tr` | 1 |
 | `app/src/main/res/values-uk` | 1 |
 | `app/src/main/res/values-w600dp-h480dp` | 1 |
-| `app/src/main/res/values-zh-rCN` | 1 |
+| `app/src/main/res/values-zh-rCN` | 17 |
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 44 |
+| `app/src/test` | 45 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
 | `docs` | 50 |
@@ -221,7 +222,7 @@
 | `libcore` | 45 |
 | `scripts` | 2 |
 | `website` | 50 |
-| `Корень` | 19 |
+| `Корень` | 21 |
 
 ## .github
 
@@ -267,6 +268,8 @@
 - [`app/src/main/assets/COPYING`](../../app/src/main/assets/COPYING)
 - [`app/src/main/assets/LICENSE`](../../app/src/main/assets/LICENSE)
 - [`app/src/main/assets/README.md`](../../app/src/main/assets/README.md)
+- [`app/src/main/assets/README.ru.md`](../../app/src/main/assets/README.ru.md)
+- [`app/src/main/assets/README.zh-CN.md`](../../app/src/main/assets/README.zh-CN.md)
 - [`app/src/main/assets/diagnostic-mcp.html`](../../app/src/main/assets/diagnostic-mcp.html)
 - [`app/src/main/assets/proxy_packagename.txt`](../../app/src/main/assets/proxy_packagename.txt)
 - [`app/src/main/assets/third-party/byedpi-LICENSE.txt`](../../app/src/main/assets/third-party/byedpi-LICENSE.txt)
@@ -913,6 +916,10 @@
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/update/UpdateInstalledReceiver.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/update/UpdateInstalledReceiver.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/update/UpdateReceipt.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/update/UpdateReceipt.kt)
 
+## app/src/main/java/io/nekohasekai/sagernet/utils/AppLanguage.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/utils/AppLanguage.kt`](../../app/src/main/java/io/nekohasekai/sagernet/utils/AppLanguage.kt)
+
 ## app/src/main/java/io/nekohasekai/sagernet/utils/Commandline.kt
 
 - [`app/src/main/java/io/nekohasekai/sagernet/utils/Commandline.kt`](../../app/src/main/java/io/nekohasekai/sagernet/utils/Commandline.kt)
@@ -1441,7 +1448,23 @@
 
 ## app/src/main/res/values-zh-rCN
 
+- [`app/src/main/res/values-zh-rCN/app_identity_actions.xml`](../../app/src/main/res/values-zh-rCN/app_identity_actions.xml)
+- [`app/src/main/res/values-zh-rCN/app_updates.xml`](../../app/src/main/res/values-zh-rCN/app_updates.xml)
+- [`app/src/main/res/values-zh-rCN/connection_diagnostics.xml`](../../app/src/main/res/values-zh-rCN/connection_diagnostics.xml)
+- [`app/src/main/res/values-zh-rCN/crash_recovery.xml`](../../app/src/main/res/values-zh-rCN/crash_recovery.xml)
+- [`app/src/main/res/values-zh-rCN/diagnostic_experience.xml`](../../app/src/main/res/values-zh-rCN/diagnostic_experience.xml)
+- [`app/src/main/res/values-zh-rCN/extended_diagnostics.xml`](../../app/src/main/res/values-zh-rCN/extended_diagnostics.xml)
+- [`app/src/main/res/values-zh-rCN/mode_choice.xml`](../../app/src/main/res/values-zh-rCN/mode_choice.xml)
+- [`app/src/main/res/values-zh-rCN/release_notes.xml`](../../app/src/main/res/values-zh-rCN/release_notes.xml)
+- [`app/src/main/res/values-zh-rCN/remote_actions.xml`](../../app/src/main/res/values-zh-rCN/remote_actions.xml)
+- [`app/src/main/res/values-zh-rCN/remote_diagnostics.xml`](../../app/src/main/res/values-zh-rCN/remote_diagnostics.xml)
 - [`app/src/main/res/values-zh-rCN/strings.xml`](../../app/src/main/res/values-zh-rCN/strings.xml)
+- [`app/src/main/res/values-zh-rCN/tv_feedback.xml`](../../app/src/main/res/values-zh-rCN/tv_feedback.xml)
+- [`app/src/main/res/values-zh-rCN/tv_groups.xml`](../../app/src/main/res/values-zh-rCN/tv_groups.xml)
+- [`app/src/main/res/values-zh-rCN/tv_health.xml`](../../app/src/main/res/values-zh-rCN/tv_health.xml)
+- [`app/src/main/res/values-zh-rCN/tv_lan.xml`](../../app/src/main/res/values-zh-rCN/tv_lan.xml)
+- [`app/src/main/res/values-zh-rCN/tv_quality.xml`](../../app/src/main/res/values-zh-rCN/tv_quality.xml)
+- [`app/src/main/res/values-zh-rCN/tv_strings.xml`](../../app/src/main/res/values-zh-rCN/tv_strings.xml)
 
 ## app/src/main/res/values-zh-rHK
 
@@ -1525,6 +1548,7 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/ReleaseCatalogTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/ReleaseCatalogTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/ResumableDownloadTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/ResumableDownloadTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/UpdateFeedbackTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/UpdateFeedbackTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/utils/AppLanguageTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/utils/AppLanguageTest.kt)
 
 ## buildScript
 
@@ -1782,6 +1806,8 @@
 - [`COPYING`](../../COPYING)
 - [`LICENSE`](../../LICENSE)
 - [`README.md`](../../README.md)
+- [`README.ru.md`](../../README.ru.md)
+- [`README.zh-CN.md`](../../README.zh-CN.md)
 - [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md)
 - [`build.gradle.kts`](../../build.gradle.kts)
 - [`gradle.properties`](../../gradle.properties)

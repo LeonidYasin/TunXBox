@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_close">关闭界面</string>
+    <string name="app_restart">重启界面</string>
+    <string name="app_close_hint">仅关闭界面，VPN 继续在后台运行</string>
+    <string name="app_restart_hint">按所选界面模式重新启动窗口</string>
+    <string name="app_close_confirm">确定关闭 TunXBox 界面吗？这不会断开后台 VPN；如需停止 VPN，请先选择断开连接。</string>
+    <string name="app_restart_confirm">按所选界面模式重启 TunXBox？现有配置和设置都会保留，后台 VPN 服务不会被强制断开。</string>
+    <string name="project_source_tunxbox">TunXBox 源代码</string>
+    <string name="project_report_issue">反馈 TunXBox 问题</string>
+    <string name="project_upstream">上游开源项目</string>
+    <string name="project_upstream_neko">NekoBox for Android</string>
+    <string name="project_upstream_hint">原始上游项目；TunXBox 为独立衍生分支</string>
+    <string name="project_upstream_support">TunXBox 技术支持</string>
+    <string name="project_upstream_support_hint">提交缺陷反馈；可选付费支持需另行协商</string>
+    <string name="app_build_identity">Android 包名 / 版本代码</string>
+    <string name="app_build_identity_value">%1$s · %2$d</string>
+    <string name="promotions_title">TunXBox 推广与广告说明</string>
+    <string name="promotions_body">TunXBox 当前没有任何推广或广告内容，且不再自动跳转至上游 NekoBox 推广网页。\n\nTunXBox 仅是客户端工具，不提供 VPN 节点或订阅服务。您导入的配置与订阅均归您自选的服务提供方所有，其可用性与条款不受本项目控制。</string>
+    <string name="update_no_compatible_release">未找到兼容的 TunXBox 发布版本。</string>
+    <string name="update_check_failed">无法检查 TunXBox 更新。请检查网络连接或打开项目 Releases 页面。</string>
+    <string name="about_build_details">完整构建信息</string>
+    <string name="about_copy_build_info">复制构建信息</string>
+    <string name="about_license_full">完整许可协议与声明</string>
+    <string name="about_license_short">TunXBox 是基于 GNU GPL v3 或更高版本的 NekoBox/SagerNet 独立开源分支，保留原有署名与完整许可条款。免费软件不提供任何担保；可选付费技术支持需单独签署服务协议。</string>
+    <string name="about_support_terms">可选技术服务可包括单次问题诊断与修复或定期维护支持。本说明仅作方案参考，价格、响应时效、验收标准及质保条款尚未最终确定。应用内不接受任何付款。付费不会限制您的 GPL 权利，也不保证第三方服务器或网络运营商的可用性。您仍可在 GitHub 上免费提交问题反馈。</string>
+    <string name="project_contact_tunxbox">联系 TunXBox</string>
+    <string name="project_contact_copied">未找到邮件应用，已复制联系邮箱。</string>
+    <string name="project_telegram_tunxbox">TunXBox 维护者 Telegram</string>
+</resources>

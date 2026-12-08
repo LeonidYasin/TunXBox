@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.byedpi
 
+import android.content.Context
+import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
@@ -12,6 +14,7 @@ import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
 import io.nekohasekai.sagernet.fmt.tuic.TuicBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
+import io.nekohasekai.sagernet.utils.AppLanguage
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
 import moe.matsuri.nb4a.proxy.config.ConfigBean
 import moe.matsuri.nb4a.proxy.shadowtls.ShadowTLSBean
@@ -22,7 +25,19 @@ data class ByeDpiPreset(
     val shortLabel: String,
     val summaryRu: String,
     val args: List<String>,
-)
+    val labelResId: Int = 0,
+    val shortLabelResId: Int = 0,
+    val summaryResId: Int = 0,
+) {
+    fun localizedLabel(context: Context? = null): String =
+        if (labelResId != 0) AppLanguage.string(context, labelResId) { labelRu } else labelRu
+
+    fun localizedShortLabel(context: Context? = null): String =
+        if (shortLabelResId != 0) AppLanguage.string(context, shortLabelResId) { shortLabel } else shortLabel
+
+    fun localizedSummary(context: Context? = null): String =
+        if (summaryResId != 0) AppLanguage.string(context, summaryResId) { summaryRu } else summaryRu
+}
 
 data class ByeDpiServiceSpec(
     val port: Int,
@@ -65,51 +80,60 @@ object ByeDpiPresets {
         ByeDpiPreset(
             id = "tls_split",
             labelRu = "TLS Record + SNI Split",
-            shortLabel = "TLS-сплит",
-            summaryRu = "RFC-совместимое деление TLS-записи и SNI (без искажения пакетов)",
+            shortLabel = "TLS Split",
+            summaryRu = "RFC-compliant TLS record and SNI splitting (no packet distortion)",
             args = listOf("-r", "1+s", "-s", "1+s", "-M", "h,d"),
+            shortLabelResId = R.string.byedpi_preset_tls_split_short,
+            summaryResId = R.string.byedpi_preset_tls_split_summary,
         ),
         ByeDpiPreset(
             id = "tlsrec_multisplit",
             labelRu = "TLS Record + Multi-Split",
             shortLabel = "Multi-SNI",
-            summaryRu = "Двойная фрагментация SNI и TLS-записи без OOB/fake",
+            summaryRu = "Dual fragmentation of SNI and TLS record without OOB/decoy",
             args = listOf("-r", "1+s", "-s", "1+s", "-s", "5+s", "-M", "h,d"),
+            summaryResId = R.string.byedpi_preset_tlsrec_multisplit_summary,
         ),
         ByeDpiPreset(
             id = "split_disorder",
             labelRu = "Split + Disorder",
             shortLabel = "Disorder",
-            summaryRu = "Перестановка фрагментов ClientHello",
+            summaryRu = "ClientHello fragment reordering",
             args = listOf("-d", "1", "-s", "1+s", "-M", "h,d"),
+            summaryResId = R.string.byedpi_preset_split_disorder_summary,
         ),
         ByeDpiPreset(
             id = "oob_disorder",
-            labelRu = "Disoob + TLSRec (YouTube/RU DPI)",
+            labelRu = "Disoob + TLSRec (TCP Compat)",
             shortLabel = "Disoob",
-            summaryRu = "OOB-фрагментация для жёсткого DPI (может отклоняться частью серверов)",
+            summaryRu = "OOB segmentation for strict TCP paths (some hosts may reject)",
             args = listOf("-q", "1", "-s", "2+s", "-r", "1+s", "-M", "h,d"),
+            labelResId = R.string.byedpi_preset_oob_disorder_label,
+            summaryResId = R.string.byedpi_preset_oob_disorder_summary,
         ),
         ByeDpiPreset(
             id = "fake_tls_disorder",
             labelRu = "Fake TLS + Disorder (TTL 8)",
             shortLabel = "Fake-TTL8",
-            summaryRu = "Ложный ClientHello с TTL 8 и перестановкой",
+            summaryRu = "Decoy ClientHello with TTL 8 and fragment reordering",
             args = listOf("-d", "1", "-f", "-1", "-t", "8", "-Q", "rand", "-s", "1+s", "-M", "h,d"),
+            summaryResId = R.string.byedpi_preset_fake_tls_disorder_summary,
         ),
         ByeDpiPreset(
             id = "fake_tls_aggressive",
             labelRu = "Fake TLS (TTL 6) + OOB",
             shortLabel = "Fake+OOB",
-            summaryRu = "Агрессивный обход шейпинга (fake SNI + OOB)",
+            summaryRu = "Enhanced TCP segmentation (decoy SNI + OOB)",
             args = listOf("-r", "3+s", "-d", "1+s", "-o", "1", "-f", "-1", "-t", "6", "-n", "www.googlevideo.com", "-M", "h,d"),
+            summaryResId = R.string.byedpi_preset_fake_tls_aggressive_summary,
         ),
         ByeDpiPreset(
             id = "multi_split_drop_sack",
             labelRu = "Multi-Split + Fake + Drop SACK",
             shortLabel = "Multi+SACK",
-            summaryRu = "Мульти-сплит + fake TTL 5 + сброс SACK",
+            summaryRu = "Multi-split + TTL 5 + SACK drop",
             args = listOf("-s", "1", "-s", "2+s", "-d", "3+s", "-f", "-1", "-t", "5", "-Q", "rand,orig", "-Y", "-M", "h,d"),
+            summaryResId = R.string.byedpi_preset_multi_split_drop_sack_summary,
         ),
     )
 

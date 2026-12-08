@@ -50,7 +50,7 @@ object ByeDpiUiHelper {
         val cfg = ByeDpiProfileStore.getConfig(entity.id)
         val autoChosen = cfg.autoPickedPresetId?.let { id ->
             if (id == ByeDpiPresets.MODE_OFF) activity.getString(R.string.byedpi_direct_short)
-            else ByeDpiPresets.findPreset(id)?.shortLabel ?: id
+            else ByeDpiPresets.findPreset(id)?.localizedShortLabel(activity) ?: id
         }
         val autoSpeed = ByeDpiProfileStore.formatMbpsShort(cfg.chosenSpeedBps)
 
@@ -83,7 +83,7 @@ object ByeDpiUiHelper {
 
         ByeDpiPresets.PRESETS.forEach { preset ->
             val mark = if (cfg.mode == preset.id) "✓ " else ""
-            entries += "$mark${preset.labelRu} — ${preset.summaryRu}" to {
+            entries += "$mark${preset.localizedLabel(activity)} — ${preset.localizedSummary(activity)}" to {
                 ByeDpiProfileStore.setMode(entity.id, preset.id)
                 notifyUpdated(activity, isActiveProfile, onChanged)
             }
@@ -137,9 +137,9 @@ object ByeDpiUiHelper {
                         if (!progressDialog.isShowing) return@runOnUiThread
                         val lastNote = progress.lastCandidate?.let { last ->
                             val sp = ByeDpiProfileStore.formatMbpsShort(last.speedBps)
-                            if (!last.available) "предыдущий: недоступен"
-                            else if (sp != null) "предыдущий: $sp · ${last.latencyMs} мс"
-                            else "предыдущий: ${last.latencyMs} мс"
+                            if (!last.available) activity.getString(R.string.byedpi_tune_prev_unavailable)
+                            else if (sp != null) activity.getString(R.string.byedpi_tune_prev_speed, sp, last.latencyMs)
+                            else activity.getString(R.string.byedpi_tune_prev_latency, last.latencyMs)
                         }
                         statusText.text = buildString {
                             append(activity.getString(R.string.byedpi_tuning_step, progress.completed + 1, progress.total, progress.currentLabel))

@@ -38,7 +38,7 @@
     <string name="diagnostic_stage_dependency">Checking required plugins</string>
     <string name="diagnostic_side_none">Fault isolation: NO FAULT DETECTED — local config, core and test probe succeeded.</string>
     <string name="diagnostic_side_internal">Fault isolation: APP / CONFIG ISSUE — profile parameters, transport support, local plugin or core initialization failed before external transport.</string>
-    <string name="diagnostic_side_external">Fault isolation: EXTERNAL SIDE (proxy server, ISP/DPI or target URL) — local config and core checks succeeded; failure occurred outside the app.</string>
+    <string name="diagnostic_side_external">Fault isolation: EXTERNAL SIDE (remote server, transit network or target URL) — local config and core checks succeeded; failure occurred outside the app.</string>
     <string name="diagnostic_side_device">Fault isolation: DEVICE NETWORK OR CLOCK — physical network unavailable/changed or system time rejected TLS certificate.</string>
     <string name="diagnostic_side_inconclusive">Fault isolation: NOT ESTABLISHED — run extended diagnosis to isolate app config vs network vs server.</string>
     <string name="diagnostic_side_verified">Verified steps passing locally: %1$s</string>

@@ -692,11 +692,28 @@ class BaseService {
             data.overlayConnectedAfterFailover = true
             val fromName = runCatching { SagerDatabase.proxyDao.getById(failedId)?.displayName() }.getOrNull()
             val toName = runCatching { SagerDatabase.proxyDao.getById(choice)?.displayName() }.getOrNull()
+            val targetDisplay = toName ?: ""
             val reasonText = when (stage) {
-                "STARTUP_SWITCH" -> "Ошибка запуска — пробуем $toName"
-                "CRASH_SWITCH" -> "Сбой ядра/ByeDPI — переключаемся на $toName"
-                "QUALITY_OPTIMIZE" -> "Низкое качество / застой — переходим на лучший: $toName"
-                else -> "Соединение не отвечает 10 с — переход на $toName"
+                "STARTUP_SWITCH" -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                    this as Context,
+                    R.string.failover_reason_startup,
+                    targetDisplay,
+                ) { "Startup failed — trying $targetDisplay" }
+                "CRASH_SWITCH" -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                    this as Context,
+                    R.string.failover_reason_crash,
+                    targetDisplay,
+                ) { "Core/ByeDPI failure — switching to $targetDisplay" }
+                "QUALITY_OPTIMIZE" -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                    this as Context,
+                    R.string.failover_reason_quality,
+                    targetDisplay,
+                ) { "Low quality or stall — switching to better profile: $targetDisplay" }
+                else -> io.nekohasekai.sagernet.utils.AppLanguage.string(
+                    this as Context,
+                    R.string.failover_reason_timeout,
+                    targetDisplay,
+                ) { "Connection unresponsive for 10 s — switching to $targetDisplay" }
             }
             io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyFailoverSwitching(
                 this as Context,

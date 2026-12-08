@@ -21,6 +21,10 @@ import android.net.VpnService as BaseVpnService
 class VpnService : BaseVpnService(),
     BaseService.Interface {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(io.nekohasekai.sagernet.utils.AppLanguage.wrapBaseContext(newBase))
+    }
+
     companion object {
 
         const val PRIVATE_VLAN4_CLIENT = "172.19.0.1"
@@ -215,7 +219,10 @@ class VpnService : BaseVpnService(),
         io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager.notifyCoreError(
             this,
             data.proxy?.profile?.displayName(),
-            "Системное разрешение VPN отозвано",
+            io.nekohasekai.sagernet.utils.AppLanguage.string(
+                this,
+                R.string.vpn_permission_revoked,
+            ) { "System VPN permission revoked" },
         )
         stopRunner()
     }

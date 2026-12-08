@@ -17,8 +17,10 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.group.SubscriptionFailureCategory
 import io.nekohasekai.sagernet.ktx.Logs
+import io.nekohasekai.sagernet.utils.AppLanguage
 
 /**
  * Renders a non-focusable, D-pad-safe bottom floating status banner on top of YouTube and other
@@ -63,8 +65,12 @@ object TvStatusOverlayManager {
             TvOverlayMessage(
                 kind = TvOverlayEventKind.TEST,
                 severity = TvOverlaySeverity.INFO,
-                title = "TunXBox · проверка ТВ-оверлея",
-                detail = "Так снизу появляются уведомления об обрывах, тормозах и автопереключении поверх YouTube.",
+                title = AppLanguage.string(context, R.string.tv_overlay_test_title) {
+                    "TunXBox · TV overlay check"
+                },
+                detail = AppLanguage.string(context, R.string.tv_overlay_test_detail) {
+                    "Bottom alerts for connection state, stalls and auto-switch appear here over fullscreen apps."
+                },
             ),
             bypassGate = true,
         )
@@ -78,7 +84,11 @@ object TvStatusOverlayManager {
     ) {
         val kind = if (afterFailover) TvOverlayEventKind.RECOVERED else TvOverlayEventKind.MANUAL_CONNECTED
         val detail = buildString {
-            append("Профиль: ").append(profileName.ifBlank { "VPN" })
+            append(
+                AppLanguage.string(context, R.string.tv_overlay_profile_label, profileName.ifBlank { "VPN" }) {
+                    "Profile: ${profileName.ifBlank { "VPN" }}"
+                },
+            )
             if (!byeDpiLabel.isNullOrBlank()) append(" · ").append(byeDpiLabel)
         }
         postMessage(
@@ -86,7 +96,11 @@ object TvStatusOverlayManager {
             TvOverlayMessage(
                 kind = kind,
                 severity = TvOverlaySeverity.SUCCESS,
-                title = if (afterFailover) "Автопереключение выполнено" else "VPN подключён",
+                title = if (afterFailover) {
+                    AppLanguage.string(context, R.string.tv_overlay_connected_failover) { "Auto-failover completed" }
+                } else {
+                    AppLanguage.string(context, R.string.tv_overlay_connected) { "VPN connected" }
+                },
                 detail = detail,
             ),
         )
@@ -98,19 +112,28 @@ object TvStatusOverlayManager {
         category: SubscriptionFailureCategory?,
         autoFailoverEnabled: Boolean,
     ) {
-        val reason = TvOverlayFailureText.describeCategoryRu(category)
+        val reason = TvOverlayFailureText.describeCategory(category, context)
         val nextAction = if (autoFailoverEnabled) {
-            "перепроверка через 10 с, иначе переключу профиль"
+            AppLanguage.string(context, R.string.tv_overlay_recheck_failover) {
+                "re-checking in 10 s, otherwise switching profile"
+            }
         } else {
-            "перепроверка через 10 с"
+            AppLanguage.string(context, R.string.tv_overlay_recheck_only) {
+                "re-checking in 10 s"
+            }
+        }
+        val activeName = profileName.ifBlank {
+            AppLanguage.string(context, R.string.tv_overlay_current_profile) { "Current profile" }
         }
         postMessage(
             context,
             TvOverlayMessage(
                 kind = TvOverlayEventKind.PROBE_FIRST_FAIL,
                 severity = TvOverlaySeverity.WARNING,
-                title = "Проблемы со связью ($reason)",
-                detail = "${profileName.ifBlank { "Текущий профиль" }} · $nextAction",
+                title = AppLanguage.string(context, R.string.tv_overlay_probe_issue_title, reason) {
+                    "Connectivity issue ($reason)"
+                },
+                detail = "$activeName · $nextAction",
             ),
         )
     }
@@ -121,14 +144,18 @@ object TvStatusOverlayManager {
         toName: String?,
         reason: String,
     ) {
-        val from = fromName?.ifBlank { null } ?: "текущий"
-        val to = toName?.ifBlank { null } ?: "резервный"
+        val from = fromName?.ifBlank { null }
+            ?: AppLanguage.string(context, R.string.tv_overlay_current_short) { "current" }
+        val to = toName?.ifBlank { null }
+            ?: AppLanguage.string(context, R.string.tv_overlay_backup_short) { "backup" }
         postMessage(
             context,
             TvOverlayMessage(
                 kind = TvOverlayEventKind.FAILOVER_SWITCHING,
                 severity = TvOverlaySeverity.WARNING,
-                title = "Автопереключение: $from → $to",
+                title = AppLanguage.string(context, R.string.tv_overlay_failover_switching_title, from, to) {
+                    "Auto-failover: $from → $to"
+                },
                 detail = reason,
             ),
         )
@@ -141,45 +168,69 @@ object TvStatusOverlayManager {
             TvOverlayMessage(
                 kind = TvOverlayEventKind.FAILOVER_EXHAUSTED,
                 severity = TvOverlaySeverity.ERROR,
-                title = "Все запасные профили не отвечают$suffix",
-                detail = "Откройте TunXBox, чтобы выбрать рабочий профиль вручную или проверить подписку.",
+                title = AppLanguage.string(context, R.string.tv_overlay_failover_exhausted_title, suffix) {
+                    "All backup profiles are unreachable$suffix"
+                },
+                detail = AppLanguage.string(context, R.string.tv_overlay_failover_exhausted_detail) {
+                    "Open TunXBox to pick a working profile manually or update your subscription."
+                },
             ),
         )
     }
 
     fun notifyRecovered(context: Context, profileName: String, latencyMs: Int) {
-        val rtt = if (latencyMs > 0) " · $latencyMs мс" else ""
+        val rtt = if (latencyMs > 0) {
+            AppLanguage.string(context, R.string.tv_overlay_ms_suffix, latencyMs) { " · $latencyMs ms" }
+        } else {
+            ""
+        }
         postMessage(
             context,
             TvOverlayMessage(
                 kind = TvOverlayEventKind.RECOVERED,
                 severity = TvOverlaySeverity.SUCCESS,
-                title = "Соединение восстановлено",
+                title = AppLanguage.string(context, R.string.tv_overlay_recovered_title) {
+                    "Connection restored"
+                },
                 detail = "${profileName.ifBlank { "VPN" }}$rtt",
             ),
         )
     }
 
     fun notifyHighLatency(context: Context, profileName: String, latencyMs: Int) {
+        val activeName = profileName.ifBlank {
+            AppLanguage.string(context, R.string.tv_overlay_current_profile) { "Current profile" }
+        }
         postMessage(
             context,
             TvOverlayMessage(
                 kind = TvOverlayEventKind.HIGH_LATENCY,
                 severity = TvOverlaySeverity.WARNING,
-                title = "Высокая задержка VPN ($latencyMs мс)",
-                detail = "${profileName.ifBlank { "Текущий профиль" }} — видео может буферизоваться; проверьте ByeDPI или другой узел.",
+                title = AppLanguage.string(context, R.string.tv_overlay_high_latency_title, latencyMs) {
+                    "High VPN latency ($latencyMs ms)"
+                },
+                detail = AppLanguage.string(context, R.string.tv_overlay_high_latency_detail, activeName) {
+                    "$activeName — video may buffer; try tuning ByeDPI or switching server."
+                },
             ),
         )
     }
 
     fun notifyTrafficStall(context: Context, profileName: String) {
+        val activeName = profileName.ifBlank {
+            AppLanguage.string(context, R.string.tv_overlay_profile_generic) { "Profile" }
+        }
         postMessage(
             context,
             TvOverlayMessage(
                 kind = TvOverlayEventKind.SPEED_DEGRADED,
                 severity = TvOverlaySeverity.WARNING,
-                title = "Зависание потока данных",
-                detail = "${profileName.ifBlank { "Профиль" }}: запросы уходят, ответ не приходит — выполняется проверка канала.",
+                title = AppLanguage.string(context, R.string.tv_overlay_stall_title) {
+                    "Data stream stalled"
+                },
+                detail = AppLanguage.string(context, R.string.tv_overlay_stall_detail, activeName) {
+                    "$activeName: requests sent without response — probing channel."
+                },
             ),
         )
     }
@@ -190,21 +241,36 @@ object TvStatusOverlayManager {
             TvOverlayMessage(
                 kind = TvOverlayEventKind.NETWORK_LOST,
                 severity = TvOverlaySeverity.ERROR,
-                title = "Потеряна сеть на приставке",
-                detail = "Wi-Fi или Ethernet отключён — ждём восстановления локальной сети.",
+                title = AppLanguage.string(context, R.string.tv_overlay_net_lost_title) {
+                    "Device network lost"
+                },
+                detail = AppLanguage.string(context, R.string.tv_overlay_net_lost_detail) {
+                    "Wi-Fi or Ethernet disconnected — waiting for local network recovery."
+                },
             ),
         )
     }
 
     fun notifyNetworkChanged(context: Context, interfaceName: String?, restoredFromLoss: Boolean) {
-        val iface = interfaceName?.takeIf { it.isNotBlank() } ?: "сеть"
+        val iface = interfaceName?.takeIf { it.isNotBlank() }
+            ?: AppLanguage.string(context, R.string.tv_overlay_net_generic) { "network" }
         postMessage(
             context,
             TvOverlayMessage(
                 kind = if (restoredFromLoss) TvOverlayEventKind.RECOVERED else TvOverlayEventKind.NETWORK_CHANGED,
                 severity = if (restoredFromLoss) TvOverlaySeverity.SUCCESS else TvOverlaySeverity.INFO,
-                title = if (restoredFromLoss) "Сеть восстановлена ($iface)" else "Смена сети ($iface)",
-                detail = "Переподключаем активные соединения через новый интерфейс.",
+                title = if (restoredFromLoss) {
+                    AppLanguage.string(context, R.string.tv_overlay_net_restored_title, iface) {
+                        "Network restored ($iface)"
+                    }
+                } else {
+                    AppLanguage.string(context, R.string.tv_overlay_net_changed_title, iface) {
+                        "Network changed ($iface)"
+                    }
+                },
+                detail = AppLanguage.string(context, R.string.tv_overlay_net_changed_detail) {
+                    "Reconnecting active sessions over the new interface."
+                },
             ),
         )
     }
@@ -216,7 +282,9 @@ object TvStatusOverlayManager {
             TvOverlayMessage(
                 kind = TvOverlayEventKind.CORE_ERROR,
                 severity = TvOverlaySeverity.ERROR,
-                title = "Сбой VPN / туннеля",
+                title = AppLanguage.string(context, R.string.tv_overlay_core_error_title) {
+                    "VPN / tunnel error"
+                },
                 detail = "$prefix$reason",
             ),
         )

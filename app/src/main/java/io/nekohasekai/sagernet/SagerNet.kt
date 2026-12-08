@@ -39,7 +39,7 @@ class SagerNet : Application(),
     WorkConfiguration.Provider {
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
+        super.attachBaseContext(AppLanguage.wrapBaseContext(base))
 
         application = this
     }
@@ -57,6 +57,7 @@ class SagerNet : Application(),
         Thread.setDefaultUncaughtExceptionHandler(CrashHandler)
 
         if (isMainProcess || isBgProcess) {
+            AppLanguage.syncFromDataStoreOnStartup(this)
             externalAssets.mkdirs()
             Seq.setContext(this)
             Libcore.initCore(

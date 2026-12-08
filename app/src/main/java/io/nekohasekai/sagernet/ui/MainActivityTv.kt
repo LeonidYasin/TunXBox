@@ -16,6 +16,9 @@ import io.nekohasekai.sagernet.ui.tv.MainBrowseFragment
  * Phone rotation follows the user's system auto-rotate setting.
  */
 class MainActivityTv : FragmentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(io.nekohasekai.sagernet.utils.AppLanguage.wrapBaseContext(newBase))
+    }
     private val pointerScroll by lazy {
         io.nekohasekai.sagernet.ui.tv.TvPointerScrollController(this) {
             (supportFragmentManager.findFragmentById(R.id.tv_container) as? MainBrowseFragment)

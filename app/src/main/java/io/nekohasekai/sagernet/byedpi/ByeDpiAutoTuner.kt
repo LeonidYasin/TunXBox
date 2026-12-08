@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.byedpi
 
+import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.bg.proto.SpeedTestInstance
 import io.nekohasekai.sagernet.bg.proto.TestInstance
 import io.nekohasekai.sagernet.database.DataStore
@@ -7,6 +8,7 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.group.SubscriptionFailureCategory
 import io.nekohasekai.sagernet.ui.tv.ProfileQualityStore
+import io.nekohasekai.sagernet.utils.AppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,9 +71,9 @@ object ByeDpiAutoTuner {
         candidates.forEachIndexed { index, candidateId ->
             currentCoroutineContext().ensureActive()
             val label = if (candidateId == ByeDpiPresets.MODE_OFF) {
-                "Напрямую (без ByeDPI)"
+                AppLanguage.appString(R.string.byedpi_direct_none_hint) { "Direct (without ByeDPI)" }
             } else {
-                ByeDpiPresets.findPreset(candidateId)?.labelRu ?: candidateId
+                ByeDpiPresets.findPreset(candidateId)?.localizedLabel() ?: candidateId
             }
             onProgress?.invoke(ByeDpiTuneProgress(index, candidates.size, label, benchmarks.lastOrNull()))
 
@@ -111,7 +113,12 @@ object ByeDpiAutoTuner {
         }
 
         onProgress?.invoke(
-            ByeDpiTuneProgress(candidates.size, candidates.size, "Готово", benchmarks.lastOrNull()),
+            ByeDpiTuneProgress(
+                candidates.size,
+                candidates.size,
+                AppLanguage.appString(R.string.byedpi_tune_done_progress) { "Done" },
+                benchmarks.lastOrNull(),
+            ),
         )
 
         ByeDpiTuneReport(
@@ -239,34 +246,57 @@ object ByeDpiAutoTuner {
     fun formatReportSummary(report: ByeDpiTuneReport): String {
         val chosen = report.decision.chosenModeOrPresetId
         val chosenLabel = if (chosen == ByeDpiPresets.MODE_OFF) {
-            "Напрямую (ByeDPI не дал прироста)"
+            AppLanguage.appString(R.string.byedpi_tune_chosen_direct) { "Direct (ByeDPI offered no gain)" }
         } else {
-            ByeDpiPresets.findPreset(chosen)?.labelRu ?: chosen
+            ByeDpiPresets.findPreset(chosen)?.localizedLabel() ?: chosen
         }
-        val speedStr = ByeDpiProfileStore.formatMbpsShort(report.decision.chosenSpeedBps) ?: "скорость н/д"
+        val speedStr = ByeDpiProfileStore.formatMbpsShort(report.decision.chosenSpeedBps)
+            ?: AppLanguage.appString(R.string.byedpi_tune_speed_na) { "speed n/a" }
         val baseStr = ByeDpiProfileStore.formatMbpsShort(report.decision.baselineSpeedBps)
         val sb = StringBuilder()
-        sb.append("Выбрано: ").append(chosenLabel).append(" • ").append(speedStr)
+        sb.append(
+            AppLanguage.appString(R.string.byedpi_tune_selected_line, chosenLabel, speedStr) {
+                "Selected: $chosenLabel • $speedStr"
+            },
+        )
         if (report.decision.chosenLatencyMs > 0) {
-            sb.append(" (").append(report.decision.chosenLatencyMs).append(" мс)")
+            sb.append(
+                AppLanguage.appString(R.string.byedpi_tune_latency_suffix, report.decision.chosenLatencyMs) {
+                    " (${report.decision.chosenLatencyMs} ms)"
+                },
+            )
         }
         if (baseStr != null && chosen != ByeDpiPresets.MODE_OFF) {
-            sb.append("\nБез ByeDPI было: ").append(baseStr)
+            sb.append(
+                AppLanguage.appString(R.string.byedpi_tune_baseline_speed, baseStr) {
+                    "\nWithout ByeDPI: $baseStr"
+                },
+            )
         } else if (!report.decision.baselineAvailable && report.decision.workingCandidates > 0) {
-            sb.append("\nНапрямую профиль не отвечал, ByeDPI восстановил связь.")
+            sb.append(
+                AppLanguage.appString(R.string.byedpi_tune_recovered_line) {
+                    "\nDirect profile did not respond; ByeDPI restored connectivity."
+                },
+            )
         }
-        sb.append("\n\nРезультаты кандидатов:")
+        sb.append(
+            AppLanguage.appString(R.string.byedpi_tune_candidates_header) {
+                "\n\nCandidate results:"
+            },
+        )
         report.benchmarks.forEach { b ->
             val name = if (b.modeOrPresetId == ByeDpiPresets.MODE_OFF) {
-                "Напрямую"
+                AppLanguage.appString(R.string.byedpi_direct_short) { "Direct" }
             } else {
-                ByeDpiPresets.findPreset(b.modeOrPresetId)?.shortLabel ?: b.modeOrPresetId
+                ByeDpiPresets.findPreset(b.modeOrPresetId)?.localizedShortLabel() ?: b.modeOrPresetId
             }
             val result = if (!b.available) {
-                "ошибка (${b.error ?: "недоступен"})"
+                val errDetail = b.error ?: AppLanguage.appString(R.string.byedpi_tune_unavailable) { "unavailable" }
+                AppLanguage.appString(R.string.byedpi_tune_error_entry, errDetail) { "error ($errDetail)" }
             } else {
-                val sp = ByeDpiProfileStore.formatMbpsShort(b.speedBps) ?: "скорость н/д"
-                "$sp · ${b.latencyMs} мс"
+                val sp = ByeDpiProfileStore.formatMbpsShort(b.speedBps)
+                    ?: AppLanguage.appString(R.string.byedpi_tune_speed_na) { "speed n/a" }
+                AppLanguage.appString(R.string.byedpi_tune_ok_entry, sp, b.latencyMs) { "$sp · ${b.latencyMs} ms" }
             }
             sb.append("\n• ").append(name).append(": ").append(result)
         }

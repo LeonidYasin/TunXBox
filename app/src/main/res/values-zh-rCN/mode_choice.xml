@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mode_choose_title">选择界面模式</string>
+    <string name="mode_choose_hint">选择 TunXBox 的显示与操作方式。您可以随时在设置中切换。</string>
+    <string name="mode_tv_title">电视模式 (TV)</string>
+    <string name="mode_tv_hint">大卡片布局与遥控器方向键导航</string>
+    <string name="mode_phone_title">手机模式</string>
+    <string name="mode_phone_hint">触控界面与完整的配置/订阅管理设置</string>
+    <string name="mode_build_identity">版本 %1$s · 构建号 %2$s\n提交 %3$s · CI #%4$s</string>
+    <string name="mode_about_title">关于 TunXBox</string>
+    <string name="mode_about_hint">完整构建信息、联系方式与开源许可</string>
+    <string name="mode_release_title">TunXBox · %1$s</string>
+    <string name="mode_release_hint">查看本版本更新内容与验收清单</string>
+</resources>

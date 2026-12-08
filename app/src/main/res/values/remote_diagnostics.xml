@@ -44,7 +44,7 @@
 
 3. TV Mode & Auto-Failover
 • Designed for Android TV D-Pad navigation: Quick Actions, Failover Policy, and Local Diagnostic Server.
-• When Auto-Failover is enabled, periodic health monitoring continues in the background VPN service even while streaming apps (e.g. YouTube) stay in foreground.
+• When Auto-Failover is enabled, periodic health monitoring continues in the background VPN service even while fullscreen media or other apps stay in foreground.
 • Subscriptions and profiles can be pushed from phone/browser via QR Local Transfer.
 
 4. Security & Privacy

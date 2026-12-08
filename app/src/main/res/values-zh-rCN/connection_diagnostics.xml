@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostic_title">连接诊断</string>
+    <string name="diagnostic_card_hint">阶段明细、失败原因、上次检测及发送报告至手机</string>
+    <string name="diagnostic_sent">↑ 已发送：%1$s</string>
+    <string name="diagnostic_received">↓ 已接收：%1$s</string>
+    <string name="diagnostic_ok_short">URL 检测正常 · %1$d 毫秒</string>
+    <string name="diagnostic_failed_short">异常 · %1$s</string>
+    <string name="diagnostic_checking_short">网络状态：检测中…</string>
+    <string name="diagnostic_unchecked_short">网络状态：尚未检测</string>
+    <string name="diagnostic_share">发送报告到手机</string>
+    <string name="diagnostic_none">该配置暂无已完成的连接尝试记录。</string>
+    <string name="diagnostic_counters_missing">当前会话计数器不可用，未假定为零。</string>
+    <string name="diagnostic_scope">仅包含启动/依赖/运行时状态或限时 URL 检测，未单独执行其他 DNS/UDP/测速或媒体播放测试。VPN 服务已启动不代表互联网畅通；会话统计不含直连分流流量。</string>
+    <string name="diagnostic_privacy">不包含配置名称、服务器地址、私密订阅链接、UUID、密码、密钥或原始日志，且不会自动上传任何数据。</string>
+    <string name="diagnostic_share_close">停止分享</string>
+    <string name="diagnostic_share_preparing">正在准备局域网分享…</string>
+    <string name="diagnostic_share_network">选择可信 Wi-Fi / 以太网地址</string>
+    <string name="diagnostic_share_no_lan">未检测到可用的私有 Wi-Fi / 以太网 IPv4 地址，未启动本地监听。</string>
+    <string name="diagnostic_share_expired">分享已关闭：超时或网络切换。请重新打开以生成新二维码。</string>
+    <string name="diagnostic_share_failed">无法启动局域网分享，请关闭后重试。</string>
+    <string name="diagnostic_share_help">手机与电视须处于同一可信局域网，扫码即可下载 TXT 报告。有效期最长 5 分钟，关闭或切到后台后链接立即失效。本地 HTTP 未加密，请勿映射至公网。路由器开启 AP 隔离或手机开启 VPN 时可能无法访问，此时可使用“无 Wi-Fi 短码二维码”。</string>
+    <string name="diagnostic_error_short">错误</string>
+    <string name="diagnostic_protocol_short">协议</string>
+    <string name="diagnostic_timeout_short">超时</string>
+    <string name="diagnostic_repeat">重新检测当前连接</string>
+    <string name="diagnostic_unsupported_action">当前构建无法启动该传输方式的配置，系统不会静默回退到普通 TCP。请选择兼容配置或等待支持该核心的版本，无需盲目修改服务器配置。</string>
+    <string name="tv_operations_row">配置、分组与订阅操作</string>
+    <string name="diagnostic_stats_waiting">等待统计数据</string>
+    <string name="diagnostic_check_progress">网络检测 · %1$d / %2$d 秒</string>
+    <string name="diagnostic_check_cancelled">已取消检测，VPN 状态未变</string>
+</resources>
