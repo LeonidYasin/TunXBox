@@ -58,6 +58,10 @@ class EmulatorSmokeTest {
             assertFalse(activity.findViewById<android.view.View>(R.id.update_install).isEnabled)
             assertEquals(text(R.string.update_idle),activity.findViewById<android.widget.TextView>(R.id.update_status).text.toString())
             assertEquals(android.view.View.GONE,activity.findViewById<android.view.View>(R.id.stats).visibility)
+        }
+        // Exit touch mode with a real DPAD event before requesting key focus on non-touch-focusable buttons.
+        device.pressDPadDown();device.waitForIdle()
+        scenario!!.onActivity { activity ->
             activity.findViewById<android.view.View>(R.id.update_check).requestFocus()
             assertTrue(activity.findViewById<android.view.View>(R.id.update_check).hasFocus())
         }
@@ -66,6 +70,12 @@ class EmulatorSmokeTest {
         scenario!!.onActivity { activity ->
             assertTrue("Remote must reach and select test channel",activity.findViewById<android.widget.RadioButton>(R.id.update_test).isChecked)
             assertEquals(text(R.string.update_idle),activity.findViewById<android.widget.TextView>(R.id.update_status).text.toString())
+        }
+        // Single touch tap must activate radio buttons immediately without requiring two taps.
+        requireNotNull(device.wait(Until.findObject(By.res(context.packageName,"update_stable")),timeout)).click()
+        device.waitForIdle()
+        scenario!!.onActivity { activity ->
+            assertTrue("Single touch tap must select stable channel immediately",activity.findViewById<android.widget.RadioButton>(R.id.update_stable).isChecked)
         }
         for(landscape in listOf(false,true)) {
             val expected=if(landscape)android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -83,6 +93,7 @@ class EmulatorSmokeTest {
             assertTrue("Updater must resume in expected orientation",orientationReady)
             instrumentation.waitForIdleSync()
             assertNotNull(device.wait(Until.findObject(By.res(context.packageName,"update_check")),timeout))
+            device.pressDPadDown();device.waitForIdle()
             val fixture=(1..12).joinToString("\n") {"Offline metadata line $it"}
             scenario!!.onActivity {activity ->
                 val status=activity.findViewById<android.widget.TextView>(R.id.update_status)
