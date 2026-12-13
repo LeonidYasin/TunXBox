@@ -859,12 +859,15 @@ object DiagnosticSandboxRunner {
 
         val directIp = directProbe.optString("ip", "")
         val tunnelIp = tunnelProbe.optString("ip", "")
-        val ruDirectProbe = if (vpnConnected) {
-            runBlocking(Dispatchers.IO) {
-                executeHttpProbe("https://www.yandex.ru/generate_204", Proxy.NO_PROXY, timeoutMs, 1024, 0)
+        val includeRuProbe = args.optBoolean("include_ru_probe", false)
+        val forceRuProbe = args.optBoolean("force_ru_probe", false)
+        val ruDirectProbe = when {
+            !vpnConnected -> JSONObject().put("ok", false).put("skipped", true).put("reason", "vpn_disconnected")
+            !includeRuProbe && !forceRuProbe -> JSONObject().put("ok", false).put("skipped", true).put("reason", "opt_in_only")
+            !DataStore.ruProtection && !forceRuProbe -> JSONObject().put("ok", false).put("skipped", true).put("reason", "ruProtection_disabled")
+            else -> runBlocking(Dispatchers.IO) {
+                executeHttpProbe("https://ya.ru", Proxy.NO_PROXY, timeoutMs, 1024, 0)
             }
-        } else {
-            JSONObject().put("ok", false).put("skipped", true)
         }
 
         return JSONObject()

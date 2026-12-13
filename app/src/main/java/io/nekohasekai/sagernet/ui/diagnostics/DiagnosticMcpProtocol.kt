@@ -608,7 +608,8 @@ object DiagnosticMcpProtocol {
                     .put("for_test", JSONObject().put("type", "boolean"))
                     .put("timeout_ms", JSONObject().put("type", "integer"))
                     .put("read_body_bytes", JSONObject().put("type", "integer"))
-                    .put("measure_speed", JSONObject().put("type", "boolean")),
+                    .put("measure_speed", JSONObject().put("type", "boolean"))
+                    .put("include_ru_probe", JSONObject().put("type", "boolean")),
                 listOf("action")
             )))
             arr.put(tool("run_cli", "Execute any TunXBox CLI command or multi-line script with variables, loops, saved scripts, and structured output", schema(

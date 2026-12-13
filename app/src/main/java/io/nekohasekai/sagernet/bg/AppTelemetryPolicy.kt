@@ -214,7 +214,9 @@ object AppTelemetryPolicy {
                 ProbeCategory.RU_TELEMETRY_ANTIFRAUD
 
             action == ActionTaken.DIRECT_RU || isRuEcosystemHost(host) ||
-                sample.rule.contains("geoip:ru") || sample.rule.contains("geosite:ru") ->
+                sample.rule.contains("geoip:ru") ||
+                sample.rule.contains("geosite:category-ru") ||
+                sample.rule.contains("geosite:ru") ->
                 ProbeCategory.RU_DIRECT_HOST
 
             else -> ProbeCategory.TUNNEL_GENERAL

@@ -65,7 +65,7 @@ class AppTelemetryPolicyTest {
         assertEquals(AppTelemetryPolicy.ProbeCategory.RU_TELEMETRY_ANTIFRAUD, ruTel.category)
 
         val ruHost = AppTelemetryPolicy.classify(
-            sample(id = 6, outbound = TAG_BYPASS, rule = "rule_set=[geoip:ru]", destHost = "api.newbank.ru", destPort = 443),
+            sample(id = 6, outbound = TAG_BYPASS, rule = "rule_set=[geosite:category-ru]", destHost = "api.newbank.ru", destPort = 443),
         )
         assertEquals(AppTelemetryPolicy.ProbeCategory.RU_DIRECT_HOST, ruHost.category)
         assertEquals(AppTelemetryPolicy.ActionTaken.DIRECT_RU, ruHost.actionTaken)

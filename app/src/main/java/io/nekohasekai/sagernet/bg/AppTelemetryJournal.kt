@@ -55,9 +55,20 @@ object AppTelemetryJournal {
         val actionTaken: AppTelemetryPolicy.ActionTaken,
     )
 
+    data class InstalledRuApp(
+        val packageName: String,
+        val appLabel: String,
+        val source: String,
+        val excluded: Boolean,
+        val manualInclude: Boolean,
+        val totalConnections: Int,
+        val recentHosts: List<String>,
+    )
+
     data class Snapshot(
         val apps: List<AppSummary>,
         val events: List<EventEntry>,
+        val installedRuApps: List<InstalledRuApp> = emptyList(),
     )
 
     private val lock = Any()
@@ -296,9 +307,12 @@ object AppTelemetryJournal {
 
     fun readSnapshot(context: Context = app): Snapshot {
         PackageCache.awaitLoadSync()
+        val staticCatalog = RuProtectionManager.staticCatalogPackages(context)
         val promotedSet = RuProtectionManager.telemetryPromotedPackages()
+        val manualIncludeSet = RuProtectionPolicy.parsePackageList(DataStore.ruProtectionManualInclude)
         val excludedSet = RuProtectionPolicy.parsePackageList(DataStore.individual)
         val bypassOn = DataStore.proxyApps && DataStore.bypass
+        val installedKeys = PackageCache.installedPackages.keys
 
         val root = synchronized(lock) { loadRawLocked(context) }
         val appsObj = root.optJSONObject("apps") ?: JSONObject()
@@ -360,7 +374,31 @@ object AppTelemetryJournal {
                 )
             )
         }
-        return Snapshot(apps = appList, events = eventList)
+        val appSummaryByPkg = appList.associateBy { it.packageName }
+        val installedRuApps = (staticCatalog + promotedSet)
+            .asSequence()
+            .filter { it in installedKeys && it != BuildConfig.APPLICATION_ID }
+            .map { pkg ->
+                val summary = appSummaryByPkg[pkg]
+                val source = when {
+                    pkg in staticCatalog && pkg in promotedSet -> "catalog+telemetry"
+                    pkg in promotedSet -> "telemetry_promoted"
+                    else -> "ru_catalog"
+                }
+                InstalledRuApp(
+                    packageName = pkg,
+                    appLabel = summary?.appLabel ?: resolveAppLabel(pkg),
+                    source = source,
+                    excluded = bypassOn && pkg in excludedSet,
+                    manualInclude = pkg in manualIncludeSet,
+                    totalConnections = summary?.totalConnections ?: 0,
+                    recentHosts = summary?.recentHosts ?: emptyList(),
+                )
+            }
+            .sortedWith(compareBy<InstalledRuApp> { it.appLabel.lowercase() }.thenBy { it.packageName })
+            .toList()
+
+        return Snapshot(apps = appList, events = eventList, installedRuApps = installedRuApps)
     }
 
     fun toJson(snapshot: Snapshot): JSONObject {
@@ -403,13 +441,29 @@ object AppTelemetryJournal {
                     .put("actionTaken", e.actionTaken.name)
             )
         }
+        val installedRuJson = JSONArray()
+        snapshot.installedRuApps.forEach { ru ->
+            installedRuJson.put(
+                JSONObject()
+                    .put("packageName", ru.packageName)
+                    .put("appLabel", ru.appLabel)
+                    .put("source", ru.source)
+                    .put("excluded", ru.excluded)
+                    .put("manualInclude", ru.manualInclude)
+                    .put("totalConnections", ru.totalConnections)
+                    .put("recentHosts", JSONArray(ru.recentHosts))
+            )
+        }
         return JSONObject()
+            .put("ruProtection", DataStore.ruProtection)
             .put("monitorEnabled", DataStore.appMonitorEnabled)
             .put("autoExcludeFromTelemetry", DataStore.appMonitorAutoExcludeRu)
             .put("appCount", snapshot.apps.size)
             .put("eventCount", snapshot.events.size)
+            .put("installedRuCount", snapshot.installedRuApps.size)
             .put("apps", appsJson)
             .put("events", eventsJson)
+            .put("installedRuApps", installedRuJson)
     }
 
     private fun resolveAppLabel(packageName: String): String {

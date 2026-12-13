@@ -319,7 +319,9 @@ object DiagnosticCliEngine {
                 "env" -> jsonCmd(tokens, backend.runDiagnosticSandbox(JSONObject().put("action", "runtime_env")), outputs)
                 "ipcheck" -> {
                     val req = JSONObject().put("action", "ip_leak_check")
-                    tokens.getOrNull(1)?.let { req.put("url", it) }
+                    val argsList = tokens.drop(1)
+                    if (argsList.contains("--ru")) req.put("include_ru_probe", true)
+                    argsList.firstOrNull { !it.startsWith("--") }?.let { req.put("url", it) }
                     jsonCmd(tokens, backend.runDiagnosticSandbox(req), outputs)
                 }
                 "config" -> {
@@ -756,7 +758,7 @@ object DiagnosticCliEngine {
           failover status|enable|disable|smart <on|off>|rerank|order <ids...>
           overlay <off|alerts|all> [duration_s] [--test]
           settings get | settings set <k=v...> [--reload]
-          telemetry [summary|clear|exclude <pkg>|include <pkg>] | ru [on|off] | vps [status|on|off|set <id>] | ipcheck [url]
+          telemetry [summary|clear|exclude <pkg>|include <pkg>] | ru [on|off] | vps [status|on|off|set <id>] | ipcheck [url] [--ru]
           ui state|screenshot|action <name> [arg] [idx]
           logs [all|core|neko|logcat|timeline|events|byedpi] [lines]
           events [lines] [since_ms] [filter]

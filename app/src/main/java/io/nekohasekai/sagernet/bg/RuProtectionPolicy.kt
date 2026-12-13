@@ -2,7 +2,7 @@ package io.nekohasekai.sagernet.bg
 
 /**
  * Pure JVM policy for «Защита РФ» (RU Protection & Anti-Leak mode):
- * - In-tunnel direct bypass rules (RU domains, non-.ru RU ecosystem domains, geoip:ru, geosite:ru)
+ * - In-tunnel direct bypass rules (RU domains, non-.ru RU ecosystem domains, geoip:ru, geosite:category-ru)
  * - Anti-leak & anti-fingerprinting shields (disable FakeDNS, switch Direct DNS to local ISP DNS,
  *   force IPv6 disabled, reject WebRTC/STUN UDP probes, block browser third-party DoH bypass,
  *   omit unused loopback mixed proxy port 2080 when LAN access and HTTP proxy append are off)
@@ -78,7 +78,7 @@ object RuProtectionPolicy {
         "2gis.com",
     )
 
-    val RU_RULE_SET_DOMAINS = listOf("geosite:ru")
+    val RU_RULE_SET_DOMAINS = listOf("geosite:category-ru")
     val RU_RULE_SET_IPS = listOf("geoip:ru")
 
     data class EffectiveConfigOptions(

@@ -27,6 +27,8 @@ class RuProtectionPolicyTest {
         assertEquals(listOf(RuProtectionPolicy.LOCAL_DNS_ADDRESS), opts.directDnsServers)
         assertFalse(opts.includeMixedInbound)
         assertTrue(opts.forceSniffing)
+        assertEquals(listOf("geosite:category-ru"), RuProtectionPolicy.RU_RULE_SET_DOMAINS)
+        assertEquals(listOf("geoip:ru"), RuProtectionPolicy.RU_RULE_SET_IPS)
     }
 
     @Test

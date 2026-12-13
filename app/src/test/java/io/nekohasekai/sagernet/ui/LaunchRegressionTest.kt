@@ -1466,10 +1466,10 @@ class LaunchRegressionTest {
                     it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BLOCK &&
                         it.optJSONArray("domain")?.toString()?.contains("dns.google") == true
                 })
-                assertTrue("Must route .ru / geosite:ru via bypass", ruleList.any {
+                assertTrue("Must route .ru / geosite:category-ru via bypass", ruleList.any {
                     it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BYPASS &&
                         it.optJSONArray("domain_suffix")?.toString()?.contains(".ru") == true &&
-                        it.optJSONArray("rule_set")?.toString()?.contains("geosite:ru") == true
+                        it.optJSONArray("rule_set")?.toString()?.contains("geosite:category-ru") == true
                 })
                 assertTrue("Must route geoip:ru via bypass", ruleList.any {
                     it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BYPASS &&
@@ -1477,7 +1477,7 @@ class LaunchRegressionTest {
                 })
                 val ruleSets = route.getJSONArray("rule_set")
                 val tags = (0 until ruleSets.length()).map { ruleSets.getJSONObject(it).optString("tag") }
-                assertTrue("geosite:ru" in tags && "geoip:ru" in tags)
+                assertTrue("geosite:category-ru" in tags && "geoip:ru" in tags)
             } finally {
                 io.nekohasekai.sagernet.database.DataStore.ruProtection = prevRu
                 io.nekohasekai.sagernet.database.DataStore.enableFakeDns = prevFake
