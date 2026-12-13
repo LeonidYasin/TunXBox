@@ -69,7 +69,7 @@
 | appMonitorAutoExcludeRu | Auto-exclude detected RU apps (except browsers) | SwitchPreference | true |
 | appMonitorOpen | App Network Monitor | Preference | — |
 | proxyApps | Apps VPN mode | SwitchPreference | — |
-| bypassLan | Bypass LAN | SwitchPreference | — |
+| bypassLan | Bypass LAN | SwitchPreference | true |
 | bypassLanInCore | Bypass LAN in Core | SwitchPreference | — |
 | trafficSniffing | Enable Traffic Sniffing | SimpleMenuPreference | 1 |
 | resolveDestination | Resolve Destination | SwitchPreference | — |
@@ -77,7 +77,7 @@
 | rulesProvider | Rule Assets Provider | SimpleMenuPreference | 0 |
 | remoteDns | Remote DNS | EditTextPreference | https://dns.google/dns-query |
 | domain_strategy_for_remote | Domain strategy for Remote | SimpleMenuPreference | auto |
-| directDns | Direct DNS | EditTextPreference | https://223.5.5.5/dns-query |
+| directDns | Direct DNS | EditTextPreference | local |
 | domain_strategy_for_direct | Domain strategy for Direct | SimpleMenuPreference | auto |
 | domain_strategy_for_server | Domain strategy for Server address | SimpleMenuPreference | auto |
 | enableDnsRouting | Enable DNS Routing | SwitchPreference | true |

@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -8,6 +9,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.core.app.ActivityCompat
 import androidx.preference.*
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
@@ -31,6 +33,67 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         super.onViewCreated(view, savedInstanceState)
 
         listView.layoutManager = FixedLinearLayoutManager(listView)
+        listView.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            @SuppressLint("RestrictedApi")
+            override fun onChildViewAttachedToWindow(child: View) {
+                val pos = listView.getChildAdapterPosition(child)
+                if (pos == RecyclerView.NO_POSITION) return
+                val pref = (listView.adapter as? PreferenceGroupAdapter)?.getItem(pos) ?: return
+                if (pref.key == Key.LOG_LEVEL) return
+                if (SettingsHelpCatalog.findByKey(pref.key) != null) {
+                    child.setOnLongClickListener {
+                        if (!isAdded) return@setOnLongClickListener false
+                        SetupWizardUi.showSettingHelpDialog(requireActivity(), pref.key) {
+                            SetupWizardUi.openMainWizardDialog(requireActivity()) { reloadFromWizard() }
+                        }
+                        true
+                    }
+                }
+            }
+
+            override fun onChildViewDetachedFromWindow(child: View) = Unit
+        })
+    }
+
+    fun reloadFromWizard() {
+        if (!isAdded || context == null) return
+        preferenceScreen?.removeAll()
+        onCreatePreferences(null, null)
+    }
+
+    private fun addWizardAndHelpHeader() {
+        val ctx = requireContext()
+        val wizardCategory = PreferenceCategory(ctx).apply {
+            order = -100
+            setTitle(R.string.setup_wizard_category_title)
+        }
+        preferenceScreen.addPreference(wizardCategory)
+
+        val wizardPref = Preference(ctx).apply {
+            order = -99
+            setIcon(R.drawable.baseline_construction_24)
+            setTitle(R.string.setup_wizard_pref_title)
+            setSummary(R.string.setup_wizard_pref_summary)
+            setOnPreferenceClickListener {
+                SetupWizardUi.openMainWizardDialog(requireActivity()) { reloadFromWizard() }
+                true
+            }
+        }
+        wizardCategory.addPreference(wizardPref)
+
+        val helpPref = Preference(ctx).apply {
+            order = -98
+            setIcon(R.drawable.ic_baseline_info_24)
+            setTitle(R.string.settings_help_catalog_title)
+            setSummary(R.string.settings_help_catalog_summary)
+            setOnPreferenceClickListener {
+                SetupWizardUi.showSettingsHelpCatalogDialog(requireActivity()) {
+                    SetupWizardUi.openMainWizardDialog(requireActivity()) { reloadFromWizard() }
+                }
+                true
+            }
+        }
+        wizardCategory.addPreference(helpPref)
     }
 
     private val reloadListener = Preference.OnPreferenceChangeListener { _, _ ->
@@ -42,6 +105,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         preferenceManager.preferenceDataStore = DataStore.configurationStore
         DataStore.initGlobal()
         addPreferencesFromResource(R.xml.global_preferences)
+        addWizardAndHelpHeader()
 
         val appTheme = findPreference<ColorPickerPreference>(Key.APP_THEME)!!
         appTheme.setOnPreferenceChangeListener { _, newTheme ->

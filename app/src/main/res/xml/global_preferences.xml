@@ -130,6 +130,7 @@
         <SwitchPreference
             app:defaultValue="true"
             app:key="appMonitorAutoExcludeRu"
+            app:summary="@string/app_monitor_auto_promote_summary"
             app:title="@string/app_monitor_auto_promote_switch" />
         <Preference
             app:icon="@drawable/ic_baseline_bug_report_24"
@@ -142,11 +143,14 @@
             app:summary="@string/proxied_apps_summary"
             app:title="@string/proxied_apps" />
         <SwitchPreference
+            app:defaultValue="true"
             app:icon="@drawable/ic_baseline_legend_toggle_24"
             app:key="bypassLan"
+            app:summary="@string/bypass_lan_summary"
             app:title="@string/route_opt_bypass_lan" />
         <SwitchPreference
             app:key="bypassLanInCore"
+            app:summary="@string/bypass_lan_in_core_summary"
             app:title="@string/bypass_lan_in_core" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
             app:defaultValue="1"
@@ -194,7 +198,7 @@
             app:title="@string/domain_strategy_for_remote"
             app:useSimpleSummaryProvider="true" />
         <EditTextPreference
-            app:defaultValue="https://223.5.5.5/dns-query"
+            app:defaultValue="local"
             app:icon="@drawable/ic_action_dns"
             app:key="directDns"
             app:title="@string/direct_dns"
@@ -270,6 +274,7 @@
         <SwitchPreference
             app:icon="@drawable/ic_action_lock_open"
             app:key="globalAllowInsecure"
+            app:summary="@string/global_allow_insecure_summary"
             app:title="@string/global_allow_insecure" />
         <SwitchPreference
             app:key="allowInsecureOnRequest"

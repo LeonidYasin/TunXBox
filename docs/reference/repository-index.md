@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **981**.
+Всего tracked файлов: **990**.
 
 | Раздел | Файлов |
 |---|---|
@@ -110,6 +110,8 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/AssetsActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/BackupFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/BlankActivity.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/ConfigPresetManager.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/ConfigPresetPolicy.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ConfigurationFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/GroupFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/GroupSettingsActivity.kt` | 1 |
@@ -138,7 +140,9 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/RuExitAndMonitorUiHelper.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ScannerActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/SettingsFragment.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/SettingsHelpCatalog.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/SettingsPreferenceFragment.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/SetupWizardFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/StunActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/SwitchActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ThemedActivity.kt` | 1 |
@@ -195,7 +199,7 @@
 | `app/src/main/res/raw` | 4 |
 | `app/src/main/res/raw-zh-rCN` | 4 |
 | `app/src/main/res/resources.properties` | 1 |
-| `app/src/main/res/values` | 28 |
+| `app/src/main/res/values` | 29 |
 | `app/src/main/res/values-ar` | 1 |
 | `app/src/main/res/values-be` | 1 |
 | `app/src/main/res/values-de` | 1 |
@@ -210,18 +214,18 @@
 | `app/src/main/res/values-night` | 2 |
 | `app/src/main/res/values-nl` | 1 |
 | `app/src/main/res/values-pt-rBR` | 1 |
-| `app/src/main/res/values-ru` | 18 |
+| `app/src/main/res/values-ru` | 19 |
 | `app/src/main/res/values-tr` | 1 |
 | `app/src/main/res/values-uk` | 1 |
 | `app/src/main/res/values-w600dp-h480dp` | 1 |
-| `app/src/main/res/values-zh-rCN` | 18 |
+| `app/src/main/res/values-zh-rCN` | 19 |
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 48 |
+| `app/src/test` | 49 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
-| `docs` | 52 |
+| `docs` | 53 |
 | `fastlane` | 8 |
 | `fdroid` | 3 |
 | `gradle` | 2 |
@@ -689,6 +693,14 @@
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/BlankActivity.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/BlankActivity.kt)
 
+## app/src/main/java/io/nekohasekai/sagernet/ui/ConfigPresetManager.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/ConfigPresetManager.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/ConfigPresetManager.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/ui/ConfigPresetPolicy.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/ConfigPresetPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/ConfigPresetPolicy.kt)
+
 ## app/src/main/java/io/nekohasekai/sagernet/ui/ConfigurationFragment.kt
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/ConfigurationFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/ConfigurationFragment.kt)
@@ -801,9 +813,17 @@
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/SettingsFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/SettingsFragment.kt)
 
+## app/src/main/java/io/nekohasekai/sagernet/ui/SettingsHelpCatalog.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/SettingsHelpCatalog.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/SettingsHelpCatalog.kt)
+
 ## app/src/main/java/io/nekohasekai/sagernet/ui/SettingsPreferenceFragment.kt
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/SettingsPreferenceFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/SettingsPreferenceFragment.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/ui/SetupWizardFragment.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/SetupWizardFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/SetupWizardFragment.kt)
 
 ## app/src/main/java/io/nekohasekai/sagernet/ui/StunActivity.kt
 
@@ -1380,6 +1400,7 @@
 - [`app/src/main/res/values/remote_diagnostics.xml`](../../app/src/main/res/values/remote_diagnostics.xml)
 - [`app/src/main/res/values/remote_focus.xml`](../../app/src/main/res/values/remote_focus.xml)
 - [`app/src/main/res/values/ru_protection.xml`](../../app/src/main/res/values/ru_protection.xml)
+- [`app/src/main/res/values/settings_help_wizard.xml`](../../app/src/main/res/values/settings_help_wizard.xml)
 - [`app/src/main/res/values/strings.xml`](../../app/src/main/res/values/strings.xml)
 - [`app/src/main/res/values/themes.xml`](../../app/src/main/res/values/themes.xml)
 - [`app/src/main/res/values/tv_feedback.xml`](../../app/src/main/res/values/tv_feedback.xml)
@@ -1461,6 +1482,7 @@
 - [`app/src/main/res/values-ru/remote_actions.xml`](../../app/src/main/res/values-ru/remote_actions.xml)
 - [`app/src/main/res/values-ru/remote_diagnostics.xml`](../../app/src/main/res/values-ru/remote_diagnostics.xml)
 - [`app/src/main/res/values-ru/ru_protection.xml`](../../app/src/main/res/values-ru/ru_protection.xml)
+- [`app/src/main/res/values-ru/settings_help_wizard.xml`](../../app/src/main/res/values-ru/settings_help_wizard.xml)
 - [`app/src/main/res/values-ru/strings.xml`](../../app/src/main/res/values-ru/strings.xml)
 - [`app/src/main/res/values-ru/tv_feedback.xml`](../../app/src/main/res/values-ru/tv_feedback.xml)
 - [`app/src/main/res/values-ru/tv_groups.xml`](../../app/src/main/res/values-ru/tv_groups.xml)
@@ -1494,6 +1516,7 @@
 - [`app/src/main/res/values-zh-rCN/remote_actions.xml`](../../app/src/main/res/values-zh-rCN/remote_actions.xml)
 - [`app/src/main/res/values-zh-rCN/remote_diagnostics.xml`](../../app/src/main/res/values-zh-rCN/remote_diagnostics.xml)
 - [`app/src/main/res/values-zh-rCN/ru_protection.xml`](../../app/src/main/res/values-zh-rCN/ru_protection.xml)
+- [`app/src/main/res/values-zh-rCN/settings_help_wizard.xml`](../../app/src/main/res/values-zh-rCN/settings_help_wizard.xml)
 - [`app/src/main/res/values-zh-rCN/strings.xml`](../../app/src/main/res/values-zh-rCN/strings.xml)
 - [`app/src/main/res/values-zh-rCN/tv_feedback.xml`](../../app/src/main/res/values-zh-rCN/tv_feedback.xml)
 - [`app/src/main/res/values-zh-rCN/tv_groups.xml`](../../app/src/main/res/values-zh-rCN/tv_groups.xml)
@@ -1552,6 +1575,7 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/group/SubscriptionUpdateResultTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/group/SubscriptionUpdateResultTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/AboutBuildInfoTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/AboutBuildInfoTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/BrandingRecoveryTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/BrandingRecoveryTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/ConfigPresetAndHelpPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/ConfigPresetAndHelpPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/LanProxyAddressTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/LanProxyAddressTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/LaunchRegressionTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/LaunchRegressionTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/ReleaseUpdatePolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/ReleaseUpdatePolicyTest.kt)
@@ -1698,6 +1722,7 @@
 - [`docs/roadmap.md`](../../docs/roadmap.md)
 - [`docs/scenarios.md`](../../docs/scenarios.md)
 - [`docs/security.md`](../../docs/security.md)
+- [`docs/settings-wizard-help.md`](../../docs/settings-wizard-help.md)
 - [`docs/signing-and-updates.md`](../../docs/signing-and-updates.md)
 - [`docs/source-preservation.md`](../../docs/source-preservation.md)
 - [`docs/subscription-passphrase.md`](../../docs/subscription-passphrase.md)

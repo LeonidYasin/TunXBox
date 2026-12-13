@@ -31,25 +31,29 @@
 
     <string name="help_tab_user_guide">Help Guide</string>
     <string name="help_tab_readme">README</string>
-    <string name="help_user_guide_body"><![CDATA[TunXBox Quick Help
+    <string name="help_user_guide_body"><![CDATA[TunXBox Detailed User Guide
 
-1. Connection Modes
-• VPN Mode: Routes device traffic through the active sing-box core in the background :bg service.
-• Proxy Only Mode: Starts local SOCKS5/HTTP listeners without creating an Android VPN interface.
-• LAN Proxy Sharing: Settings -> Allow Access exposes local proxy ports on your trusted LAN IP.
+1. Quick Setup Wizard & Defaults for Russia
+• Out of the box, TunXBox enables Russia-ready defaults: RU Protection & Anti-Leak ON, Direct DNS = local (instead of foreign 223.5.5.5), Bypass LAN ON, IPv6 disabled, and DNS split routing ON.
+• Open "Setup Wizard" from the menu (or top of Settings) anytime to apply a 1-click preset (Russia Optimal, Android TV / YouTube 4K, AI & Strict Web Apps, Static Exit VPS, or Full Tunnel) or answer 4 guided questions.
 
-2. Connection Diagnostics
-• Tap "Diagnose" on any profile error or open Connection Diagnostics to run DNS, TCP, TLS/REALITY, HTTP proxy, and URL-test checks.
-• Open "LAN & MCP Diagnostics" in the drawer (or Tools on TV) to inspect live sing-box active connections, core logs, and diagnostic timeline from a computer or AI agent on the same LAN using the Bearer token.
+2. RU Protection, Anti-Leak & App Monitor
+• RU Protection keeps Russian banks, Gosuslugi, marketplaces, and .ru/.рф/geoip:ru traffic on your fast direct ISP link, while blocking WebRTC/STUN IP probes, third-party DoH leaks, IPv6 leaks, and unused port 2080 exposure.
+• App Network Monitor records which apps try to probe STUN, bypass DNS, scan LAN, or contact RU telemetry, and can automatically exclude non-browser RU apps from VPN.
 
-3. TV Mode & Auto-Failover
-• Designed for Android TV D-Pad navigation: Quick Actions, Failover Policy, and Local Diagnostic Server.
-• When Auto-Failover is enabled, periodic health monitoring continues in the background VPN service even while fullscreen media or other apps stay in foreground.
-• Subscriptions and profiles can be pushed from phone/browser via QR Local Transfer.
+3. Static External IP (Exit VPS)
+• Enable "Exit VPS" and select your own personal VPS profile so all tunnel traffic exits through that VPS regardless of which subscription server is active or chosen by Auto-Failover.
 
-4. Security & Privacy
-• The Diagnostic API & MCP server rejects non-LAN IPs and unauthenticated requests.
-• Passwords, UUIDs, REALITY private/short keys, WireGuard private keys, and subscription tokens are redacted from snapshots and logs.]]></string>
+4. Smart Auto-Failover & Real AI Probe (Gemini / ChatGPT / Claude)
+• Auto-Failover ranks working servers by real throughput (EWMA RX speed) and latency rather than stale historical check counts, and filters out informational subscription banners ("Traffic left", notices).
+• One click lets you switch to Best Fast, All Working, or AI-Verified profiles tested via real probes to Gemini, OpenAI, and Anthropic.
+
+5. Connection Modes, ByeDPI & LAN Proxy
+• VPN Mode captures device traffic via gVisor TUN; Proxy Mode exposes local SOCKS5/HTTP listeners; Allow Access shares the proxy over trusted home Wi-Fi/LAN.
+• Standalone ByeDPI provides TCP/SNI compatibility without an external VPN server, and Auto-Tune tests working DPI split parameters per profile.
+
+6. Diagnostics & Security
+• LAN & MCP Diagnostics (:8766) lets you inspect active connections, sing-box logs, and sandbox probes from a PC/agent on the same LAN using your Bearer token (all secrets and subscription links are redacted).]]></string>
     <string name="tv_cli_tile_title">CLI Terminal</string>
     <string name="tv_cli_tile_hint">Built-in commands, scripts, sandbox probes &amp; event log</string>
 </resources>

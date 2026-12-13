@@ -20,6 +20,7 @@ class HelpReadmeFragment : ToolbarFragment(R.layout.layout_help_readme) {
         binding = LayoutHelpReadmeBinding.bind(view)
 
         binding.helpTabGuide.setOnClickListener { showGuide() }
+        binding.helpTabSettings.setOnClickListener { showSettingsReference() }
         binding.helpTabReadme.setOnClickListener { showReadme() }
 
         showGuide()
@@ -27,6 +28,11 @@ class HelpReadmeFragment : ToolbarFragment(R.layout.layout_help_readme) {
 
     private fun showGuide() {
         binding.helpContentText.text = getString(R.string.help_user_guide_body)
+        binding.helpScrollView.scrollTo(0, 0)
+    }
+
+    private fun showSettingsReference() {
+        binding.helpContentText.text = SettingsHelpCatalog.formatFullReference(requireContext())
         binding.helpScrollView.scrollTo(0, 0)
     }
 

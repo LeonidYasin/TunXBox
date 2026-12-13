@@ -434,6 +434,7 @@ class MainActivity : ThemedActivity(),
             R.id.nav_group -> displayFragment(GroupFragment())
             R.id.nav_route -> displayFragment(RouteFragment())
             R.id.nav_settings -> displayFragment(SettingsFragment())
+            R.id.nav_setup_wizard -> displayFragment(SetupWizardFragment())
             R.id.nav_traffic -> displayFragment(WebviewFragment())
             R.id.nav_lan_discovery -> {
                 val quick = intent.getBooleanExtra("gateway_quick", false)

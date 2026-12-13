@@ -31,25 +31,25 @@
 
     <string name="help_tab_user_guide">使用帮助</string>
     <string name="help_tab_readme">README</string>
-    <string name="help_user_guide_body"><![CDATA[TunXBox 快速帮助
+    <string name="help_user_guide_body"><![CDATA[TunXBox 详尽使用帮助
 
-1. 连接模式
-• VPN 模式：通过后台 :bg 进程中的 sing-box 核心安全接管设备加密流量。
-• 仅代理模式：仅启动本地 SOCKS5/HTTP 监听端口，不建立 Android VPN 虚拟网卡。
-• 局域网共享：在“设置 -> 允许外部访问”开启后，可在可信局域网内提供代理访问。
+1. 快速配置向导与俄罗斯默认优化
+• 开箱即用默认参数已针对俄罗斯优化：开启 RU 防护与防泄漏、直连 DNS 设为 local（替代 223.5.5.5）、开启绕过局域网、关闭 IPv6、开启 DNS 分流。
+• 随时可在侧栏或设置顶部打开“配置向导”，一键套用常用预设（俄罗斯最佳方案、Android TV / YouTube 4K、AI 兼容、固定出口 VPS、全局隧道）或回答 4 个问题完成定制。
 
-2. 连接诊断与调试
-• 出现网络异常时，可运行扩展诊断以依次核验 DNS、TCP、TLS/REALITY 与 URL 探测。
-• 在侧边栏（或 TV“全部功能”）中打开“局域网与 MCP 诊断”，可通过同局域网电脑或 AI 助手配合 Bearer 令牌查看实时活动连接、核心日志与事件时间线。
+2. RU 防护、防泄漏与应用监控
+• RU 防护让本地银行、政务、电商应用与 .ru/.рф/geoip:ru 流量直连，同时在隧道内屏蔽 WebRTC/STUN IP 探测、第三方 DoH 绕过与 IPv6 泄漏。
+• 应用网络监控会记录遥测与探针行为，并可自动将非浏览器 RU 应用加入 VPN 排除列表。
 
-3. TV 模式与自动切换 (Failover)
-• 专为 Android TV 遥控器优化：提供快捷操作、备用节点队列与本地诊断服务器。
-• 开启自动切换后，即使全屏观看视频或运行其他应用，后台 :bg 服务仍可持续监测链路健康状况。
-• 可使用“发送到电视”通过扫码在手机浏览器与电视之间高速传递配置和订阅。
+3. 固定外部 IP（出口 VPS）
+• 绑定个人出口 VPS 后，无论当前选中或自动切换到哪个订阅节点，外部服务看到的始终是您的固定 VPS IP。
 
-4. 安全与隐私保护
-• 诊断 API 与 MCP 服务器拒绝一切非局域网来源及未携带有效 Bearer 令牌的请求。
-• 所有密码、UUID、私钥和订阅令牌在日志及快照输出前均会自动脱敏。]]></string>
+4. 智能故障切换与真实 AI 探测
+• 质量排序优先依据实际吞吐速率（EWMA RX）与延迟，自动剔除“剩余流量”等订阅公告占位项。
+• 支持一键切换“最快可用”、“全部可用”或“仅 AI 实测可用”（通过真实请求检测 Gemini、OpenAI 与 Anthropic 可达性）。
+
+5. 局域网共享代理、ByeDPI 与诊断
+• 支持作为局域网网关（端口 2080），内置独立 ByeDPI 参数调优，并在局域网内通过受 Bearer 保护的 MCP/REST (:8766) 提供实时连接与日志诊断（自动脱敏密钥与订阅链接）。]]></string>
     <string name="tv_cli_tile_title">CLI 终端</string>
     <string name="tv_cli_tile_hint">内置命令、脚本、隔离测试沙盒与事件日志</string>
 </resources>
