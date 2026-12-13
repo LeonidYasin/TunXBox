@@ -424,7 +424,11 @@ class EmulatorSmokeTest {
                 val bitmap=(image.drawable as android.graphics.drawable.BitmapDrawable).bitmap
                 val pixels=IntArray(bitmap.width*bitmap.height);bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
                 val source=com.google.zxing.RGBLuminanceSource(bitmap.width,bitmap.height,pixels)
-                val decoded=com.google.zxing.MultiFormatReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))).text
+                val binary=com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+                val reader=com.google.zxing.MultiFormatReader()
+                val decoded=runCatching {reader.decode(binary)}.getOrElse {
+                    reader.decode(binary,mapOf(com.google.zxing.DecodeHintType.PURE_BARCODE to true,com.google.zxing.DecodeHintType.CHARACTER_SET to "UTF-8"))
+                }.text
                 assertTrue(decoded.contains("TunXBox short diagnostic"));assertTrue(decoded.contains("NET_UNSUPPORTED"))
                 assertFalse(decoded.contains("secret-fixture"));assertFalse(decoded.contains("http://"))
             }

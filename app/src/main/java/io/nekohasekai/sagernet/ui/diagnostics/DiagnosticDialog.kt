@@ -143,10 +143,13 @@ class DiagnosticShareDialog: DialogFragment() {
         image.post {
             if(!isAdded||!offline||dialog?.isShowing!=true)return@post
             try {
-                val qr=QRCodeWriter().encode(report,BarcodeFormat.QR_CODE,512,512,
-                    mapOf(com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8"))
-                val bitmap=android.graphics.Bitmap.createBitmap(512,512,android.graphics.Bitmap.Config.ARGB_8888).apply {
-                    setPixels(IntArray(512*512){i->if(qr[i%512,i/512])android.graphics.Color.BLACK else android.graphics.Color.WHITE},0,512,0,0,512,512)
+                val qr=QRCodeWriter().encode(report,BarcodeFormat.QR_CODE,640,640,
+                    mapOf(
+                        com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8",
+                        com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M,
+                    ))
+                val bitmap=android.graphics.Bitmap.createBitmap(640,640,android.graphics.Bitmap.Config.ARGB_8888).apply {
+                    setPixels(IntArray(640*640){i->if(qr[i%640,i/640])android.graphics.Color.BLACK else android.graphics.Color.WHITE},0,640,0,0,640,640)
                 }
                 image.setImageBitmap(bitmap);image.contentDescription=getString(R.string.diagnostic_offline_button)
                 status.text=getString(R.string.diagnostic_offline_help)+"\n\n"+report
