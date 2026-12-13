@@ -33,7 +33,9 @@ class ReleaseCatalogTest {
         val encoded = UpdateOfferCachePolicy.encode(build, 1_700_000_000_000L).toString()
         assertEquals(build, UpdateOfferCachePolicy.decode(encoded, code))
         assertNull(UpdateOfferCachePolicy.decode(encoded, code + 1))
-        assertNull(UpdateOfferCachePolicy.decode(encoded.replace("https://github.com", "https://evil.example"), code))
-        assertNull(UpdateOfferCachePolicy.decode(encoded.replace("a".repeat(64), "bad"), code))
+        val badUrl = JSONObject(encoded).put("apkUrl", "https://evil.example/releases/download/v1.6.0-rc/TunXBox-fixture-arm64-v8a.apk").toString()
+        assertNull(UpdateOfferCachePolicy.decode(badUrl, code))
+        val badHash = JSONObject(encoded).put("sha256", "bad").toString()
+        assertNull(UpdateOfferCachePolicy.decode(badHash, code))
     }
 }
