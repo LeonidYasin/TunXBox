@@ -524,6 +524,7 @@ object DiagnosticCliEngine {
                 jsonCmd(fullTokens, backend.configureAutoFailover(null, null, false, on, on), outputs)
             }
             "rerank" -> jsonCmd(fullTokens, backend.configureAutoFailover(null, null, false, null, true), outputs)
+            "best", "recommended" -> jsonCmd(fullTokens, backend.configureAutoFailover(true, null, true, true, true), outputs)
             "order" -> {
                 val ids = args.drop(1).mapNotNull { it.toLongOrNull() }
                 require(ids.isNotEmpty()) { "Usage: failover order <id1> <id2> ..." }

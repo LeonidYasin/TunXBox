@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **978**.
+Всего tracked файлов: **981**.
 
 | Раздел | Файлов |
 |---|---|
@@ -149,7 +149,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics` | 23 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/lan` | 7 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/profile` | 16 |
-| `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 42 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/tv` | 44 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/update` | 11 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/AppLanguage.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/utils/Commandline.kt` | 1 |
@@ -218,7 +218,7 @@
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 47 |
+| `app/src/test` | 48 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
 | `docs` | 52 |
@@ -891,12 +891,14 @@
 ## app/src/main/java/io/nekohasekai/sagernet/ui/tv
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ActionPresenter.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ActionPresenter.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/AiCapabilityProbe.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/AiCapabilityProbe.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ConnectionCardPresenter.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ConnectionCardPresenter.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/GroupAndFunctionPresenters.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/GroupAndFunctionPresenters.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/LanProxyCardPresenter.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/LanProxyCardPresenter.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/LanTransferConnection.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/LanTransferConnection.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/MainBrowseFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/MainBrowseFragment.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileCardPresenter.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileCardPresenter.kt)
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileCatalogPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileCatalogPolicy.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityBackgroundManager.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityBackgroundManager.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityStore.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityStore.kt)
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityTelemetry.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityTelemetry.kt)
@@ -1565,6 +1567,7 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidenceTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/diagnostics/TlsFailureEvidenceTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/lan/GatewayProfileTargetsTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/lan/GatewayProfileTargetsTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/lan/LanDiscoveryTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/lan/LanDiscoveryTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/ProfileCatalogAndAiPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/ProfileCatalogAndAiPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityMonitorPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/ProfileQualityMonitorPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/RemoteUiTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/RemoteUiTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TransferImportInputTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TransferImportInputTest.kt)

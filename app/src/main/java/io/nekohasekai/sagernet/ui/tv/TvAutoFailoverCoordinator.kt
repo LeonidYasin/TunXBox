@@ -17,17 +17,23 @@ object TvAutoFailoverCoordinator {
         if (current.isEmpty()) return emptyList()
         if (!forceSort && !TvAutoFailoverPreferences.smartRankingEnabled) return current
 
-        val checkedSet = current.toSet()
         val all = SagerDatabase.proxyDao.getAll()
         val byId = all.associateBy { it.id }
-        val checkedEntities = current.mapNotNull { byId[it] }
-        if (checkedEntities.isEmpty()) return emptyList()
+        val checkedEntities = current
+            .mapNotNull { byId[it] }
+            .filter { ProfileCatalogPolicy.isEligibleFailoverProfile(it.toFailoverCandidateInfo()) }
+        val cleanedIds = checkedEntities.map { it.id }
+        if (cleanedIds.isEmpty()) {
+            TvAutoFailoverPreferences.fallbackOrder = emptyList()
+            return emptyList()
+        }
 
         val sortedIds = ProfileQualityStore.sortEntities(checkedEntities, nowMs = nowMs).map { it.id }
         if (sortedIds != current) {
             TvAutoFailoverPreferences.fallbackOrder = sortedIds
         }
-        return sortedIds.filter { it in checkedSet }
+        val cleanedSet = cleanedIds.toSet()
+        return sortedIds.filter { it in cleanedSet }
     }
 
     fun selectBestTarget(

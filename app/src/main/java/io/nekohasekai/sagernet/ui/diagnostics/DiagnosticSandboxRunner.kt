@@ -56,7 +56,53 @@ import javax.net.ssl.SSLSocketFactory
  */
 object DiagnosticSandboxRunner {
 
-    fun execute(context: Context, args: JSONObject, probeLock: Any): JSONObject {
+    val sharedProbeLock = Any()
+
+    fun probeUrlsOverProfile(
+        entity: ProxyEntity,
+        urls: List<String>,
+        timeoutMs: Int = 5_000,
+        maxReadBytes: Int = 1024,
+        captureBodyPreview: Int = 512,
+        byeDpiOverride: String? = null,
+    ): List<JSONObject> = synchronized(sharedProbeLock) {
+        runBlocking(Dispatchers.IO) {
+            val socksPort = reserveLoopbackPort()
+            val instance = IsolatedHttpProbeInstance(entity, socksPort, byeDpiOverride)
+            try {
+                withTimeout(timeoutMs.toLong() * urls.size.coerceAtLeast(1) + 4_000L) {
+                    instance.init()
+                    instance.launch()
+                    if (instance.processes.processCount > 0) delay(350)
+                    val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort))
+                    urls.map { urlStr ->
+                        executeHttpProbe(
+                            urlStr = urlStr,
+                            proxy = proxy,
+                            timeoutMs = timeoutMs,
+                            maxReadBytes = maxReadBytes,
+                            captureBodyPreview = captureBodyPreview,
+                        ).put("via", "isolated_profile").put("profileId", entity.id)
+                    }
+                }
+            } catch (t: Throwable) {
+                urls.map { urlStr ->
+                    JSONObject()
+                        .put("action", "url_probe")
+                        .put("via", "isolated_profile")
+                        .put("profileId", entity.id)
+                        .put("url", urlStr)
+                        .put("ok", false)
+                        .put("category", SubscriptionFailureCategory.fromThrowable(t).code)
+                        .put("error", DiagnosticLogRedactor.redactLine("${t.javaClass.simpleName}: ${t.message.orEmpty()}"))
+                }
+            } finally {
+                runCatching { instance.close() }
+            }
+        }
+    }
+
+    fun execute(context: Context, args: JSONObject, probeLock: Any = sharedProbeLock): JSONObject {
         val action = DiagnosticSandboxPolicy.normalizeAction(args.optString("action", "runtime_env"))
         return when (action) {
             "runtime_env" -> runtimeEnv(context)

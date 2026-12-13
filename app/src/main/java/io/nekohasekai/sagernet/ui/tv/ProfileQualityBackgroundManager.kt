@@ -294,7 +294,9 @@ object ProfileQualityBackgroundManager {
         groupId: Long,
         forceSpeed: Boolean,
     ): List<TvQualityResult> {
-        val targets = SagerDatabase.proxyDao.getByGroup(groupId)
+        val targets = SagerDatabase.proxyDao.getByGroup(groupId).filter {
+            ProfileCatalogPolicy.isEligibleFailoverProfile(it.toFailoverCandidateInfo())
+        }
         if (targets.isEmpty()) return emptyList()
         val results = mutableListOf<TvQualityResult>()
         val speedEnabled = measureSpeedEnabled(context)

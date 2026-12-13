@@ -52,7 +52,7 @@ import org.json.JSONObject
  */
 object DiagnosticMcpController {
     private val lock = Any()
-    private val probeLock = Any()
+    private val probeLock = DiagnosticSandboxRunner.sharedProbeLock
     private var server: DiagnosticMcpServer? = null
     private var discovery: LanDiscoveryService? = null
     private var connection: SagerConnection? = null
@@ -756,8 +756,19 @@ object DiagnosticMcpController {
             enabled?.let { TvAutoFailoverPreferences.enabled = it }
             smartRanking?.let { TvAutoFailoverPreferences.smartRankingEnabled = it }
             if (useRecommendedOrder) {
-                val all = SagerDatabase.proxyDao.getAll()
-                val recommended = ProfileQualityStore.sortEntities(all).map { it.id }
+                val eligible = SagerDatabase.proxyDao.getAll().filter {
+                    io.nekohasekai.sagernet.ui.tv.ProfileCatalogPolicy.isEligibleFailoverProfile(
+                        io.nekohasekai.sagernet.ui.tv.FailoverCandidateInfo(
+                            id = it.id,
+                            name = it.displayName().orEmpty(),
+                            serverAddress = runCatching { it.requireBean().serverAddress }.getOrDefault(""),
+                            pingMs = it.ping,
+                            status = it.status,
+                            groupId = it.groupId,
+                        ),
+                    )
+                }
+                val recommended = ProfileQualityStore.sortEntities(eligible).map { it.id }
                 TvAutoFailoverPreferences.fallbackOrder = recommended
             } else if (profileIds != null) {
                 TvAutoFailoverPreferences.fallbackOrder = profileIds
