@@ -175,4 +175,47 @@ object AutoFailoverPresetPolicy {
                 .thenByDescending { TvProfileQualityScorer.score(statsById[it.id], it.pingMs, it.status, nowMs) },
         ).map { it.id }
     }
+
+    /**
+     * Picks profiles verified on real YouTube / ytimg CDN endpoints, ranking 4K+/1080p nodes
+     * ahead of throttled 240p nodes and overall speed/quality score.
+     */
+    fun pickYouTube4kIds(
+        candidates: List<FailoverCandidateInfo>,
+        videoReports: Map<Long, VideoQualityReport>,
+        statsById: Map<Long, ProfileQualityStats>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): List<Long> {
+        val eligible = candidates.filter { ProfileCatalogPolicy.isEligibleFailoverCandidate(it) }
+        if (eligible.isEmpty()) return emptyList()
+        val matching = eligible.filter { c -> videoReports[c.id]?.youtubeReachable == true }
+        if (matching.isEmpty()) return emptyList()
+        return matching.sortedWith(
+            compareByDescending<FailoverCandidateInfo> { videoReports[it.id]?.tierRank ?: 0 }
+                .thenByDescending { videoReports[it.id]?.cdnBytesPerSecond ?: 0L }
+                .thenByDescending { TvProfileQualityScorer.tier(statsById[it.id], it.status) }
+                .thenByDescending { TvProfileQualityScorer.score(statsById[it.id], it.pingMs, it.status, nowMs) },
+        ).map { it.id }
+    }
+}
+
+/**
+ * Pure-JVM policy keeping auto-failover backup lists synchronized when subscription groups update.
+ */
+object SubscriptionFailoverSyncPolicy {
+    fun syncOrderAfterGroupUpdate(
+        currentOrder: List<Long>,
+        failoverEnabled: Boolean,
+        updatedGroupId: Long,
+        selectedGroupId: Long,
+        updatedGroupEligibleIds: List<Long>,
+        allEligibleIds: Set<Long>,
+    ): List<Long> {
+        val cleaned = currentOrder.filter { it in allEligibleIds }.distinct()
+        val updatedSet = updatedGroupEligibleIds.toSet()
+        val groupTouchesOrder = cleaned.any { it in updatedSet } ||
+            (failoverEnabled && updatedGroupId == selectedGroupId)
+        if (!groupTouchesOrder) return cleaned
+        return (cleaned + updatedGroupEligibleIds.filter { it in allEligibleIds }).distinct()
+    }
 }

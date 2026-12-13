@@ -164,6 +164,9 @@ object Key {
     const val APP_MONITOR_ENABLED = "appMonitorEnabled"
     const val APP_MONITOR_AUTO_EXCLUDE_RU = "appMonitorAutoExcludeRu"
     const val RU_TELEMETRY_AUTO_EXCLUDED = "ruTelemetryAutoExcluded"
+
+    const val SETUP_WIZARD_COMPLETED = "setupWizardCompleted"
+    const val AUTO_BYEDPI_REPAIR = "autoByeDpiRepair"
 }
 
 object TunImplementation {

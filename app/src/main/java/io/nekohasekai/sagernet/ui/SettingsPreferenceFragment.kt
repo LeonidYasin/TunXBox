@@ -73,7 +73,13 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             order = -99
             setIcon(R.drawable.baseline_construction_24)
             setTitle(R.string.setup_wizard_pref_title)
-            setSummary(R.string.setup_wizard_pref_summary)
+            setSummary(
+                if (DataStore.setupWizardCompleted) {
+                    R.string.setup_wizard_pref_summary
+                } else {
+                    R.string.setup_wizard_nudge_badge
+                },
+            )
             setOnPreferenceClickListener {
                 SetupWizardUi.openMainWizardDialog(requireActivity()) { reloadFromWizard() }
                 true

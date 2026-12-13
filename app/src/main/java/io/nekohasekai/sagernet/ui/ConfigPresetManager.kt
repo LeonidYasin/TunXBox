@@ -127,6 +127,7 @@ object ConfigPresetManager {
         if (DataStore.serviceState.started) {
             SagerNet.reloadService()
         }
+        DataStore.setupWizardCompleted = true
 
         return ApplyOutcome(
             failoverCount = failoverCount,

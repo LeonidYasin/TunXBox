@@ -134,4 +134,57 @@ class ProfileCatalogAndAiPolicyTest {
         assertFalse(184L in aiIds)
         assertFalse(119L in aiIds)
     }
+
+    @Test
+    fun videoStreamingPolicyAndYouTube4kRankingDistinguishes4kFrom240p() {
+        val now = 1_750_000_000_000L
+        assertEquals("4K+", VideoStreamingPolicy.tierLabel(true, 2_000_000L))
+        assertEquals("1080p", VideoStreamingPolicy.tierLabel(true, 700_000L))
+        assertEquals("720p", VideoStreamingPolicy.tierLabel(true, 200_000L))
+        assertEquals("240p", VideoStreamingPolicy.tierLabel(true, 45_000L))
+        assertEquals("blocked", VideoStreamingPolicy.tierLabel(false, 2_000_000L))
+
+        val candidates = listOf(
+            FailoverCandidateInfo(184L, "🇨🇾❗️Осталось трафика: 48.69 GiB", status = 1),
+            FailoverCandidateInfo(116L, "🇯🇵 Япония (throttled 240p)", pingMs = 55, status = 1),
+            FailoverCandidateInfo(171L, "🇵🇱 4K Fast", pingMs = 115, status = 1),
+            FailoverCandidateInfo(68L, "🇪🇬 1080p", pingMs = 120, status = 1),
+            FailoverCandidateInfo(99L, "🇩🇪 Blocked YT", pingMs = 40, status = 1),
+        )
+        val ytReports = mapOf(
+            184L to VideoQualityReport(184L, youtubeReachable = true, cdnBytesPerSecond = 5_000_000L, checkedAtMs = now),
+            116L to VideoQualityReport(116L, youtubeReachable = true, cdnBytesPerSecond = 40_000L, checkedAtMs = now),
+            171L to VideoQualityReport(171L, youtubeReachable = true, cdnBytesPerSecond = 2_400_000L, checkedAtMs = now),
+            68L to VideoQualityReport(68L, youtubeReachable = true, cdnBytesPerSecond = 900_000L, checkedAtMs = now),
+            99L to VideoQualityReport(99L, youtubeReachable = false, cdnBytesPerSecond = 0L, checkedAtMs = now),
+        )
+
+        val picked = AutoFailoverPresetPolicy.pickYouTube4kIds(candidates, ytReports, emptyMap(), nowMs = now)
+        assertEquals(listOf(171L, 68L, 116L), picked)
+        assertFalse(184L in picked)
+        assertFalse(99L in picked)
+    }
+
+    @Test
+    fun subscriptionFailoverSyncMergesNewNodesAndPrunesDeletedOrBanners() {
+        val synced = SubscriptionFailoverSyncPolicy.syncOrderAfterGroupUpdate(
+            currentOrder = listOf(10L, 999L, 125L), // 999 deleted, 125 banner
+            failoverEnabled = true,
+            updatedGroupId = 2L,
+            selectedGroupId = 2L,
+            updatedGroupEligibleIds = listOf(10L, 11L, 12L),
+            allEligibleIds = setOf(10L, 11L, 12L, 30L),
+        )
+        assertEquals(listOf(10L, 11L, 12L), synced)
+
+        val untouchedOtherGroup = SubscriptionFailoverSyncPolicy.syncOrderAfterGroupUpdate(
+            currentOrder = listOf(30L, 999L),
+            failoverEnabled = false,
+            updatedGroupId = 5L,
+            selectedGroupId = 2L,
+            updatedGroupEligibleIds = listOf(50L, 51L),
+            allEligibleIds = setOf(30L, 50L, 51L),
+        )
+        assertEquals(listOf(30L), untouchedOtherGroup)
+    }
 }

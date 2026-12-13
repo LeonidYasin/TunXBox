@@ -19,10 +19,10 @@ import java.net.Inet4Address
 /** Fixed action bar, independently scrollable report, safe-close initial focus. */
 class DiagnosticDialog: DialogFragment() {
     companion object {
-        fun open(manager: FragmentManager,report: String,repeat: Boolean=false,extended: Boolean=false,offlineReport: String?=null) {
+        fun open(manager: FragmentManager,report: String,repeat: Boolean=false,extended: Boolean=false,offlineReport: String?=null,probeTargets: Boolean=false) {
             if(manager.isStateSaved||manager.findFragmentByTag("connection_report")!=null)return
             require(report.toByteArray().size<=32*1024)
-            DiagnosticDialog().apply {arguments=Bundle().apply {putString("report",report);putBoolean("repeat",repeat);putBoolean("extended",extended);putString("offline",offlineReport)}}.show(manager,"connection_report")
+            DiagnosticDialog().apply {arguments=Bundle().apply {putString("report",report);putBoolean("repeat",repeat);putBoolean("extended",extended);putBoolean("probeTargets",probeTargets);putString("offline",offlineReport)}}.show(manager,"connection_report")
         }
     }
     override fun onCreateDialog(savedInstanceState: Bundle?): android.app.Dialog {
@@ -36,6 +36,10 @@ class DiagnosticDialog: DialogFragment() {
             if(arguments?.getBoolean("extended")==true)addView(Button(context).apply {
                 id=R.id.diagnostic_extended_button;setText(R.string.diagnostic_extended)
                 setOnClickListener {parentFragmentManager.setFragmentResult("diagnostic_extended",Bundle());dismiss()}
+            })
+            if(arguments?.getBoolean("probeTargets")==true)addView(Button(context).apply {
+                setText(R.string.diagnostic_probe_targets_btn)
+                setOnClickListener {parentFragmentManager.setFragmentResult("diagnostic_probe_targets",Bundle());dismiss()}
             })
         }
         builder.setTitle(R.string.diagnostic_title).setView(body)

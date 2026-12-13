@@ -160,6 +160,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var appMonitorEnabled by configurationStore.boolean(Key.APP_MONITOR_ENABLED) { true }
     var appMonitorAutoExcludeRu by configurationStore.boolean(Key.APP_MONITOR_AUTO_EXCLUDE_RU) { true }
     var ruTelemetryAutoExcluded by configurationStore.string(Key.RU_TELEMETRY_AUTO_EXCLUDED)
+    var setupWizardCompleted by configurationStore.boolean(Key.SETUP_WIZARD_COMPLETED) { false }
+    var autoByeDpiRepair by configurationStore.boolean(Key.AUTO_BYEDPI_REPAIR) { true }
     var showDirectSpeed by configurationStore.boolean(Key.SHOW_DIRECT_SPEED) { true }
 
     val persistAcrossReboot by configurationStore.boolean(Key.PERSIST_ACROSS_REBOOT) { false }

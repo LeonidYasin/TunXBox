@@ -646,6 +646,10 @@ class BaseService {
             val order = io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPreferences.fallbackOrder
             if (order.isEmpty()) return null
             data.failoverTried += failedId
+            io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.scheduleSelfRepairForFailedProfile(
+                this as Context,
+                failedId,
+            )
             val choice = io.nekohasekai.sagernet.ui.tv.TvAutoFailoverCoordinator.selectBestTarget(failedId, data.failoverTried)
             if (choice == null) {
                 if (!data.failoverExhaustedRecorded) {
