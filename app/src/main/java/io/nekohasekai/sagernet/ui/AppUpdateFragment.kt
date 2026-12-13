@@ -22,6 +22,7 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
     private var ready: File?=null
     private var pendingInstall=false
     private var progressEpoch=0L
+    private var restoreEpoch=0L
     private lateinit var updater: GitHubUpdater
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
@@ -54,11 +55,47 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
         details=view.findViewById(R.id.update_details)
         details.setOnClickListener {showDetails()}
         view.findViewById<RadioGroup>(R.id.update_channels).check(if(arguments?.getBoolean("test")==true) R.id.update_test else R.id.update_stable)
-        view.findViewById<RadioGroup>(R.id.update_channels).setOnCheckedChangeListener { _,_ -> offer=null;ready=null;pendingInstall=false;status.setText(R.string.update_idle);render() }
-        status.setText(R.string.update_idle)
+        view.findViewById<RadioGroup>(R.id.update_channels).setOnCheckedChangeListener { _,_ ->
+            restoreEpoch++;offer=null;ready=null;pendingInstall=false;restoreCachedState()
+        }
         check.setOnClickListener { checkLatest() };download.setOnClickListener { downloadApk() }
-        pause.setOnClickListener { progressEpoch++;job?.cancel();busy=false;showPaused();render() }
-        install.setOnClickListener { installReady() };render()
+        pause.setOnClickListener {
+            progressEpoch++;job?.cancel();busy=false
+            showPaused();render()
+        }
+        install.setOnClickListener { installReady() }
+        restoreCachedState()
+    }
+    private fun currentChannel(): UpdateChannel = if(test.isChecked) UpdateChannel.TEST else UpdateChannel.STABLE
+    private fun restoreCachedState() {
+        if(view==null||busy)return
+        val channel=currentChannel()
+        if(!updater.hasCachedMetadata(channel)) {
+            offer=null;ready=null;status.setText(R.string.update_idle);render();return
+        }
+        val expectedChannel=channel
+        val epoch=++restoreEpoch
+        offer=null;ready=null;status.setText(R.string.update_idle);render()
+        scope.launch {
+            val cached=withContext(Dispatchers.IO) { updater.loadCachedState(expectedChannel) }
+            if(!isAdded||view==null||busy||restoreEpoch!=epoch||currentChannel()!=expectedChannel) return@launch
+            if(cached==null||cached.alreadyInstalled) {
+                offer=null;ready=null;status.setText(R.string.update_idle);render();return@launch
+            }
+            applyCachedState(cached)
+        }
+    }
+    private fun applyCachedState(cached: CachedUpdateState) {
+        offer=cached.build
+        ready=cached.readyFile
+        if(cached.readyFile!=null) {
+            status.text=getString(R.string.update_cached_ready,BuildConfig.VERSION_NAME,cached.build.version,cached.build.versionCode,cached.build.offer.apk.name,cached.build.offer.apk.size,cached.readyFile.absolutePath)
+        } else if(cached.savedBytes>0L) {
+            status.text=getString(R.string.update_cached_partial,BuildConfig.VERSION_NAME,cached.build.version,cached.build.versionCode,cached.build.offer.apk.name,cached.savedBytes,cached.build.offer.apk.size)
+        } else {
+            status.text=getString(R.string.update_offer,BuildConfig.VERSION_NAME,cached.build.version,cached.build.versionCode,cached.build.offer.apk.name,cached.build.offer.apk.size,cached.build.commit)
+        }
+        render()
     }
     private fun render() {
         if(view==null)return
@@ -107,31 +144,62 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
         }
     }
     private fun checkLatest() {
-        offer=null;ready=null;pendingInstall=false;status.setText(R.string.update_checking);progress.isIndeterminate=true
-        val channel=if(test.isChecked) UpdateChannel.TEST else UpdateChannel.STABLE
+        restoreEpoch++;ready=null;pendingInstall=false;status.setText(R.string.update_checking);progress.isIndeterminate=true
+        val channel=currentChannel()
         work {
-            val build=withContext(Dispatchers.IO) { updater.check(channel) }
-            offer=build
-            status.text=getString(R.string.update_offer,BuildConfig.VERSION_NAME,build.version,build.versionCode,build.offer.apk.name,build.offer.apk.size,build.commit)
-            val saved=updater.savedBytes(build)
-            if(saved>0)status.append("\n\n"+getString(R.string.update_saved_bytes,saved,build.offer.apk.size))
-            if(build.versionCode==BuildConfig.VERSION_CODE.toLong()) status.append("\n\n"+getString(R.string.update_same_version))
+            try {
+                val build=withContext(Dispatchers.IO) { updater.check(channel) }
+                offer=build
+                val existingReady=withContext(Dispatchers.IO) { updater.cachedReadyFileOrNull(build) }
+                if(existingReady!=null) {
+                    ready=existingReady
+                    status.text=getString(R.string.update_cached_ready,BuildConfig.VERSION_NAME,build.version,build.versionCode,build.offer.apk.name,build.offer.apk.size,existingReady.absolutePath)
+                } else {
+                    status.text=getString(R.string.update_offer,BuildConfig.VERSION_NAME,build.version,build.versionCode,build.offer.apk.name,build.offer.apk.size,build.commit)
+                    val saved=withContext(Dispatchers.IO) { updater.savedBytes(build) }
+                    if(saved>0)status.append("\n\n"+getString(R.string.update_saved_bytes,saved,build.offer.apk.size))
+                }
+                if(build.versionCode==BuildConfig.VERSION_CODE.toLong()) status.append("\n\n"+getString(R.string.update_same_version))
+            } catch(cancelled: CancellationException) {
+                throw cancelled
+            } catch(error: Exception) {
+                val cached=withContext(Dispatchers.IO) { updater.loadCachedState(channel) }
+                if(cached!=null&&!cached.alreadyInstalled) {
+                    offer=cached.build;ready=cached.readyFile
+                    if(cached.readyFile!=null) {
+                        status.text=getString(R.string.update_check_failed_cached_ready,error.message?:error.javaClass.simpleName,cached.build.version,cached.build.versionCode)
+                        return@work
+                    }
+                }
+                throw error
+            }
         }
     }
     private fun downloadApk() {
         val build=offer?:return;pendingInstall=false;progress.isIndeterminate=false;progress.max=1000
         val epoch=++progressEpoch
         work {
-            val result=withContext(Dispatchers.IO) { updater.download(build) { p ->
-                scope.launch {
-                    if(view!=null&&busy&&progressEpoch==epoch) {
-                        progress.progress=(p.bytes*1000/p.total).toInt()
-                        status.text=DownloadFeedback.text(requireContext(),p)
+            try {
+                val result=withContext(Dispatchers.IO) { updater.download(build) { p ->
+                    scope.launch {
+                        if(view!=null&&busy&&progressEpoch==epoch) {
+                            progress.progress=(p.bytes*1000/p.total).toInt()
+                            status.text=DownloadFeedback.text(requireContext(),p)
+                        }
                     }
+                } }
+                progressEpoch++;ready=result.file
+                status.text=getString(R.string.update_ready,result.file.absolutePath,result.signatures.installed.joinToString(),result.signatures.downloaded.joinToString())
+            } catch(cancelled: CancellationException) {
+                throw cancelled
+            } catch(error: Exception) {
+                val saved=withContext(Dispatchers.IO) { updater.savedBytes(build) }
+                if(saved>0L&&isAdded&&view!=null) {
+                    status.text=getString(R.string.update_download_failed_resumable,error.message?:error.javaClass.simpleName,saved,build.offer.apk.size)
+                } else {
+                    throw error
                 }
-            } }
-            progressEpoch++;ready=result.file
-            status.text=getString(R.string.update_ready,result.file.absolutePath,result.signatures.installed.joinToString(),result.signatures.downloaded.joinToString())
+            }
         }
     }
     private fun installReady() {
@@ -152,6 +220,7 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
     override fun onResume() {
         super.onResume()
         if(pendingInstall&&view!=null&&!busy&&updater.canInstall()) {pendingInstall=false;installReady()}
+        else if(view!=null&&!busy&&offer==null) {restoreCachedState()}
     }
     override fun onStop() {
         if(busy) {progressEpoch++;job?.cancel();busy=false;if(view!=null) {showPaused();render()} }

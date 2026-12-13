@@ -28,6 +28,10 @@
     <string name="update_open_app">Open TunXBox</string>
     <string name="update_status_title">Update status and details</string>
     <string name="update_details_action">Show full details</string>
+    <string name="update_cached_ready">Downloaded APK already verified (works offline). Press Install.\nInstalled: %1$s\nReady: %2$s / code %3$d\nAPK: %4$s (%5$d bytes)\nFile: %6$s</string>
+    <string name="update_cached_partial">Saved cached download found. No GitHub re-check needed.\nInstalled: %1$s\nTarget: %2$s / code %3$d\nAPK: %4$s\nSaved: %5$d / %6$d bytes — press Download / resume.</string>
+    <string name="update_check_failed_cached_ready">GitHub check failed (%1$s), but a previously verified APK is ready for offline installation:\n%2$s (code %3$d) — press Install.</string>
+    <string name="update_download_failed_resumable">Download interrupted: %1$s\nSaved %2$d / %3$d bytes. Press Download / resume to continue.</string>
     <string name="tv_update_ready_title">Update to %1$s</string>
     <string name="tv_update_ready_subtitle">Downloaded (%1$s) · OK to install</string>
     <string name="tv_update_downloading_title">Downloading %1$s</string>

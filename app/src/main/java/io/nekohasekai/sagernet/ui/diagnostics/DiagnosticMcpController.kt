@@ -1058,16 +1058,50 @@ object DiagnosticMcpController {
             if (shouldReload) {
                 SagerNet.reloadService()
             }
-            val excludedApps = io.nekohasekai.sagernet.bg.RuProtectionPolicy.parsePackageList(DataStore.individual).sorted()
+            io.nekohasekai.sagernet.utils.PackageCache.awaitLoadSync()
+            val installedKeys = io.nekohasekai.sagernet.utils.PackageCache.installedPackages.keys
+            val individualSet = io.nekohasekai.sagernet.bg.RuProtectionPolicy.parsePackageList(DataStore.individual)
+            val activeRu = if (DataStore.ruProtection) {
+                io.nekohasekai.sagernet.bg.RuProtectionManager.activeExclusions(installedKeys, ctx)
+            } else {
+                emptySet()
+            }
+            val proxyAppsMode = when {
+                !DataStore.proxyApps -> "all"
+                DataStore.bypass -> "bypass"
+                else -> "allowlist"
+            }
+            val excludedApps = installedKeys
+                .asSequence()
+                .filter { pkg ->
+                    pkg != io.nekohasekai.sagernet.BuildConfig.APPLICATION_ID &&
+                        io.nekohasekai.sagernet.bg.RuProtectionPolicy.isAppExcludedFromVpn(
+                            packageName = pkg,
+                            proxyApps = DataStore.proxyApps,
+                            bypassMode = DataStore.bypass,
+                            individual = individualSet,
+                            ruProtectionEnabled = DataStore.ruProtection,
+                            activeRuExclusions = activeRu,
+                        )
+                }
+                .sorted()
+                .toList()
             val promotedApps = io.nekohasekai.sagernet.bg.RuProtectionManager.telemetryPromotedPackages().sorted()
             return JSONObject()
                 .put("ruProtection", DataStore.ruProtection)
                 .put("monitorEnabled", DataStore.appMonitorEnabled)
                 .put("autoExcludeRu", DataStore.appMonitorAutoExcludeRu)
+                .put("proxyAppsMode", proxyAppsMode)
                 .put("globalExitProxyEnabled", DataStore.globalExitProxyEnabled)
                 .put("globalExitProxyId", DataStore.globalExitProxy)
                 .put("excludedCount", excludedApps.size)
                 .put("excludedApps", JSONArray(excludedApps))
+                .apply {
+                    if (proxyAppsMode == "allowlist") {
+                        put("allowlistedCount", individualSet.size)
+                        put("allowlistedApps", JSONArray(individualSet.sorted()))
+                    }
+                }
                 .put("telemetryPromotedApps", JSONArray(promotedApps))
                 .put("reloaded", shouldReload)
         }

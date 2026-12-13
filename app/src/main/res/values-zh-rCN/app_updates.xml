@@ -29,6 +29,10 @@
     <string name="update_open_app">打开 TunXBox</string>
     <string name="update_status_title">更新状态与详情</string>
     <string name="update_details_action">显示完整详情</string>
+    <string name="update_cached_ready">已找到本地校验通过的 APK（支持离线安装），请直接点击“安装”。\n当前已安装：%1$s\n待安装：%2$s / 版本号 %3$d\nAPK：%4$s（%5$d 字节）\n文件：%6$s</string>
+    <string name="update_cached_partial">已找到未完成的本地下载缓存，无需重新检查 GitHub。\n当前已安装：%1$s\n目标：%2$s / 版本号 %3$d\nAPK：%4$s\n已保存：%5$d / %6$d 字节 — 点击“下载 / 续传”。</string>
+    <string name="update_check_failed_cached_ready">GitHub 检查失败（%1$s），但本地已有校验通过的 APK 可直接离线安装：\n%2$s（版本号 %3$d）— 请点击“安装”。</string>
+    <string name="update_download_failed_resumable">下载中断：%1$s\n已保存 %2$d / %3$d 字节，点击“下载 / 续传”即可继续。</string>
     <string name="tv_update_ready_title">可更新至 %1$s</string>
     <string name="tv_update_ready_subtitle">已下载（%1$s）· 按确定安装</string>
     <string name="tv_update_downloading_title">正在下载 %1$s</string>

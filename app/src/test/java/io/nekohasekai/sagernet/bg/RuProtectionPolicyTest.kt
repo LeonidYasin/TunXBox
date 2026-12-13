@@ -230,4 +230,46 @@ class RuProtectionPolicyTest {
         assertTrue(recheckVk.manualInclude.isEmpty())
         assertEquals(setOf("ru.sberbankmobile", "com.vkontakte.android"), recheckVk.autoExcluded)
     }
+
+    @Test
+    fun `isAppExcludedFromVpn handles allowlist, bypass, and all-apps modes accurately`() {
+        val allowlist = setOf("com.agy", "org.telegram.messenger")
+        assertTrue(
+            RuProtectionPolicy.isAppExcludedFromVpn(
+                packageName = "ru.sberbankmobile",
+                proxyApps = true,
+                bypassMode = false,
+                individual = allowlist,
+                ruProtectionEnabled = true,
+            ),
+        )
+        assertFalse(
+            RuProtectionPolicy.isAppExcludedFromVpn(
+                packageName = "org.telegram.messenger",
+                proxyApps = true,
+                bypassMode = false,
+                individual = allowlist,
+                ruProtectionEnabled = true,
+            ),
+        )
+        assertTrue(
+            RuProtectionPolicy.isAppExcludedFromVpn(
+                packageName = "ru.sberbankmobile",
+                proxyApps = false,
+                bypassMode = false,
+                individual = allowlist,
+                ruProtectionEnabled = true,
+                activeRuExclusions = setOf("ru.sberbankmobile"),
+            ),
+        )
+        assertTrue(
+            RuProtectionPolicy.isAppExcludedFromVpn(
+                packageName = "ru.ozon.app.android",
+                proxyApps = true,
+                bypassMode = true,
+                individual = setOf("ru.ozon.app.android"),
+                ruProtectionEnabled = true,
+            ),
+        )
+    }
 }

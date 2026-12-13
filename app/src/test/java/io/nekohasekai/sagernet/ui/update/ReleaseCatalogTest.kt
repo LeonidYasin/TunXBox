@@ -28,4 +28,12 @@ class ReleaseCatalogTest {
     @Test fun refusesUnsupportedCpuAndPackage() { assertTrue(runCatching { read(abis=listOf("riscv64")) }.isFailure);assertTrue(runCatching { read(manifest().put("applicationId","moe.nb4a")) }.isFailure) }
     @Test fun missingOrDifferentSignaturesNeverAuthorizeInstall() { assertNotNull(SignatureReport(emptySet(),setOf("a")).failure);assertNotNull(SignatureReport(setOf("a")).failure);assertNotNull(SignatureReport(setOf("a"),setOf("b")).failure);assertNull(SignatureReport(setOf("a"),setOf("a")).failure) }
     @Test fun installerUsesContentReadGrantClipDataWithoutNewTask() { val uri=Uri.parse("content://com.tunxbox.app.update-files/verified-updates/test.apk");for(action in listOf(Intent.ACTION_INSTALL_PACKAGE,Intent.ACTION_VIEW)) { val intent=ApkInstallIntents.create(uri,action);assertEquals(uri,intent.data);assertEquals(uri,intent.clipData!!.getItemAt(0).uri);assertEquals("application/vnd.android.package-archive",intent.type);assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0);assertEquals(0,intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) };assertTrue(runCatching { ApkInstallIntents.create(Uri.parse("file:///tmp/test.apk"),Intent.ACTION_VIEW) }.isFailure) }
+    @Test fun cachedOfferMetadataRoundTripsAndRejectsUntrustedOrDowngrade() {
+        val build = read()
+        val encoded = UpdateOfferCachePolicy.encode(build, 1_700_000_000_000L).toString()
+        assertEquals(build, UpdateOfferCachePolicy.decode(encoded, code))
+        assertNull(UpdateOfferCachePolicy.decode(encoded, code + 1))
+        assertNull(UpdateOfferCachePolicy.decode(encoded.replace("https://github.com", "https://evil.example"), code))
+        assertNull(UpdateOfferCachePolicy.decode(encoded.replace("a".repeat(64), "bad"), code))
+    }
 }

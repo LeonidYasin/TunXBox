@@ -235,4 +235,22 @@ object RuProtectionPolicy {
             )
         }
     }
+
+    /**
+     * Evaluates whether [packageName] bypasses the Android VPN interface at runtime,
+     * handling allowlist (`bypassMode = false`), blocklist (`bypassMode = true`),
+     * and dynamic RU Protection (`!proxyApps && ruProtectionEnabled`).
+     */
+    fun isAppExcludedFromVpn(
+        packageName: String,
+        proxyApps: Boolean,
+        bypassMode: Boolean,
+        individual: Set<String>,
+        ruProtectionEnabled: Boolean,
+        activeRuExclusions: Set<String> = emptySet(),
+    ): Boolean = when {
+        !proxyApps -> ruProtectionEnabled && packageName in activeRuExclusions
+        bypassMode -> packageName in individual || (ruProtectionEnabled && packageName in activeRuExclusions)
+        else -> packageName !in individual
+    }
 }

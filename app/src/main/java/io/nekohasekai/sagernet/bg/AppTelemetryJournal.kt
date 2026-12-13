@@ -311,8 +311,15 @@ object AppTelemetryJournal {
         val promotedSet = RuProtectionManager.telemetryPromotedPackages()
         val manualIncludeSet = RuProtectionPolicy.parsePackageList(DataStore.ruProtectionManualInclude)
         val excludedSet = RuProtectionPolicy.parsePackageList(DataStore.individual)
-        val bypassOn = DataStore.proxyApps && DataStore.bypass
+        val proxyApps = DataStore.proxyApps
+        val bypass = DataStore.bypass
+        val ruProtectionOn = DataStore.ruProtection
         val installedKeys = PackageCache.installedPackages.keys
+        val activeRuExclusions = if (ruProtectionOn) {
+            RuProtectionManager.activeExclusions(installedKeys, context)
+        } else {
+            emptySet()
+        }
 
         val root = synchronized(lock) { loadRawLocked(context) }
         val appsObj = root.optJSONObject("apps") ?: JSONObject()
@@ -343,7 +350,14 @@ object AppTelemetryJournal {
                     recentHosts = hosts,
                     autoPromotedRu = pkg in promotedSet,
                     protectedGlobal = AppTelemetryPolicy.isProtectedGlobalPackage(pkg, BuildConfig.APPLICATION_ID),
-                    currentlyExcluded = bypassOn && pkg in excludedSet,
+                    currentlyExcluded = RuProtectionPolicy.isAppExcludedFromVpn(
+                        packageName = pkg,
+                        proxyApps = proxyApps,
+                        bypassMode = bypass,
+                        individual = excludedSet,
+                        ruProtectionEnabled = ruProtectionOn,
+                        activeRuExclusions = activeRuExclusions,
+                    ),
                 )
             )
         }
@@ -389,8 +403,15 @@ object AppTelemetryJournal {
                     packageName = pkg,
                     appLabel = summary?.appLabel ?: resolveAppLabel(pkg),
                     source = source,
-                    excluded = bypassOn && pkg in excludedSet,
-                    manualInclude = pkg in manualIncludeSet,
+                    excluded = RuProtectionPolicy.isAppExcludedFromVpn(
+                        packageName = pkg,
+                        proxyApps = proxyApps,
+                        bypassMode = bypass,
+                        individual = excludedSet,
+                        ruProtectionEnabled = ruProtectionOn,
+                        activeRuExclusions = activeRuExclusions,
+                    ),
+                    manualInclude = pkg in manualIncludeSet || (!bypass && proxyApps && pkg in excludedSet),
                     totalConnections = summary?.totalConnections ?: 0,
                     recentHosts = summary?.recentHosts ?: emptyList(),
                 )

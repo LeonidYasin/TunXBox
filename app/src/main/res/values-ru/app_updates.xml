@@ -28,6 +28,10 @@
     <string name="update_open_app">Открыть TunXBox</string>
     <string name="update_status_title">Статус и сведения об обновлении</string>
     <string name="update_details_action">Показать сведения целиком</string>
+    <string name="update_cached_ready">Найден уже скачанный и проверенный APK (установка работает без интернета). Нажмите «Установить».\nУстановлена: %1$s\nГотова: %2$s / code %3$d\nAPK: %4$s (%5$d байт)\nФайл: %6$s</string>
+    <string name="update_cached_partial">Найдена ранее начатая загрузка (повторно проверять GitHub не нужно).\nУстановлена: %1$s\nЦель: %2$s / code %3$d\nAPK: %4$s\nСохранено: %5$d / %6$d байт — нажмите «Скачать / продолжить».</string>
+    <string name="update_check_failed_cached_ready">Не удалось проверить GitHub (%1$s), но ранее проверенный APK уже готов к установке офлайн:\n%2$s (code %3$d) — нажмите «Установить».</string>
+    <string name="update_download_failed_resumable">Загрузка прервана: %1$s\nСохранено %2$d / %3$d байт. Нажмите «Скачать / продолжить».</string>
     <string name="tv_update_ready_title">Обновить до %1$s</string>
     <string name="tv_update_ready_subtitle">Скачано (%1$s) · ОК — установить</string>
     <string name="tv_update_downloading_title">Загрузка %1$s</string>

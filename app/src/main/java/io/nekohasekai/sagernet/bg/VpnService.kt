@@ -153,7 +153,7 @@ class VpnService : BaseVpnService(),
                 it.packageName
             }
         }
-        val ruExclusions = if (DataStore.ruProtection && bypass) {
+        val ruExclusions = if (DataStore.ruProtection && (!proxyApps || bypass)) {
             RuProtectionManager.activeExclusions(allInstalledApps.toSet(), this)
         } else {
             emptySet()
@@ -177,6 +177,7 @@ class VpnService : BaseVpnService(),
                 individual.addAll(allInstalledApps)
                 bypass = false
             } else {
+                bypass = true
                 individual.addAll(ruExclusions)
             }
 

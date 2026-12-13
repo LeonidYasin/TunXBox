@@ -125,17 +125,31 @@ object RuProtectionManager {
         val promoted = telemetryPromotedPackages().toMutableSet()
         val individual = RuProtectionPolicy.parsePackageList(DataStore.individual).toMutableSet()
         val autoExcluded = RuProtectionPolicy.parsePackageList(DataStore.ruProtectionAutoExcluded).toMutableSet()
+        val allowlistMode = DataStore.proxyApps && !DataStore.bypass
 
-        DataStore.bypass = true
-        if (excluded) {
-            manualInclude.remove(packageName)
-            individual.add(packageName)
-            DataStore.proxyApps = true
+        if (allowlistMode) {
+            // Preserve user's allowlist (`bypass = false`): excluded apps are omitted from `individual`.
+            if (excluded) {
+                manualInclude.remove(packageName)
+                individual.remove(packageName)
+                autoExcluded.remove(packageName)
+            } else {
+                manualInclude.add(packageName)
+                promoted.remove(packageName)
+                individual.add(packageName)
+            }
         } else {
-            manualInclude.add(packageName)
-            promoted.remove(packageName)
-            individual.remove(packageName)
-            autoExcluded.remove(packageName)
+            DataStore.bypass = true
+            if (excluded) {
+                manualInclude.remove(packageName)
+                individual.add(packageName)
+                DataStore.proxyApps = true
+            } else {
+                manualInclude.add(packageName)
+                promoted.remove(packageName)
+                individual.remove(packageName)
+                autoExcluded.remove(packageName)
+            }
         }
 
         DataStore.ruProtectionManualInclude = RuProtectionPolicy.serializePackageList(manualInclude)
@@ -193,12 +207,22 @@ object RuProtectionManager {
         DataStore.ruProtectionAutoProxyApps = false
     }
 
-    fun activeExcludedCount(): Int {
+    fun activeExcludedCount(context: Context = app): Int {
+        if (!DataStore.ruProtection) return 0
+        if (DataStore.proxyApps && !DataStore.bypass) {
+            if (!PackageCache.registerd.get()) {
+                return RuProtectionPolicy.parsePackageList(DataStore.ruProtectionAutoExcluded).size
+            }
+            val allowlist = RuProtectionPolicy.parsePackageList(DataStore.individual)
+            val catalog = catalogPackages(context)
+            return catalog.count { it in PackageCache.installedPackages.keys && it != BuildConfig.APPLICATION_ID && it !in allowlist }
+        }
         return RuProtectionPolicy.parsePackageList(DataStore.ruProtectionAutoExcluded).size
     }
 
     fun activeExclusions(installedPackages: Set<String>, context: Context = app): Set<String> {
-        if (!DataStore.ruProtection || !DataStore.bypass) return emptySet()
+        if (!DataStore.ruProtection) return emptySet()
+        if (DataStore.proxyApps && !DataStore.bypass) return emptySet()
         val catalog = catalogPackages(context)
         val manualInclude = RuProtectionPolicy.parsePackageList(DataStore.ruProtectionManualInclude)
         return catalog
