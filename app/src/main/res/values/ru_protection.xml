@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ru_protection_title">RU Protection &amp; Direct</string>
+    <string name="ru_protection_summary">Direct RU IPs &amp; domains, local DNS, anti-leak shields (STUN/DoH/IPv6/port 2080), and automatic exclusion of strict RU apps</string>
+    <string name="ru_protection_menu_item">RU Protection</string>
+    <string name="ru_protection_tv_tile_title">RU Protection</string>
+    <string name="ru_protection_tv_status_on">On · direct RU IP + anti-leak (%1$d apps)</string>
+    <string name="ru_protection_tv_status_off">Off · press OK to enable</string>
+    <string name="ru_protection_enabled_toast">RU Protection enabled (excluded apps: %1$d)</string>
+    <string name="ru_protection_disabled_toast">RU Protection disabled</string>
+    <string name="ru_protection_exclude_apps_action">Exclude RU apps</string>
+    <string name="ru_protection_apps_excluded_snack">Excluded %1$d Russian apps</string>
+
+    <string name="global_exit_vps_title">Global Exit VPS (Static IP)</string>
+    <string name="global_exit_vps_summary">Route all tunnel traffic through your fixed VPS after any selected profile so your external IP stays constant</string>
+    <string name="global_exit_vps_select_title">Exit VPS profile</string>
+    <string name="global_exit_vps_off">Off (use selected profile IP directly)</string>
+    <string name="global_exit_vps_not_selected">Enabled, no VPS profile selected</string>
+    <string name="global_exit_vps_missing">Selected Global Exit VPS profile no longer exists</string>
+    <string name="global_exit_vps_active_fmt">On · %1$s (%2$s)</string>
+    <string name="global_exit_vps_set_action">Set as Global Exit VPS (Static IP)</string>
+    <string name="global_exit_vps_unset_action">Remove from Global Exit VPS</string>
+    <string name="global_exit_vps_disable_item">Disable Global Exit VPS</string>
+    <string name="global_exit_vps_no_profiles">No profiles available. Add your VPS profile first.</string>
+    <string name="global_exit_vps_applied">Global Exit VPS: %1$s</string>
+
+    <string name="app_monitor_title">App Network Monitor</string>
+    <string name="app_monitor_summary">Audit per-app connections, STUN/DoH/multicast probes, IP checkers, and RU telemetry; auto-update RU exclusions</string>
+    <string name="app_monitor_tile_hint">Per-app probes, telemetry log &amp; RU auto-list</string>
+    <string name="app_monitor_collect_switch">Collect connection &amp; probe audit</string>
+    <string name="app_monitor_auto_promote_switch">Auto-exclude detected RU apps (except browsers)</string>
+    <string name="app_monitor_tab_apps">By app (%1$d)</string>
+    <string name="app_monitor_tab_events">Events (%1$d)</string>
+    <string name="app_monitor_refresh">Refresh</string>
+    <string name="app_monitor_clear">Clear</string>
+    <string name="app_monitor_empty">No recorded activity yet. Connect VPN and open apps to see who connects where.</string>
+    <string name="app_monitor_exclude_btn">Exclude from VPN (hide VPN)</string>
+    <string name="app_monitor_include_btn">Return to VPN tunnel</string>
+    <string name="app_monitor_excluded_done">Excluded %1$s from VPN</string>
+    <string name="app_monitor_included_done">Returned %1$s into VPN tunnel</string>
+    <string name="app_monitor_badge_excluded">Excluded</string>
+    <string name="app_monitor_badge_auto_ru">Auto by telemetry</string>
+    <string name="app_monitor_badge_protected">Browser / global app (kept in VPN)</string>
+    <string name="app_monitor_app_stats_fmt">Total: %1$d · Blocked: %2$d (STUN %3$d, DoH %4$d, LAN %5$d) · IP-check: %6$d · RU tel/host: %7$d</string>
+    <string name="app_monitor_cat_stun">STUN / WebRTC IP probe</string>
+    <string name="app_monitor_cat_doh">Third-party DoH bypass</string>
+    <string name="app_monitor_cat_mcast">LAN / Multicast scan</string>
+    <string name="app_monitor_cat_ipcheck">External IP check</string>
+    <string name="app_monitor_cat_rutel">RU telemetry / antifraud</string>
+    <string name="app_monitor_cat_rudirect">RU resource / host</string>
+    <string name="app_monitor_cat_tunnel">Tunnel connection</string>
+    <string name="app_monitor_act_blocked">BLOCKED</string>
+    <string name="app_monitor_act_direct">DIRECT RU</string>
+    <string name="app_monitor_act_tunnel">TUNNEL</string>
+</resources>

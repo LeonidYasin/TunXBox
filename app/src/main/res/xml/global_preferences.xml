@@ -106,6 +106,37 @@
 
     <PreferenceCategory app:title="@string/cag_route">
         <SwitchPreference
+            app:defaultValue="true"
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="ruProtection"
+            app:summary="@string/ru_protection_summary"
+            app:title="@string/ru_protection_title" />
+        <SwitchPreference
+            app:defaultValue="false"
+            app:icon="@drawable/ic_baseline_nat_24"
+            app:key="globalExitProxyEnabled"
+            app:summary="@string/global_exit_vps_summary"
+            app:title="@string/global_exit_vps_title" />
+        <Preference
+            app:icon="@drawable/ic_maps_directions"
+            app:key="globalExitProxySelect"
+            app:title="@string/global_exit_vps_select_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:icon="@drawable/ic_navigation_apps"
+            app:key="appMonitorEnabled"
+            app:summary="@string/app_monitor_summary"
+            app:title="@string/app_monitor_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:key="appMonitorAutoExcludeRu"
+            app:title="@string/app_monitor_auto_promote_switch" />
+        <Preference
+            app:icon="@drawable/ic_baseline_bug_report_24"
+            app:key="appMonitorOpen"
+            app:summary="@string/app_monitor_tile_hint"
+            app:title="@string/app_monitor_title" />
+        <SwitchPreference
             app:icon="@drawable/ic_navigation_apps"
             app:key="proxyApps"
             app:summary="@string/proxied_apps_summary"

@@ -33,6 +33,7 @@ object DiagnosticMcpProtocol {
         "upload_apk_update",
         "run_diagnostic_sandbox",
         "run_cli",
+        "configure_ru_protection",
     )
 
     data class HttpResponseData(
@@ -77,6 +78,8 @@ object DiagnosticMcpProtocol {
         fun uploadApkUpdate(args: JSONObject): JSONObject
         fun runDiagnosticSandbox(args: JSONObject): JSONObject
         fun runCli(args: JSONObject): JSONObject
+        fun appTelemetry(action: String = "summary", args: JSONObject = JSONObject()): JSONObject = JSONObject()
+        fun configureRuProtection(args: JSONObject): JSONObject = JSONObject()
     }
 
     fun isAllowedClientIp(ip: String?): Boolean {
@@ -189,6 +192,7 @@ object DiagnosticMcpProtocol {
                 uri == "/api/v1/subscriptions" && method == "GET" -> jsonOk(JSONObject().put("subscriptions", backend.subscriptionDiagnostics()))
                 uri == "/api/v1/ui/state" && method == "GET" -> jsonOk(backend.getUiState())
                 uri == "/api/v1/byedpi" && method == "GET" -> jsonOk(backend.getByeDpiStatus())
+                uri == "/api/v1/telemetry" && method == "GET" -> jsonOk(backend.appTelemetry("summary"))
                 uri == "/api/v1/actions/test" && method == "POST" -> {
                     val req = parseJsonOrEmpty(body)
                     val pid = req.optLong("profile_id", -1L).takeIf { it > 0 }
@@ -270,6 +274,7 @@ object DiagnosticMcpProtocol {
                     "tunxbox://logs/recent" -> backend.recentLogs(150).toString(2)
                     "tunxbox://ui/state" -> backend.getUiState().toString(2)
                     "tunxbox://byedpi/status" -> backend.getByeDpiStatus().toString(2)
+                    "tunxbox://telemetry" -> backend.appTelemetry("summary").toString(2)
                     else -> return jsonOk(mcpError(responseId, -32602, "Unknown resource: $rUri"))
                 }
                 JSONObject().put("contents", JSONArray().put(
@@ -311,6 +316,7 @@ object DiagnosticMcpProtocol {
                 "get_ui_state" -> backend.getUiState()
                 "capture_ui_screenshot" -> backend.captureUiScreenshot()
                 "get_byedpi_status" -> backend.getByeDpiStatus()
+                "get_app_telemetry" -> backend.appTelemetry("summary", args)
                 "get_profile_details" -> {
                     val pid = args.optLong("profile_id", -1L)
                     require(pid > 0) { "profile_id must be positive" }
@@ -405,6 +411,7 @@ object DiagnosticMcpProtocol {
                 "upload_apk_update" -> backend.uploadApkUpdate(args)
                 "run_diagnostic_sandbox" -> backend.runDiagnosticSandbox(args)
                 "run_cli" -> backend.runCli(args)
+                "configure_ru_protection" -> backend.configureRuProtection(args)
                 else -> return mcpError(id, -32602, "Unknown tool: $name")
             }
         } catch (t: Throwable) {
@@ -468,6 +475,7 @@ object DiagnosticMcpProtocol {
             JSONObject().put("profile_id", JSONObject().put("type", "integer").put("description", "Optional target profile ID"))
         )))
         arr.put(tool("get_ui_state", "Inspect foreground Activity, TV/phone mode, focused view, and open dialogs"))
+        arr.put(tool("get_app_telemetry", "Get per-app network audit stats, STUN/DoH/multicast/IP-check/RU telemetry events, and auto-excluded app badges"))
         arr.put(tool("capture_ui_screenshot", "Capture PNG screenshot of active TunXBox window and open dialogs"))
         arr.put(tool("get_byedpi_status", "List ByeDPI presets, standalone profile ID, and per-profile ByeDPI configs"))
         arr.put(tool("get_profile_details", "Inspect sanitized config structure, transport, TLS/REALITY, and ByeDPI preset for a profile", schema(
@@ -540,7 +548,7 @@ object DiagnosticMcpProtocol {
                     .put("duration_seconds", JSONObject().put("type", "integer"))
                     .put("test_banner", JSONObject().put("type", "boolean"))
             )))
-            arr.put(tool("update_runtime_settings", "Update log_level (0..4), overlay_duration_seconds (2..15), enable_fake_dns, allow_lan_access, bypass_lan, mtu, ipv6_mode, or enable_dns_routing", schema(
+            arr.put(tool("update_runtime_settings", "Update log_level, overlay_duration_seconds, enable_fake_dns, allow_lan_access, bypass_lan, mtu, ipv6_mode, enable_dns_routing, ru_protection, global_exit_proxy_enabled, global_exit_proxy_id, app_monitor_enabled, or app_monitor_auto_exclude_ru", schema(
                 JSONObject()
                     .put("log_level", JSONObject().put("type", "integer"))
                     .put("overlay_duration_seconds", JSONObject().put("type", "integer"))
@@ -550,6 +558,11 @@ object DiagnosticMcpProtocol {
                     .put("mtu", JSONObject().put("type", "integer"))
                     .put("ipv6_mode", JSONObject().put("type", "integer"))
                     .put("enable_dns_routing", JSONObject().put("type", "boolean"))
+                    .put("ru_protection", JSONObject().put("type", "boolean"))
+                    .put("global_exit_proxy_enabled", JSONObject().put("type", "boolean"))
+                    .put("global_exit_proxy_id", JSONObject().put("type", "integer"))
+                    .put("app_monitor_enabled", JSONObject().put("type", "boolean"))
+                    .put("app_monitor_auto_exclude_ru", JSONObject().put("type", "boolean"))
                     .put("reload", JSONObject().put("type", "boolean"))
             )))
             arr.put(tool("manage_profile", "Import profile link, rename/delete profile, or clear diagnostic errors", schema(
@@ -574,7 +587,7 @@ object DiagnosticMcpProtocol {
                     .put("install", JSONObject().put("type", "boolean")),
                 listOf("action")
             )))
-            arr.put(tool("run_diagnostic_sandbox", "Run allowlisted on-device diagnostic sandbox probes (runtime_env, dns_lookup, tcp_tls_probe, url_probe, byedpi_probe, inspect_built_config, protocol_matrix_benchmark)", schema(
+            arr.put(tool("run_diagnostic_sandbox", "Run allowlisted on-device diagnostic sandbox probes (runtime_env, dns_lookup, tcp_tls_probe, url_probe, byedpi_probe, inspect_built_config, protocol_matrix_benchmark, ip_leak_check)", schema(
                 JSONObject()
                     .put("action", JSONObject().put("type", "string").put("enum", JSONArray(DiagnosticSandboxPolicy.ALLOWED_ACTIONS.sorted())))
                     .put("host", JSONObject().put("type", "string"))
@@ -605,6 +618,19 @@ object DiagnosticMcpProtocol {
                     .put("stop_on_error", JSONObject().put("type", "boolean"))
                     .put("env", JSONObject().put("type", "object")),
             )))
+            arr.put(tool("configure_ru_protection", "Configure RU Protection, Global Static-IP Exit VPS, per-app RU exclusions, and App Telemetry auto-promotion", schema(
+                JSONObject()
+                    .put("enabled", JSONObject().put("type", "boolean"))
+                    .put("monitor_enabled", JSONObject().put("type", "boolean"))
+                    .put("auto_exclude_ru", JSONObject().put("type", "boolean"))
+                    .put("exclude_packages", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")))
+                    .put("include_packages", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")))
+                    .put("rescan_catalog", JSONObject().put("type", "boolean"))
+                    .put("clear_telemetry", JSONObject().put("type", "boolean"))
+                    .put("global_exit_proxy_enabled", JSONObject().put("type", "boolean"))
+                    .put("global_exit_proxy_id", JSONObject().put("type", "integer"))
+                    .put("reload", JSONObject().put("type", "boolean")),
+            )))
         }
         return arr
     }
@@ -615,6 +641,7 @@ object DiagnosticMcpProtocol {
         .put(JSONObject().put("uri", "tunxbox://logs/recent").put("name", "Recent Sanitized Logs").put("mimeType", "application/json"))
         .put(JSONObject().put("uri", "tunxbox://ui/state").put("name", "Foreground UI State").put("mimeType", "application/json"))
         .put(JSONObject().put("uri", "tunxbox://byedpi/status").put("name", "ByeDPI Presets and Profiles").put("mimeType", "application/json"))
+        .put(JSONObject().put("uri", "tunxbox://telemetry").put("name", "Per-App Network Telemetry and RU Exclusions").put("mimeType", "application/json"))
 
     private fun parseJsonOrEmpty(raw: String?): JSONObject =
         if (raw.isNullOrBlank()) JSONObject() else runCatching { JSONObject(raw) }.getOrDefault(JSONObject())

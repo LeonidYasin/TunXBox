@@ -81,6 +81,7 @@ class BaseService {
         val binder = Binder(this)
         var connectingJob: Job? = null
         var failoverMonitorJob: Job? = null
+        var appTelemetryJob: Job? = null
         var failoverSwitches: Int = 0
         var failoverCooldownUntilMs: Long = 0L
         var failoverLastSwitchAtMs: Long = 0L
@@ -355,8 +356,11 @@ class BaseService {
 
         fun killProcesses() {
             flushSessionUptime()
+            collectAppTelemetryOnce()
             data.failoverMonitorJob?.cancel()
             data.failoverMonitorJob = null
+            data.appTelemetryJob?.cancel()
+            data.appTelemetryJob = null
             data.proxy?.close()
             wakeLock?.apply {
                 release()
@@ -587,6 +591,7 @@ class BaseService {
                     io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordSessionStart(profile.id)
                     io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record("CONNECTED", "OK", profile.id, "interface=${upstreamInterfaceName ?: "unknown"}", process = "bg")
                     startBackgroundFailoverMonitor()
+                    startAppTelemetryMonitor()
 
                     lateInit()
                 } catch (_: CancellationException) { // if the job was cancelled, it is canceller's responsibility to call stopRunner
@@ -880,6 +885,45 @@ class BaseService {
                         }
                     }
                     delay(io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPolicy.DEFAULT_CHECK_INTERVAL_MS)
+                }
+            }
+        }
+
+        private fun collectAppTelemetryOnce() {
+            if (!DataStore.appMonitorEnabled) return
+            val box = data.proxy?.box ?: return
+            val sessionMarker = data.sessionConnectedAtElapsedMs
+            if (sessionMarker <= 0L) return
+            val raw = runCatching { Libcore.getRuntimeSnapshotJSON(box) }.getOrNull().orEmpty()
+            if (raw.isBlank()) return
+            val newlyPromoted = runCatching {
+                AppTelemetryJournal.ingestCoreSnapshot(
+                    coreJsonRaw = raw,
+                    sessionMarker = sessionMarker,
+                    context = this as Context,
+                )
+            }.getOrDefault(emptyList())
+            if (newlyPromoted.isNotEmpty()) {
+                io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record(
+                    "RU_TELEMETRY",
+                    "AUTO_EXCLUDE",
+                    detail = newlyPromoted.joinToString(","),
+                    process = "bg",
+                )
+                if (data.state == State.Connected && DataStore.serviceMode == io.nekohasekai.sagernet.Key.MODE_VPN) {
+                    runOnMainDispatcher { reload() }
+                }
+            }
+        }
+
+        private fun startAppTelemetryMonitor() {
+            data.appTelemetryJob?.cancel()
+            data.appTelemetryJob = runOnDefaultDispatcher {
+                while (isActive && data.state == State.Connected) {
+                    delay(2_000L)
+                    if (data.state == State.Connected) {
+                        collectAppTelemetryOnce()
+                    }
                 }
             }
         }

@@ -295,6 +295,9 @@ object DiagnosticCliEngine {
                 "failover" -> handleFailoverCmd(backend, tokens.drop(1), outputs, tokens)
                 "overlay" -> handleOverlayCmd(backend, tokens.drop(1), outputs, tokens)
                 "settings" -> handleSettingsCmd(backend, tokens.drop(1), outputs, tokens)
+                "telemetry" -> handleTelemetryCmd(backend, tokens.drop(1), outputs, tokens)
+                "vps" -> handleExitVpsCmd(backend, tokens.drop(1), outputs, tokens)
+                "ru" -> handleRuProtectionCmd(backend, tokens.drop(1), outputs, tokens)
                 "ui" -> handleUiCmd(backend, tokens.drop(1), outputs, tokens)
                 "logs" -> {
                     val src = tokens.getOrNull(1) ?: "all"
@@ -314,6 +317,11 @@ object DiagnosticCliEngine {
                     jsonCmd(tokens, events, outputs)
                 }
                 "env" -> jsonCmd(tokens, backend.runDiagnosticSandbox(JSONObject().put("action", "runtime_env")), outputs)
+                "ipcheck" -> {
+                    val req = JSONObject().put("action", "ip_leak_check")
+                    tokens.getOrNull(1)?.let { req.put("url", it) }
+                    jsonCmd(tokens, backend.runDiagnosticSandbox(req), outputs)
+                }
                 "config" -> {
                     val pid = tokens.getOrNull(1)?.toLongOrNull() ?: error("Usage: config <profile_id> [--test]")
                     val forTest = tokens.contains("--test")
@@ -568,6 +576,90 @@ object DiagnosticCliEngine {
         return jsonCmd(fullTokens, backend.updateRuntimeSettings(req), outputs)
     }
 
+    private fun handleTelemetryCmd(
+        backend: DiagnosticMcpProtocol.Backend,
+        args: List<String>,
+        outputs: MutableList<String>,
+        fullTokens: List<String>,
+    ): JSONObject {
+        return when (val sub = args.firstOrNull()?.lowercase() ?: "summary") {
+            "summary", "apps", "events" -> jsonCmd(fullTokens, backend.appTelemetry(sub), outputs)
+            "clear" -> jsonCmd(fullTokens, backend.appTelemetry("clear"), outputs)
+            "exclude" -> {
+                val pkg = args.getOrNull(1) ?: error("Usage: telemetry exclude <package>")
+                jsonCmd(fullTokens, backend.appTelemetry("exclude", JSONObject().put("package", pkg)), outputs)
+            }
+            "include" -> {
+                val pkg = args.getOrNull(1) ?: error("Usage: telemetry include <package>")
+                jsonCmd(fullTokens, backend.appTelemetry("include", JSONObject().put("package", pkg)), outputs)
+            }
+            else -> error("Usage: telemetry [summary|apps|events|clear|exclude <pkg>|include <pkg>]")
+        }
+    }
+
+    private fun handleExitVpsCmd(
+        backend: DiagnosticMcpProtocol.Backend,
+        args: List<String>,
+        outputs: MutableList<String>,
+        fullTokens: List<String>,
+    ): JSONObject {
+        return when (val sub = args.firstOrNull()?.lowercase() ?: "status") {
+            "status" -> {
+                val settings = backend.appStatus().optJSONObject("settings") ?: JSONObject()
+                jsonCmd(
+                    fullTokens,
+                    JSONObject()
+                        .put("globalExitProxyEnabled", settings.optBoolean("globalExitProxyEnabled", false))
+                        .put("globalExitProxyId", settings.optLong("globalExitProxyId", 0L)),
+                    outputs,
+                )
+            }
+            "on", "off" -> jsonCmd(
+                fullTokens,
+                backend.updateRuntimeSettings(JSONObject().put("global_exit_proxy_enabled", sub == "on").put("reload", true)),
+                outputs,
+            )
+            "set" -> {
+                val pid = args.getOrNull(1)?.toLongOrNull() ?: error("Usage: vps set <profile_id>")
+                jsonCmd(
+                    fullTokens,
+                    backend.updateRuntimeSettings(
+                        JSONObject()
+                            .put("global_exit_proxy_id", pid)
+                            .put("global_exit_proxy_enabled", true)
+                            .put("reload", true),
+                    ),
+                    outputs,
+                )
+            }
+            else -> error("Usage: vps [status|on|off|set <profile_id>]")
+        }
+    }
+
+    private fun handleRuProtectionCmd(
+        backend: DiagnosticMcpProtocol.Backend,
+        args: List<String>,
+        outputs: MutableList<String>,
+        fullTokens: List<String>,
+    ): JSONObject {
+        return when (val sub = args.firstOrNull()?.lowercase() ?: "status") {
+            "status" -> {
+                val settings = backend.appStatus().optJSONObject("settings") ?: JSONObject()
+                jsonCmd(
+                    fullTokens,
+                    JSONObject().put("ruProtection", settings.optBoolean("ruProtection", true)),
+                    outputs,
+                )
+            }
+            "on", "off" -> jsonCmd(
+                fullTokens,
+                backend.updateRuntimeSettings(JSONObject().put("ru_protection", sub == "on").put("reload", true)),
+                outputs,
+            )
+            else -> error("Usage: ru [status|on|off]")
+        }
+    }
+
     private fun handleUiCmd(
         backend: DiagnosticMcpProtocol.Backend,
         args: List<String>,
@@ -664,6 +756,7 @@ object DiagnosticCliEngine {
           failover status|enable|disable|smart <on|off>|rerank|order <ids...>
           overlay <off|alerts|all> [duration_s] [--test]
           settings get | settings set <k=v...> [--reload]
+          telemetry [summary|clear|exclude <pkg>|include <pkg>] | ru [on|off] | vps [status|on|off|set <id>] | ipcheck [url]
           ui state|screenshot|action <name> [arg] [idx]
           logs [all|core|neko|logcat|timeline|events|byedpi] [lines]
           events [lines] [since_ms] [filter]

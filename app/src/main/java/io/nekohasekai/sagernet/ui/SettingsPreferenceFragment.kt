@@ -12,6 +12,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.bg.RuProtectionManager
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
@@ -151,6 +152,48 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         val resolveDestination = findPreference<SwitchPreference>(Key.RESOLVE_DESTINATION)!!
         val acquireWakeLock = findPreference<SwitchPreference>(Key.ACQUIRE_WAKE_LOCK)!!
         val enableClashAPI = findPreference<SwitchPreference>(Key.ENABLE_CLASH_API)!!
+        val ruProtection = findPreference<SwitchPreference>(Key.RU_PROTECTION)
+        ruProtection?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            runOnDefaultDispatcher {
+                RuProtectionManager.setEnabled(enabled, requireContext(), reloadIfRunning = false)
+                onMainDispatcher {
+                    if (::isProxyApps.isInitialized) {
+                        isProxyApps.isChecked = DataStore.proxyApps
+                    }
+                    needReload()
+                }
+            }
+            true
+        }
+        val globalExitProxyEnabled = findPreference<SwitchPreference>(Key.GLOBAL_EXIT_PROXY_ENABLED)
+        val globalExitProxySelect = findPreference<Preference>("globalExitProxySelect")
+        globalExitProxySelect?.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+        globalExitProxyEnabled?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            if (enabled && DataStore.globalExitProxy <= 0L) {
+                RuExitAndMonitorUiHelper.openExitVpsDialog(requireActivity()) {
+                    globalExitProxyEnabled.isChecked = DataStore.globalExitProxyEnabled
+                    globalExitProxySelect?.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+                }
+            } else {
+                needReload()
+            }
+            globalExitProxySelect?.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+            true
+        }
+        globalExitProxySelect?.setOnPreferenceClickListener {
+            RuExitAndMonitorUiHelper.openExitVpsDialog(requireActivity()) {
+                globalExitProxyEnabled?.isChecked = DataStore.globalExitProxyEnabled
+                it.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+            }
+            true
+        }
+        findPreference<SwitchPreference>(Key.APP_MONITOR_ENABLED)?.onPreferenceChangeListener = reloadListener
+        findPreference<Preference>("appMonitorOpen")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), AppMonitorActivity::class.java))
+            true
+        }
         enableClashAPI.setOnPreferenceChangeListener { _, newValue ->
             (activity as MainActivity?)?.refreshNavMenu(newValue as Boolean)
             needReload()
@@ -189,6 +232,11 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     override fun onResume() {
         super.onResume()
 
+        findPreference<SwitchPreference>(Key.RU_PROTECTION)?.isChecked = DataStore.ruProtection
+        findPreference<SwitchPreference>(Key.GLOBAL_EXIT_PROXY_ENABLED)?.isChecked = DataStore.globalExitProxyEnabled
+        findPreference<Preference>("globalExitProxySelect")?.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+        findPreference<SwitchPreference>(Key.APP_MONITOR_ENABLED)?.isChecked = DataStore.appMonitorEnabled
+        findPreference<SwitchPreference>(Key.APP_MONITOR_AUTO_EXCLUDE_RU)?.isChecked = DataStore.appMonitorAutoExcludeRu
         if (::isProxyApps.isInitialized) {
             isProxyApps.isChecked = DataStore.proxyApps
         }

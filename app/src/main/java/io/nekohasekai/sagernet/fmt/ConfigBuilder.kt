@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.fmt
 
 import android.widget.Toast
 import io.nekohasekai.sagernet.*
+import io.nekohasekai.sagernet.bg.RuProtectionPolicy
 import io.nekohasekai.sagernet.bg.VpnService
 import io.nekohasekai.sagernet.byedpi.ByeDpiPreset
 import io.nekohasekai.sagernet.byedpi.ByeDpiPresets
@@ -90,6 +91,16 @@ fun buildConfig(
     val globalOutbounds = HashMap<Long, String>()
     val selectorNames = ArrayList<String>()
     val group = SagerDatabase.groupDao.getById(proxy.groupId)
+    val globalExitEntity = if (!forExport && DataStore.globalExitProxyEnabled) {
+        val exitId = DataStore.globalExitProxy
+        if (exitId <= 0L) {
+            throw IllegalStateException("Global Exit VPS is enabled, but no VPS profile is selected")
+        }
+        SagerDatabase.proxyDao.getById(exitId)
+            ?: throw IllegalStateException("Selected Global Exit VPS profile #$exitId no longer exists")
+    } else {
+        null
+    }
 
     fun ProxyEntity.resolveChainInternal(): MutableList<ProxyEntity> {
         val bean = requireBean()
@@ -128,6 +139,14 @@ fun buildConfig(
         if (landingProxy != null) {
             list.add(0, landingProxy)
         }
+        if (globalExitEntity != null &&
+            id != globalExitEntity.id &&
+            list.none { it.id == globalExitEntity.id }
+        ) {
+            val exitHops = globalExitEntity.resolveChainInternal()
+            val nonDuplicate = exitHops.filter { hop -> hop.id != id && list.none { it.id == hop.id } }
+            list.addAll(0, nonDuplicate)
+        }
         return list
     }
 
@@ -144,17 +163,33 @@ fun buildConfig(
     val bind = if (!forTest && DataStore.allowAccess) "0.0.0.0" else LOCALHOST
     val remoteDns = DataStore.remoteDns.split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
-    val directDNS = DataStore.directDns.split("\n")
+    val configuredDirectDns = DataStore.directDns.split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
-    val enableDnsRouting = DataStore.enableDnsRouting
-    val isStandaloneByeDpi = !forExport && ByeDpiPresets.isStandaloneByeDpiBean(runCatching { proxy.requireBean() }.getOrNull())
-    val useFakeDns = DataStore.enableFakeDns && !forTest && !isStandaloneByeDpi
-    val needSniff = DataStore.trafficSniffing > 0
+    val isStandaloneByeDpi = !forExport &&
+        globalExitEntity == null &&
+        ByeDpiPresets.isStandaloneByeDpiBean(runCatching { proxy.requireBean() }.getOrNull())
+    val ruOptions = RuProtectionPolicy.resolveConfigOptions(
+        ruProtectionEnabled = DataStore.ruProtection,
+        forTest = forTest,
+        forExport = forExport,
+        isStandaloneByeDpi = isStandaloneByeDpi,
+        isVpnMode = isVPN,
+        allowAccess = DataStore.allowAccess,
+        appendHttpProxy = DataStore.appendHttpProxy,
+        enableFakeDns = DataStore.enableFakeDns,
+        configuredIpv6Mode = DataStore.ipv6Mode,
+        configuredDirectDns = configuredDirectDns,
+    )
+    val ruProtection = ruOptions.ruProtectionActive
+    val directDNS = ruOptions.directDnsServers
+    val enableDnsRouting = DataStore.enableDnsRouting || ruProtection
+    val useFakeDns = ruOptions.useFakeDns
+    val needSniff = DataStore.trafficSniffing > 0 || ruOptions.forceSniffing
     val needSniffOverride = DataStore.trafficSniffing == 2
     val externalIndexMap = ArrayList<IndexEntity>()
     val byeDpiServices = LinkedHashMap<String, ByeDpiServiceSpec>()
     val byeDpiDetourTags = LinkedHashMap<String, String>()
-    val ipv6Mode = if (forTest) IPv6Mode.ENABLE else DataStore.ipv6Mode
+    val ipv6Mode = ruOptions.effectiveIpv6Mode
 
     fun genDomainStrategy(noAsIs: Boolean): String {
         return when {
@@ -235,15 +270,17 @@ fun buildConfig(
                     }
                 }
             })
-            inbounds.add(Inbound_MixedOptions().apply {
-                type = "mixed"
-                tag = TAG_MIXED
-                listen = bind
-                listen_port = DataStore.mixedPort
-                domain_strategy = genDomainStrategy(DataStore.resolveDestination)
-                sniff = needSniff
-                sniff_override_destination = needSniffOverride
-            })
+            if (ruOptions.includeMixedInbound) {
+                inbounds.add(Inbound_MixedOptions().apply {
+                    type = "mixed"
+                    tag = TAG_MIXED
+                    listen = bind
+                    listen_port = DataStore.mixedPort
+                    domain_strategy = genDomainStrategy(DataStore.resolveDestination)
+                    sniff = needSniff
+                    sniff_override_destination = needSniffOverride
+                })
+            }
         }
 
         outbounds = mutableListOf()
@@ -276,6 +313,7 @@ fun buildConfig(
         // init routing object
         route = RouteOptions().apply {
             auto_detect_interface = !forTest || DataStore.serviceState.started
+            find_process = !forTest && (DataStore.appMonitorEnabled || ruProtection)
             rules = mutableListOf()
             rule_set = mutableListOf()
         }
@@ -451,7 +489,7 @@ fun buildConfig(
                     }
 
                     // domain_strategy
-                    pastEntity?.requireBean()?.apply {
+                    pastEntity?.takeIf { it.id != globalExitEntity?.id }?.requireBean()?.apply {
                         // don't loopback
                         if (defaultServerDomainStrategy != "" && !serverAddress.isIpAddress()) {
                             domainListDNSDirectForce.add("full:$serverAddress")
@@ -552,6 +590,38 @@ fun buildConfig(
         // build outbounds from route item
         extraProxies.forEach { (key, p) ->
             tagMap[key] = buildChain(key, p)
+        }
+
+        if (ruProtection) {
+            // Anti-leak shields before user rules: route through block outbound so tracker records process & host.
+            route.rules.add(Rule_DefaultOptions().apply {
+                protocol = listOf("stun")
+                outbound = TAG_BLOCK
+            })
+            route.rules.add(Rule_DefaultOptions().apply {
+                network = listOf("udp")
+                port = RuProtectionPolicy.STUN_UDP_PORTS
+                port_range = RuProtectionPolicy.STUN_UDP_PORT_RANGES
+                outbound = TAG_BLOCK
+            })
+            val clientInbounds = buildList {
+                if (isVPN) add("tun-in")
+                if (ruOptions.includeMixedInbound) add(TAG_MIXED)
+            }
+            if (clientInbounds.isNotEmpty()) {
+                route.rules.add(Rule_DefaultOptions().apply {
+                    inbound = clientInbounds
+                    port = RuProtectionPolicy.THIRD_PARTY_DOH_PORTS
+                    domain = RuProtectionPolicy.THIRD_PARTY_DOH_DOMAINS
+                    outbound = TAG_BLOCK
+                })
+                route.rules.add(Rule_DefaultOptions().apply {
+                    inbound = clientInbounds
+                    port = RuProtectionPolicy.THIRD_PARTY_DOH_PORTS
+                    ip_cidr = RuProtectionPolicy.THIRD_PARTY_DOH_CIDRS
+                    outbound = TAG_BLOCK
+                })
+            }
         }
 
         // apply user rules
@@ -678,6 +748,26 @@ fun buildConfig(
             }
         }
 
+        if (ruProtection) {
+            val ruRuleSets = mutableListOf<RuleSet>()
+            val ruDomains = RuProtectionPolicy.RU_DOMAIN_SUFFIXES + RuProtectionPolicy.RU_RULE_SET_DOMAINS
+            route.rules.add(Rule_DefaultOptions().apply {
+                makeSingBoxRule(ruDomains, false)
+                rule_set?.let { generateRuleSet(it, ruRuleSets) }
+                outbound = TAG_BYPASS
+            })
+            route.rules.add(Rule_DefaultOptions().apply {
+                makeSingBoxRule(RuProtectionPolicy.RU_RULE_SET_IPS, true)
+                rule_set?.let { generateRuleSet(it, ruRuleSets) }
+                outbound = TAG_BYPASS
+            })
+            route.rule_set.addAll(ruRuleSets)
+            userDNSRuleList += DNSRule_DefaultOptions().apply {
+                makeSingBoxRule(ruDomains)
+                server = "dns-direct"
+            }
+        }
+
         // 对 rule_set tag 去重
         if (route.rule_set != null) {
             route.rule_set = route.rule_set.distinctBy { it.tag }
@@ -688,6 +778,10 @@ fun buildConfig(
         for (freedom in arrayOf(TAG_DIRECT, TAG_BYPASS)) outbounds.add(Outbound().apply {
             tag = freedom
             type = "direct"
+        })
+        outbounds.add(Outbound().apply {
+            tag = TAG_BLOCK
+            type = "block"
         })
 
         // Bypass Lookup for the first profile
@@ -732,10 +826,13 @@ fun buildConfig(
 
         directDNS.firstOrNull().let {
             dns.servers.add(DNSServerOptions().apply {
-                address = it ?: throw Exception("No direct DNS, check your settings!")
+                val resolvedDirectDns = it ?: throw Exception("No direct DNS, check your settings!")
+                address = resolvedDirectDns
                 tag = "dns-direct"
                 detour = TAG_DIRECT
-                address_resolver = "dns-local"
+                if (resolvedDirectDns != RuProtectionPolicy.LOCAL_DNS_ADDRESS) {
+                    address_resolver = "dns-local"
+                }
                 strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy(tag))
             })
         }
@@ -771,17 +868,21 @@ fun buildConfig(
                 port = listOf(53)
                 action = "hijack-dns"
             })
-            if (DataStore.bypassLanInCore) {
+            if (DataStore.bypassLanInCore || ruProtection) {
                 route.rules.add(Rule_DefaultOptions().apply {
                     outbound = TAG_BYPASS
                     ip_is_private = true
                 })
             }
-            // block mcast
+            // block mcast (via TAG_BLOCK when monitoring/protection is active so tracker logs process & probe)
             route.rules.add(Rule_DefaultOptions().apply {
                 ip_cidr = listOf("224.0.0.0/3", "ff00::/8")
                 source_ip_cidr = listOf("224.0.0.0/3", "ff00::/8")
-                action = "reject"
+                if (ruProtection || DataStore.appMonitorEnabled) {
+                    outbound = TAG_BLOCK
+                } else {
+                    action = "reject"
+                }
             })
             // FakeDNS obj
             if (useFakeDns) {

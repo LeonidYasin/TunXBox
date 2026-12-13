@@ -192,7 +192,7 @@ class DiagnosticMcpAndFixesTest {
             """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""", backend
         ) { "" }
         val readOnlyTools = JSONObject(readOnlyToolsResp.body).getJSONObject("result").getJSONArray("tools")
-        assertEquals(12, readOnlyTools.length())
+        assertEquals(13, readOnlyTools.length())
 
         val screenshotResp = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
@@ -213,17 +213,19 @@ class DiagnosticMcpAndFixesTest {
         assertTrue(JSONObject(deniedCall.body).getJSONObject("result").getBoolean("isError"))
         assertTrue(backend.actions.isEmpty())
 
-        // All 27 tools exposed and control allowed when enabled
+        // All 29 tools exposed and control allowed when enabled
         backend.remoteControl = true
         val fullToolsResp = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",
             """{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{}}""", backend
         ) { "" }
         val fullTools = JSONObject(fullToolsResp.body).getJSONObject("result").getJSONArray("tools")
-        assertEquals(27, fullTools.length())
+        assertEquals(29, fullTools.length())
         val toolNames = (0 until fullTools.length()).map { fullTools.getJSONObject(it).getString("name") }
         assertTrue(toolNames.contains("run_diagnostic_sandbox"))
         assertTrue(toolNames.contains("run_cli"))
+        assertTrue(toolNames.contains("get_app_telemetry"))
+        assertTrue(toolNames.contains("configure_ru_protection"))
 
         val okCall = DiagnosticMcpProtocol.handle(
             "POST", "/mcp", emptyMap(), headers, "127.0.0.1", 8766, "tok",

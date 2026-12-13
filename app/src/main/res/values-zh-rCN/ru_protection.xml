@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ru_protection_title">俄罗斯直连与防泄漏保护</string>
+    <string name="ru_protection_summary">直连俄罗斯 IP 与域名、本地 DNS、防泄漏防护（拦截 STUN/DoH、禁用 IPv6、隐藏 2080 端口），并自动排除常用俄罗斯应用</string>
+    <string name="ru_protection_menu_item">俄罗斯保护</string>
+    <string name="ru_protection_tv_tile_title">俄罗斯保护</string>
+    <string name="ru_protection_tv_status_on">已开启 · RU 直连 + 防泄漏（%1$d 个应用）</string>
+    <string name="ru_protection_tv_status_off">已关闭 · 按确认键开启</string>
+    <string name="ru_protection_enabled_toast">已开启俄罗斯保护（已排除 %1$d 个应用）</string>
+    <string name="ru_protection_disabled_toast">已关闭俄罗斯保护</string>
+    <string name="ru_protection_exclude_apps_action">排除俄罗斯应用</string>
+    <string name="ru_protection_apps_excluded_snack">已排除 %1$d 个俄罗斯应用</string>
+
+    <string name="global_exit_vps_title">全局出口 VPS（固定出口 IP）</string>
+    <string name="global_exit_vps_summary">在任意当前节点之后再经您的 VPS 出口，使外网始终看到固定出口 IP</string>
+    <string name="global_exit_vps_select_title">出口 VPS 配置</string>
+    <string name="global_exit_vps_off">已关闭（直接使用当前节点出口 IP）</string>
+    <string name="global_exit_vps_not_selected">已开启，尚未选择 VPS 配置</string>
+    <string name="global_exit_vps_missing">所选全局出口 VPS 配置已不存在</string>
+    <string name="global_exit_vps_active_fmt">已开启 · %1$s (%2$s)</string>
+    <string name="global_exit_vps_set_action">设为全局出口 VPS（固定 IP）</string>
+    <string name="global_exit_vps_unset_action">取消全局出口 VPS</string>
+    <string name="global_exit_vps_disable_item">关闭全局出口 VPS</string>
+    <string name="global_exit_vps_no_profiles">暂无可用配置，请先添加您的 VPS 节点。</string>
+    <string name="global_exit_vps_applied">全局出口 VPS：%1$s</string>
+
+    <string name="app_monitor_title">应用网络监控</string>
+    <string name="app_monitor_summary">审计各应用连接、STUN/DoH/局域网探测、IP 查询与 RU 遥测，并自动更新俄罗斯排除列表</string>
+    <string name="app_monitor_tile_hint">连接与探测审计 + 自动更新排除列表</string>
+    <string name="app_monitor_collect_switch">收集连接与探测审计</string>
+    <string name="app_monitor_auto_promote_switch">自动排除高占比俄区应用（浏览器除外）</string>
+    <string name="app_monitor_tab_apps">按应用 (%1$d)</string>
+    <string name="app_monitor_tab_events">事件 (%1$d)</string>
+    <string name="app_monitor_refresh">刷新</string>
+    <string name="app_monitor_clear">清空</string>
+    <string name="app_monitor_empty">暂无记录。连接 VPN 并使用应用后可在此查看访问统计。</string>
+    <string name="app_monitor_exclude_btn">移出 VPN（隐藏 VPN）</string>
+    <string name="app_monitor_include_btn">放回 VPN 隧道</string>
+    <string name="app_monitor_excluded_done">已将 %1$s 移出 VPN</string>
+    <string name="app_monitor_included_done">已将 %1$s 放回 VPN</string>
+    <string name="app_monitor_badge_excluded">已排除</string>
+    <string name="app_monitor_badge_auto_ru">遥测自动识别</string>
+    <string name="app_monitor_badge_protected">浏览器/全局应用（保持走 VPN）</string>
+    <string name="app_monitor_app_stats_fmt">总计 %1$d · 拦截 %2$d (STUN %3$d, DoH %4$d, LAN %5$d) · 查 IP %6$d · RU %7$d</string>
+    <string name="app_monitor_cat_stun">STUN / WebRTC IP 探测</string>
+    <string name="app_monitor_cat_doh">第三方 DoH 绕过</string>
+    <string name="app_monitor_cat_mcast">局域网 / 组播扫描</string>
+    <string name="app_monitor_cat_ipcheck">外网 IP 检测</string>
+    <string name="app_monitor_cat_rutel">RU 遥测 / 风控</string>
+    <string name="app_monitor_cat_rudirect">RU 域名/资源</string>
+    <string name="app_monitor_cat_tunnel">隧道连接</string>
+    <string name="app_monitor_act_blocked">已拦截</string>
+    <string name="app_monitor_act_direct">直连 RU</string>
+    <string name="app_monitor_act_tunnel">隧道</string>
+</resources>

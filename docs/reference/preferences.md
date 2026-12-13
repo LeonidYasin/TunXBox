@@ -2,7 +2,7 @@
 
 Сгенерирован из всех tracked `app/src/main/res/xml/*preferences.xml`. Это inventory ключей/schema, не обещание, что каждый наследованный XML сейчас имеет доступный экран. Visibility/validation определяются Kotlin/Java; runtime values пользователя не включаются. Defaults здесь — XML literals, не полный результат миграций DataStore.
 
-Всего записей schema: **225**. Один ключ может присутствовать в разных редакторах; это не число независимых функций.
+Всего записей schema: **231**. Один ключ может присутствовать в разных редакторах; это не число независимых функций.
 ## anytls_preferences.xml
 
 [Источник](../../app/src/main/res/xml/anytls_preferences.xml)
@@ -62,6 +62,12 @@
 | acquireWakeLock | Acquire WakeLock | SwitchPreference | — |
 | logLevel | Log Level | LongClickListPreference | 0 |
 | globalCustomConfig | Custom Config | EditConfigPreference | — |
+| ruProtection | RU Protection & Direct | SwitchPreference | true |
+| globalExitProxyEnabled | Global Exit VPS (Static IP) | SwitchPreference | false |
+| globalExitProxySelect | Exit VPS profile | Preference | — |
+| appMonitorEnabled | App Network Monitor | SwitchPreference | true |
+| appMonitorAutoExcludeRu | Auto-exclude detected RU apps (except browsers) | SwitchPreference | true |
+| appMonitorOpen | App Network Monitor | Preference | — |
 | proxyApps | Apps VPN mode | SwitchPreference | — |
 | bypassLan | Bypass LAN | SwitchPreference | — |
 | bypassLanInCore | Bypass LAN in Core | SwitchPreference | — |

@@ -5,6 +5,9 @@ import android.annotation.SuppressLint
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import io.nekohasekai.sagernet.BuildConfig
+import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.bg.RuProtectionManager
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.listenForPackageChanges
 import kotlinx.coroutines.runBlocking
@@ -27,9 +30,17 @@ object PackageCache {
     fun register() {
         if (registerd.getAndSet(true)) return
         reload()
+        RuProtectionManager.syncFromPackageCache(
+            installedPackages.keys - BuildConfig.APPLICATION_ID,
+            notifyReload = false,
+        )
         app.listenForPackageChanges(false) {
             reload()
             labelMap.clear()
+            RuProtectionManager.syncFromPackageCache(
+                installedPackages.keys - BuildConfig.APPLICATION_ID,
+                notifyReload = (app as? SagerNet)?.isBgProcess == true,
+            )
         }
         loaded.unlock()
     }

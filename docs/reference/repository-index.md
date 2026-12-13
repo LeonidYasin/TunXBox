@@ -8,14 +8,14 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **966**.
+Всего tracked файлов: **978**.
 
 | Раздел | Файлов |
 |---|---|
 | `.github` | 12 |
 | `app` | 12 |
 | `app/src/androidTest` | 1 |
-| `app/src/main` | 19 |
+| `app/src/main` | 20 |
 | `app/src/main/java/com/github/shadowsocks/plugin` | 2 |
 | `app/src/main/java/io/nekohasekai/sagernet/BootReceiver.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/Constants.kt` | 1 |
@@ -24,10 +24,14 @@
 | `app/src/main/java/io/nekohasekai/sagernet/aidl/SpeedDisplayData.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/aidl/TrafficData.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/AbstractInstance.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/bg/AppTelemetryJournal.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/bg/AppTelemetryPolicy.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/BaseService.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/Executable.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/GuardedProcessPool.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/ProxyService.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/bg/RuProtectionManager.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/bg/RuProtectionPolicy.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/SagerConnection.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/ServiceNotification.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/bg/SubscriptionUpdater.kt` | 1 |
@@ -101,6 +105,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/AppLifecycleActions.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/AppListActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/AppManagerActivity.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/AppMonitorActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/AppUpdateFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/AssetsActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/BackupFragment.kt` | 1 |
@@ -130,6 +135,7 @@
 | `app/src/main/java/io/nekohasekai/sagernet/ui/RemoteRowActions.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/RouteFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/RouteSettingsActivity.kt` | 1 |
+| `app/src/main/java/io/nekohasekai/sagernet/ui/RuExitAndMonitorUiHelper.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/ScannerActivity.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/SettingsFragment.kt` | 1 |
 | `app/src/main/java/io/nekohasekai/sagernet/ui/SettingsPreferenceFragment.kt` | 1 |
@@ -189,7 +195,7 @@
 | `app/src/main/res/raw` | 4 |
 | `app/src/main/res/raw-zh-rCN` | 4 |
 | `app/src/main/res/resources.properties` | 1 |
-| `app/src/main/res/values` | 27 |
+| `app/src/main/res/values` | 28 |
 | `app/src/main/res/values-ar` | 1 |
 | `app/src/main/res/values-be` | 1 |
 | `app/src/main/res/values-de` | 1 |
@@ -204,15 +210,15 @@
 | `app/src/main/res/values-night` | 2 |
 | `app/src/main/res/values-nl` | 1 |
 | `app/src/main/res/values-pt-rBR` | 1 |
-| `app/src/main/res/values-ru` | 17 |
+| `app/src/main/res/values-ru` | 18 |
 | `app/src/main/res/values-tr` | 1 |
 | `app/src/main/res/values-uk` | 1 |
 | `app/src/main/res/values-w600dp-h480dp` | 1 |
-| `app/src/main/res/values-zh-rCN` | 17 |
+| `app/src/main/res/values-zh-rCN` | 18 |
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 45 |
+| `app/src/test` | 47 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
 | `docs` | 52 |
@@ -272,6 +278,7 @@
 - [`app/src/main/assets/README.zh-CN.md`](../../app/src/main/assets/README.zh-CN.md)
 - [`app/src/main/assets/diagnostic-mcp.html`](../../app/src/main/assets/diagnostic-mcp.html)
 - [`app/src/main/assets/proxy_packagename.txt`](../../app/src/main/assets/proxy_packagename.txt)
+- [`app/src/main/assets/ru_packagename.txt`](../../app/src/main/assets/ru_packagename.txt)
 - [`app/src/main/assets/third-party/byedpi-LICENSE.txt`](../../app/src/main/assets/third-party/byedpi-LICENSE.txt)
 - [`app/src/main/assets/third-party/jetbrains-mono-LICENSE.txt`](../../app/src/main/assets/third-party/jetbrains-mono-LICENSE.txt)
 - [`app/src/main/assets/third-party/jetbrains-mono-NOTICE.txt`](../../app/src/main/assets/third-party/jetbrains-mono-NOTICE.txt)
@@ -313,6 +320,14 @@
 
 - [`app/src/main/java/io/nekohasekai/sagernet/bg/AbstractInstance.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/AbstractInstance.kt)
 
+## app/src/main/java/io/nekohasekai/sagernet/bg/AppTelemetryJournal.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/bg/AppTelemetryJournal.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/AppTelemetryJournal.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/bg/AppTelemetryPolicy.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/bg/AppTelemetryPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/AppTelemetryPolicy.kt)
+
 ## app/src/main/java/io/nekohasekai/sagernet/bg/BaseService.kt
 
 - [`app/src/main/java/io/nekohasekai/sagernet/bg/BaseService.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/BaseService.kt)
@@ -328,6 +343,14 @@
 ## app/src/main/java/io/nekohasekai/sagernet/bg/ProxyService.kt
 
 - [`app/src/main/java/io/nekohasekai/sagernet/bg/ProxyService.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/ProxyService.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/bg/RuProtectionManager.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/bg/RuProtectionManager.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/RuProtectionManager.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/bg/RuProtectionPolicy.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/bg/RuProtectionPolicy.kt`](../../app/src/main/java/io/nekohasekai/sagernet/bg/RuProtectionPolicy.kt)
 
 ## app/src/main/java/io/nekohasekai/sagernet/bg/SagerConnection.kt
 
@@ -646,6 +669,10 @@
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/AppManagerActivity.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/AppManagerActivity.kt)
 
+## app/src/main/java/io/nekohasekai/sagernet/ui/AppMonitorActivity.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/AppMonitorActivity.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/AppMonitorActivity.kt)
+
 ## app/src/main/java/io/nekohasekai/sagernet/ui/AppUpdateFragment.kt
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/AppUpdateFragment.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/AppUpdateFragment.kt)
@@ -761,6 +788,10 @@
 ## app/src/main/java/io/nekohasekai/sagernet/ui/RouteSettingsActivity.kt
 
 - [`app/src/main/java/io/nekohasekai/sagernet/ui/RouteSettingsActivity.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/RouteSettingsActivity.kt)
+
+## app/src/main/java/io/nekohasekai/sagernet/ui/RuExitAndMonitorUiHelper.kt
+
+- [`app/src/main/java/io/nekohasekai/sagernet/ui/RuExitAndMonitorUiHelper.kt`](../../app/src/main/java/io/nekohasekai/sagernet/ui/RuExitAndMonitorUiHelper.kt)
 
 ## app/src/main/java/io/nekohasekai/sagernet/ui/ScannerActivity.kt
 
@@ -1346,6 +1377,7 @@
 - [`app/src/main/res/values/remote_actions.xml`](../../app/src/main/res/values/remote_actions.xml)
 - [`app/src/main/res/values/remote_diagnostics.xml`](../../app/src/main/res/values/remote_diagnostics.xml)
 - [`app/src/main/res/values/remote_focus.xml`](../../app/src/main/res/values/remote_focus.xml)
+- [`app/src/main/res/values/ru_protection.xml`](../../app/src/main/res/values/ru_protection.xml)
 - [`app/src/main/res/values/strings.xml`](../../app/src/main/res/values/strings.xml)
 - [`app/src/main/res/values/themes.xml`](../../app/src/main/res/values/themes.xml)
 - [`app/src/main/res/values/tv_feedback.xml`](../../app/src/main/res/values/tv_feedback.xml)
@@ -1426,6 +1458,7 @@
 - [`app/src/main/res/values-ru/release_notes.xml`](../../app/src/main/res/values-ru/release_notes.xml)
 - [`app/src/main/res/values-ru/remote_actions.xml`](../../app/src/main/res/values-ru/remote_actions.xml)
 - [`app/src/main/res/values-ru/remote_diagnostics.xml`](../../app/src/main/res/values-ru/remote_diagnostics.xml)
+- [`app/src/main/res/values-ru/ru_protection.xml`](../../app/src/main/res/values-ru/ru_protection.xml)
 - [`app/src/main/res/values-ru/strings.xml`](../../app/src/main/res/values-ru/strings.xml)
 - [`app/src/main/res/values-ru/tv_feedback.xml`](../../app/src/main/res/values-ru/tv_feedback.xml)
 - [`app/src/main/res/values-ru/tv_groups.xml`](../../app/src/main/res/values-ru/tv_groups.xml)
@@ -1458,6 +1491,7 @@
 - [`app/src/main/res/values-zh-rCN/release_notes.xml`](../../app/src/main/res/values-zh-rCN/release_notes.xml)
 - [`app/src/main/res/values-zh-rCN/remote_actions.xml`](../../app/src/main/res/values-zh-rCN/remote_actions.xml)
 - [`app/src/main/res/values-zh-rCN/remote_diagnostics.xml`](../../app/src/main/res/values-zh-rCN/remote_diagnostics.xml)
+- [`app/src/main/res/values-zh-rCN/ru_protection.xml`](../../app/src/main/res/values-zh-rCN/ru_protection.xml)
 - [`app/src/main/res/values-zh-rCN/strings.xml`](../../app/src/main/res/values-zh-rCN/strings.xml)
 - [`app/src/main/res/values-zh-rCN/tv_feedback.xml`](../../app/src/main/res/values-zh-rCN/tv_feedback.xml)
 - [`app/src/main/res/values-zh-rCN/tv_groups.xml`](../../app/src/main/res/values-zh-rCN/tv_groups.xml)
@@ -1504,6 +1538,8 @@
 
 ## app/src/test
 
+- [`app/src/test/java/io/nekohasekai/sagernet/bg/AppTelemetryPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/bg/AppTelemetryPolicyTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/bg/RuProtectionPolicyTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/bg/RuProtectionPolicyTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresetsAndTunerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/byedpi/ByeDpiPresetsAndTunerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/fmt/v2ray/UnsupportedV2RayTransportTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/fmt/v2ray/UnsupportedV2RayTransportTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/group/BoundedConnectionCheckTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/group/BoundedConnectionCheckTest.kt)

@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.SystemClock
+import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.bg.GuardedProcessPool
 import io.nekohasekai.sagernet.bg.proto.BoxInstance
 import io.nekohasekai.sagernet.bg.proto.SpeedTestInstance
@@ -65,6 +66,7 @@ object DiagnosticSandboxRunner {
             "byedpi_probe" -> byeDpiProbe(context, args)
             "inspect_built_config" -> inspectBuiltConfig(args)
             "protocol_matrix_benchmark" -> protocolMatrixBenchmark(args, probeLock)
+            "ip_leak_check" -> ipLeakCheck(context, args, probeLock)
             else -> error("Unsupported sandbox action: $action")
         }
     }
@@ -308,7 +310,15 @@ object DiagnosticSandboxRunner {
         val proxy = when (via) {
             "active_tunnel" -> {
                 require(DataStore.serviceState.connected) { "VPN tunnel is not connected" }
-                Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", DataStore.mixedPort))
+                val hasMixedInbound = DataStore.serviceMode != Key.MODE_VPN ||
+                    !DataStore.ruProtection ||
+                    DataStore.allowAccess ||
+                    DataStore.appendHttpProxy
+                if (hasMixedInbound) {
+                    Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", DataStore.mixedPort))
+                } else {
+                    Proxy.NO_PROXY
+                }
             }
             "socks_port" -> {
                 val p = explicitSocksPort ?: error("socks_port is required for via=socks_port")
@@ -772,6 +782,106 @@ object DiagnosticSandboxRunner {
             runCatching { upstream?.close() }
             runCatching { client.close() }
         }
+    }
+
+    private fun ipLeakCheck(context: Context, args: JSONObject, probeLock: Any): JSONObject {
+        val rawUrl = args.optString("url", "").trim().ifBlank { "https://api.ipify.org" }
+        val urlStr = DiagnosticSandboxPolicy.sanitizeProbeUrl(rawUrl)
+        val timeoutMs = args.optInt("timeout_ms", 6_000).coerceIn(1_000, 15_000)
+
+        fun fetchIpOverNetwork(network: android.net.Network?, proxy: Proxy?): JSONObject {
+            val out = JSONObject().put("url", urlStr)
+            val started = SystemClock.elapsedRealtime()
+            var conn: HttpURLConnection? = null
+            return try {
+                val parsed = URL(urlStr)
+                conn = (if (network != null) network.openConnection(parsed) else parsed.openConnection(proxy ?: Proxy.NO_PROXY)) as HttpURLConnection
+                conn.connectTimeout = timeoutMs
+                conn.readTimeout = timeoutMs
+                conn.instanceFollowRedirects = true
+                conn.setRequestProperty("User-Agent", "TunXBox-Sandbox/1.0")
+                val code = conn.responseCode
+                val stream = if (code in 200..399) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }?.trim().orEmpty().take(128)
+                out.put("ok", code in 200..399)
+                    .put("statusCode", code)
+                    .put("ip", body)
+                    .put("latencyMs", (SystemClock.elapsedRealtime() - started).coerceAtLeast(1L))
+            } catch (t: Throwable) {
+                out.put("ok", false)
+                    .put("latencyMs", (SystemClock.elapsedRealtime() - started).coerceAtLeast(1L))
+                    .put("error", DiagnosticLogRedactor.redactLine("${t.javaClass.simpleName}: ${t.message.orEmpty()}"))
+            } finally {
+                runCatching { conn?.disconnect() }
+            }
+        }
+
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val physicalNet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && cm != null) {
+            cm.allNetworks.firstOrNull { net ->
+                val caps = cm.getNetworkCapabilities(net) ?: return@firstOrNull false
+                !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }
+        } else {
+            null
+        }
+        val directProbe = fetchIpOverNetwork(physicalNet, Proxy.NO_PROXY)
+
+        val vpnConnected = DataStore.serviceState.connected
+        val tunnelProbe = if (vpnConnected) {
+            val hasMixed = DataStore.serviceMode != Key.MODE_VPN ||
+                !DataStore.ruProtection ||
+                DataStore.allowAccess ||
+                DataStore.appendHttpProxy
+            val p = if (hasMixed) {
+                Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", DataStore.mixedPort))
+            } else {
+                Proxy.NO_PROXY
+            }
+            fetchIpOverNetwork(null, p)
+        } else {
+            JSONObject().put("ok", false).put("error", "VPN tunnel is not connected")
+        }
+
+        val exitId = DataStore.globalExitProxy
+        val exitEntity = if (DataStore.globalExitProxyEnabled && exitId > 0L) {
+            runCatching { ProfileManager.getProfile(exitId) }.getOrNull()
+        } else {
+            null
+        }
+        val expectedExitIp = exitEntity?.let { ent ->
+            runCatching {
+                val host = ent.requireBean().serverAddress
+                if (host.isBlank()) null else resolvePhysicalIpv4(context, host)?.hostAddress ?: host
+            }.getOrNull()
+        }
+
+        val directIp = directProbe.optString("ip", "")
+        val tunnelIp = tunnelProbe.optString("ip", "")
+        val ruDirectProbe = if (vpnConnected) {
+            runBlocking(Dispatchers.IO) {
+                executeHttpProbe("https://www.yandex.ru/generate_204", Proxy.NO_PROXY, timeoutMs, 1024, 0)
+            }
+        } else {
+            JSONObject().put("ok", false).put("skipped", true)
+        }
+
+        return JSONObject()
+            .put("action", "ip_leak_check")
+            .put("vpnConnected", vpnConnected)
+            .put("ruProtection", DataStore.ruProtection)
+            .put("globalExitProxyEnabled", DataStore.globalExitProxyEnabled)
+            .put("globalExitProxyId", exitId)
+            .put("expectedExitIp", expectedExitIp ?: JSONObject.NULL)
+            .put("directProbe", directProbe)
+            .put("tunnelProbe", tunnelProbe)
+            .put("ruDirectProbe", ruDirectProbe)
+            .put("ipsDiffer", directIp.isNotBlank() && tunnelIp.isNotBlank() && directIp != tunnelIp)
+            .put(
+                "expectedVpsMatchesTunnel",
+                expectedExitIp != null && tunnelIp.isNotBlank() && tunnelIp == expectedExitIp,
+            )
     }
 
     private fun resolvePhysicalIpv4(context: Context, host: String): Inet4Address? {

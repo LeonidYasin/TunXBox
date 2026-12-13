@@ -30,6 +30,7 @@ import com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.bg.RuProtectionManager
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.databinding.LayoutAppsBinding
 import io.nekohasekai.sagernet.databinding.LayoutAppsItemBinding
@@ -92,9 +93,11 @@ class AppManagerActivity : ThemedActivity() {
         }
 
         override fun onClick(v: View?) {
-            if (isProxiedApp(item)) proxiedUids.delete(item.uid) else proxiedUids[item.uid] = true
+            val nowChecked = !isProxiedApp(item)
+            if (nowChecked) proxiedUids[item.uid] = true else proxiedUids.delete(item.uid)
             DataStore.individual = apps.filter { isProxiedApp(it) }
                 .joinToString("\n") { it.packageName }
+            RuProtectionManager.recordManualAppToggle(item.packageName, nowChecked)
 
             appsAdapter.notifyItemRangeChanged(0, appsAdapter.itemCount, SWITCH)
         }
@@ -263,14 +266,34 @@ class AppManagerActivity : ThemedActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.action_exclude_ru_apps -> {
+                runOnDefaultDispatcher {
+                    val count = RuProtectionManager.resetAndApplyRuExclusions(cachedApps.keys)
+                    initProxiedUids()
+                    apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
+                    onMainDispatcher {
+                        binding.bypassGroup.check(R.id.appProxyModeBypass)
+                        appsAdapter.filter.filter(binding.search.text?.toString() ?: "")
+                        Snackbar.make(
+                            binding.list,
+                            getString(R.string.ru_protection_apps_excluded_snack, count),
+                            Snackbar.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                return true
+            }
+
             R.id.action_invert_selections -> {
                 runOnDefaultDispatcher {
                     val proxiedUidsOld = proxiedUids.clone()
                     for (app in apps) {
                         if (proxiedUidsOld.contains(app.uid)) {
                             proxiedUids.delete(app.uid)
+                            RuProtectionManager.recordManualAppToggle(app.packageName, false)
                         } else {
                             proxiedUids[app.uid] = true
+                            RuProtectionManager.recordManualAppToggle(app.packageName, true)
                         }
                     }
                     DataStore.individual = apps.filter { isProxiedApp(it) }
@@ -288,6 +311,7 @@ class AppManagerActivity : ThemedActivity() {
                 runOnDefaultDispatcher {
                     proxiedUids.clear()
                     DataStore.individual = ""
+                    RuProtectionManager.recordAllRuAppsKeptInVpn(cachedApps.keys)
                     apps = apps.sortedWith(compareBy({ !isProxiedApp(it) }, { it.name.toString() }))
                     onMainDispatcher {
                         appsAdapter.filter.filter(binding.search.text?.toString() ?: "")

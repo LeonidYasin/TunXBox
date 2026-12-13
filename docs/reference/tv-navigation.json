@@ -34,6 +34,9 @@
     "GROUP_DELETE": "Подтверждение удаления группы",
     "LAN_PROXY": "Адрес прокси в локальной сети",
     "BYEDPI_STANDALONE": "Автономный ByeDPI (TCP-совместимость без VPN)",
+    "RU_PROTECTION": "Защита РФ (прямой RU-IP, анти-утечки и исключения)",
+    "EXIT_VPS": "Глобальный выходной VPS (постоянный IP)",
+    "APP_MONITOR": "Монитор приложений и телеметрии",
     "CLI_CONSOLE": "CLI-терминал и скрипты"
   },
   "edges": [
@@ -136,6 +139,24 @@
       "from": "TV",
       "to": "BYEDPI_STANDALONE",
       "action": "BYEDPI_STANDALONE",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
+      "to": "RU_PROTECTION",
+      "action": "RU_PROTECTION",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
+      "to": "EXIT_VPS",
+      "action": "EXIT_VPS",
+      "confirm": 1
+    },
+    {
+      "from": "TV",
+      "to": "APP_MONITOR",
+      "action": "APP_MONITOR",
       "confirm": 1
     },
     {
@@ -332,6 +353,9 @@
       "SUBSCRIPTION_DIAGNOSTICS",
       "HOME",
       "BYEDPI_STANDALONE",
+      "RU_PROTECTION",
+      "EXIT_VPS",
+      "APP_MONITOR",
       "CLI_CONSOLE",
       "MORE",
       "RESTART_APP",

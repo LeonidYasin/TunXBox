@@ -102,7 +102,7 @@ class VpnService : BaseVpnService(),
         val builder = Builder().setConfigureIntent(SagerNet.configureIntent(this))
             .setSession(getString(R.string.app_name))
             .setMtu(DataStore.mtu)
-        val ipv6Mode = DataStore.ipv6Mode
+        val ipv6Mode = if (DataStore.ruProtection) IPv6Mode.DISABLE else DataStore.ipv6Mode
 
         // address
         builder.addAddress(PRIVATE_VLAN4_CLIENT, 30)
@@ -142,31 +142,42 @@ class VpnService : BaseVpnService(),
             it[0].hysteriaBean?.protocol == HysteriaBean.PROTOCOL_FAKETCP
         }
 
-        if (proxyApps || needBypassRootUid) {
-            val individual = mutableSetOf<String>()
-            val allApps by lazy {
-                packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS).filter {
-                    when (it.packageName) {
-                        packageName -> false
-                        "android" -> true
-                        else -> it.requestedPermissions?.contains(Manifest.permission.INTERNET) == true
-                    }
-                }.map {
-                    it.packageName
+        val allInstalledApps by lazy {
+            packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS).filter {
+                when (it.packageName) {
+                    packageName -> false
+                    "android" -> true
+                    else -> it.requestedPermissions?.contains(Manifest.permission.INTERNET) == true
                 }
+            }.map {
+                it.packageName
             }
+        }
+        val ruExclusions = if (DataStore.ruProtection && bypass) {
+            RuProtectionManager.activeExclusions(allInstalledApps.toSet(), this)
+        } else {
+            emptySet()
+        }
+
+        if (proxyApps || needBypassRootUid || ruExclusions.isNotEmpty()) {
+            val individual = mutableSetOf<String>()
             if (proxyApps) {
                 individual.addAll(DataStore.individual.split('\n').filter { it.isNotBlank() })
+                if (bypass && ruExclusions.isNotEmpty()) {
+                    individual.addAll(ruExclusions)
+                }
                 if (bypass && needBypassRootUid) {
-                    val individualNew = allApps.toMutableList()
+                    val individualNew = allInstalledApps.toMutableList()
                     individualNew.removeAll(individual)
                     individual.clear()
                     individual.addAll(individualNew)
                     bypass = false
                 }
-            } else {
-                individual.addAll(allApps)
+            } else if (needBypassRootUid) {
+                individual.addAll(allInstalledApps)
                 bypass = false
+            } else {
+                individual.addAll(ruExclusions)
             }
 
             val added = mutableListOf<String>()

@@ -127,6 +127,9 @@ class MainBrowseFragment : BrowseSupportFragment() {
         private const val TV_OVERLAY = 21L
         private const val BYEDPI_STANDALONE = 22L
         private const val CLI_CONSOLE = 23L
+        private const val RU_PROTECTION = 24L
+        private const val EXIT_VPS = 25L
+        private const val APP_MONITOR = 26L
         // Replaced by instrumentation before a fixture ranking. A cancelled screen must not
         // leave its unfinished probe occupying the next explicit test in the same process.
         internal var qualityWorker=io.nekohasekai.sagernet.group.BoundedConnectionCheck()
@@ -467,12 +470,19 @@ class MainBrowseFragment : BrowseSupportFragment() {
         val updating = group != null && GroupUpdater.updating.contains(group.id)
         toolsAdapter.setItems(listOf(TvAction(FULL_TOOLS,getString(R.string.tv_all_functions),getString(R.string.tv_all_functions_hint),R.drawable.baseline_construction_24))+
             TvFunctionCatalog.entries(requireContext(),DataStore.enableClashAPI,io.nekohasekai.sagernet.ktx.isPlay).map {TvFunctionCard(it.id,it.title)}, diff)
+        val ruProtectionOn = DataStore.ruProtection
+        val ruExcludedCount = if (ruProtectionOn) io.nekohasekai.sagernet.bg.RuProtectionManager.activeExcludedCount() else 0
+        val exitVpsOn = DataStore.globalExitProxyEnabled && DataStore.globalExitProxy > 0L
+        val exitVpsSummary = io.nekohasekai.sagernet.ui.RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
         operationsAdapter.setItems(listOf(
             TvAction(PROFILE_ACTIONS, getString(R.string.tv_actions), getString(R.string.tv_actions_hint), R.drawable.ic_image_edit, DataStore.selectedProxy > 0),
             TvAction(UPDATE, getString(R.string.tv_update_group), getString(if (updating) R.string.tv_updating else if (group?.type != GroupType.SUBSCRIPTION) R.string.tv_not_subscription else R.string.tv_update_group), R.drawable.ic_social_share, group?.type == GroupType.SUBSCRIPTION && !updating),
             TvAction(SUBSCRIPTION_DIAGNOSTICS, getString(R.string.subscription_attempt_title), getString(R.string.subscription_attempt_description), R.drawable.ic_baseline_bug_report_24, group?.type == GroupType.SUBSCRIPTION),
             TvAction(HOME, getString(R.string.tv_home), getString(R.string.tv_home_hint), R.drawable.ic_maps_directions),
             TvAction(BYEDPI_STANDALONE, getString(R.string.byedpi_standalone_tile_title), getString(R.string.byedpi_standalone_tile_hint), R.drawable.ic_baseline_security_24),
+            TvAction(RU_PROTECTION, getString(R.string.ru_protection_tv_tile_title), if (ruProtectionOn) getString(R.string.ru_protection_tv_status_on, ruExcludedCount) else getString(R.string.ru_protection_tv_status_off), R.drawable.ic_baseline_security_24, highlighted = ruProtectionOn, iconTint = if (ruProtectionOn) android.graphics.Color.rgb(74, 222, 128) else null),
+            TvAction(EXIT_VPS, getString(R.string.global_exit_vps_title), exitVpsSummary, R.drawable.ic_baseline_nat_24, highlighted = exitVpsOn, iconTint = if (exitVpsOn) android.graphics.Color.rgb(96, 165, 250) else null),
+            TvAction(APP_MONITOR, getString(R.string.app_monitor_title), getString(R.string.app_monitor_tile_hint), R.drawable.ic_navigation_apps),
             TvAction(CLI_CONSOLE, getString(R.string.tv_cli_tile_title), getString(R.string.tv_cli_tile_hint), R.drawable.ic_baseline_bug_report_24),
             TvAction(MORE, getString(R.string.tv_more_import), getString(R.string.tv_more_hint), R.drawable.ic_action_note_add),
             TvAction(RESTART_APP, getString(R.string.app_restart), getString(R.string.app_restart_hint), R.drawable.ic_baseline_refresh_24),
@@ -903,6 +913,23 @@ class MainBrowseFragment : BrowseSupportFragment() {
             openProfileActions(created.id)
         }
         CLI_CONSOLE -> startActivity(Intent(requireContext(), io.nekohasekai.sagernet.ui.diagnostics.CliConsoleActivity::class.java))
+        RU_PROTECTION -> launchWork {
+            val next = !DataStore.ruProtection
+            val count = withContext(Dispatchers.IO) {
+                io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                    next,
+                    requireContext(),
+                    reloadIfRunning = true,
+                )
+            }
+            requestSnapshot()
+            toast(
+                if (next) getString(R.string.ru_protection_enabled_toast, count)
+                else getString(R.string.ru_protection_disabled_toast)
+            )
+        }
+        EXIT_VPS -> io.nekohasekai.sagernet.ui.RuExitAndMonitorUiHelper.openExitVpsDialog(requireActivity()) { requestSnapshot() }
+        APP_MONITOR -> startActivity(Intent(requireContext(), io.nekohasekai.sagernet.ui.AppMonitorActivity::class.java))
         APP_UPDATE -> handleAppUpdateTile()
         AUTO_FAILOVER -> showAutoFailover()
         TV_OVERLAY -> TvOverlayUiHelper.openSettingsDialog(requireActivity()) { refreshConnectionCards() }
@@ -928,6 +955,8 @@ class MainBrowseFragment : BrowseSupportFragment() {
             "open_diagnostics" -> { showConnectionDiagnostics(); true }
             "open_lan_mcp" -> { openFullScreen(R.id.nav_remote_diagnostics); true }
             "open_cli" -> { handleAction(CLI_CONSOLE); true }
+            "open_app_monitor" -> { handleAction(APP_MONITOR); true }
+            "open_exit_vps" -> { handleAction(EXIT_VPS); true }
             "open_settings" -> { openFullScreen(R.id.nav_settings); true }
             "open_profile_actions" -> {
                 val targetId = idArg.takeIf { it > 0L } ?: DataStore.selectedProxy
@@ -1084,6 +1113,19 @@ class MainBrowseFragment : BrowseSupportFragment() {
                     entity = entity,
                     isActiveProfile = id == activeProfileId() && phase in setOf(TvVpnPhase.CONNECTING, TvVpnPhase.CONNECTED),
                 ) { requestSnapshot() }
+            })
+        }
+        if (entity.type != ProxyEntity.TYPE_CHAIN) {
+            val isCurrentExitVps = DataStore.globalExitProxyEnabled && DataStore.globalExitProxy == id
+            val exitVpsLabel = if (isCurrentExitVps) {
+                R.string.global_exit_vps_unset_action
+            } else {
+                R.string.global_exit_vps_set_action
+            }
+            options.add(exitVpsLabel to {
+                io.nekohasekai.sagernet.ui.RuExitAndMonitorUiHelper.toggleProfileAsExitVps(requireActivity(), entity) {
+                    requestSnapshot()
+                }
             })
         }
         options.add(R.string.tv_details to {

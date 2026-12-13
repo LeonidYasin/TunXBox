@@ -151,6 +151,15 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var proxyApps by configurationStore.boolean(Key.PROXY_APPS)
     var bypass by configurationStore.boolean(Key.BYPASS_MODE) { true }
     var individual by configurationStore.string(Key.INDIVIDUAL)
+    var ruProtection by configurationStore.boolean(Key.RU_PROTECTION) { true }
+    var ruProtectionAutoExcluded by configurationStore.string(Key.RU_PROTECTION_AUTO_EXCLUDED)
+    var ruProtectionManualInclude by configurationStore.string(Key.RU_PROTECTION_MANUAL_INCLUDE)
+    var ruProtectionAutoProxyApps by configurationStore.boolean(Key.RU_PROTECTION_AUTO_PROXY_APPS)
+    var globalExitProxyEnabled by configurationStore.boolean(Key.GLOBAL_EXIT_PROXY_ENABLED) { false }
+    var globalExitProxy by configurationStore.long(Key.GLOBAL_EXIT_PROXY)
+    var appMonitorEnabled by configurationStore.boolean(Key.APP_MONITOR_ENABLED) { true }
+    var appMonitorAutoExcludeRu by configurationStore.boolean(Key.APP_MONITOR_AUTO_EXCLUDE_RU) { true }
+    var ruTelemetryAutoExcluded by configurationStore.string(Key.RU_TELEMETRY_AUTO_EXCLUDED)
     var showDirectSpeed by configurationStore.boolean(Key.SHOW_DIRECT_SPEED) { true }
 
     val persistAcrossReboot by configurationStore.boolean(Key.PERSIST_ACROSS_REBOOT) { false }

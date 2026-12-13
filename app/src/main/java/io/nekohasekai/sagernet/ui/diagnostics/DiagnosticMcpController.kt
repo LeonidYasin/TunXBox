@@ -193,6 +193,11 @@ object DiagnosticMcpController {
                     put("autoFailoverOrder", JSONArray(TvAutoFailoverPreferences.fallbackOrder))
                     put("tvOverlayMode", TvOverlayPreferences.mode.id)
                     put("tvOverlayDurationSeconds", TvOverlayPreferences.durationSeconds)
+                    put("ruProtection", DataStore.ruProtection)
+                    put("globalExitProxyEnabled", DataStore.globalExitProxyEnabled)
+                    put("globalExitProxyId", DataStore.globalExitProxy)
+                    put("appMonitorEnabled", DataStore.appMonitorEnabled)
+                    put("appMonitorAutoExcludeRu", DataStore.appMonitorAutoExcludeRu)
                     put("canRequestPackageInstalls", io.nekohasekai.sagernet.ui.update.GitHubUpdater(SagerNet.application).canInstall())
                     put("mcpPort", currentPort() ?: -1)
                     put("mcpRemoteControl", DiagnosticMcpPreferences.allowRemoteControl)
@@ -812,6 +817,26 @@ object DiagnosticMcpController {
             if (settings.has("enable_dns_routing")) {
                 DataStore.enableDnsRouting = settings.getBoolean("enable_dns_routing")
             }
+            if (settings.has("ru_protection")) {
+                val ctx = appContext ?: SagerNet.application
+                io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                    settings.getBoolean("ru_protection"),
+                    ctx,
+                    reloadIfRunning = false,
+                )
+            }
+            if (settings.has("global_exit_proxy_id")) {
+                DataStore.globalExitProxy = settings.getLong("global_exit_proxy_id")
+            }
+            if (settings.has("global_exit_proxy_enabled")) {
+                DataStore.globalExitProxyEnabled = settings.getBoolean("global_exit_proxy_enabled")
+            }
+            if (settings.has("app_monitor_enabled")) {
+                DataStore.appMonitorEnabled = settings.getBoolean("app_monitor_enabled")
+            }
+            if (settings.has("app_monitor_auto_exclude_ru")) {
+                DataStore.appMonitorAutoExcludeRu = settings.getBoolean("app_monitor_auto_exclude_ru")
+            }
             val reload = settings.optBoolean("reload", false) && DataStore.serviceState.started
             if (reload) {
                 SagerNet.reloadService()
@@ -825,6 +850,11 @@ object DiagnosticMcpController {
                 .put("mtu", DataStore.mtu)
                 .put("ipv6Mode", DataStore.ipv6Mode)
                 .put("enableDnsRouting", DataStore.enableDnsRouting)
+                .put("ruProtection", DataStore.ruProtection)
+                .put("globalExitProxyEnabled", DataStore.globalExitProxyEnabled)
+                .put("globalExitProxyId", DataStore.globalExitProxy)
+                .put("appMonitorEnabled", DataStore.appMonitorEnabled)
+                .put("appMonitorAutoExcludeRu", DataStore.appMonitorAutoExcludeRu)
                 .put("reloaded", reload)
         }
 
@@ -939,6 +969,107 @@ object DiagnosticMcpController {
 
         override fun runCli(args: JSONObject): JSONObject {
             return DiagnosticCliEngine.execute(this, args)
+        }
+
+        override fun appTelemetry(action: String, args: JSONObject): JSONObject {
+            val ctx = appContext ?: SagerNet.application
+            return when (action.lowercase()) {
+                "clear" -> {
+                    io.nekohasekai.sagernet.bg.AppTelemetryJournal.clear(ctx)
+                    JSONObject().put("cleared", true)
+                }
+                "exclude" -> {
+                    val pkg = args.optString("package", "").trim()
+                    require(pkg.isNotEmpty()) { "package is required" }
+                    io.nekohasekai.sagernet.bg.RuProtectionManager.setAppExcludedManually(pkg, true, ctx, reloadIfRunning = true)
+                    JSONObject().put("package", pkg).put("excluded", true)
+                }
+                "include" -> {
+                    val pkg = args.optString("package", "").trim()
+                    require(pkg.isNotEmpty()) { "package is required" }
+                    io.nekohasekai.sagernet.bg.RuProtectionManager.setAppExcludedManually(pkg, false, ctx, reloadIfRunning = true)
+                    JSONObject().put("package", pkg).put("excluded", false)
+                }
+                else -> io.nekohasekai.sagernet.bg.AppTelemetryJournal.toJson(
+                    io.nekohasekai.sagernet.bg.AppTelemetryJournal.readSnapshot(ctx)
+                )
+            }
+        }
+
+        override fun configureRuProtection(args: JSONObject): JSONObject {
+            val ctx = appContext ?: SagerNet.application
+            if (args.has("enabled")) {
+                io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                    args.getBoolean("enabled"),
+                    ctx,
+                    reloadIfRunning = false,
+                )
+            }
+            if (args.has("monitor_enabled")) {
+                DataStore.appMonitorEnabled = args.getBoolean("monitor_enabled")
+            }
+            if (args.has("auto_exclude_ru")) {
+                DataStore.appMonitorAutoExcludeRu = args.getBoolean("auto_exclude_ru")
+            }
+            if (args.has("global_exit_proxy_id")) {
+                DataStore.globalExitProxy = args.getLong("global_exit_proxy_id")
+            }
+            if (args.has("global_exit_proxy_enabled")) {
+                DataStore.globalExitProxyEnabled = args.getBoolean("global_exit_proxy_enabled")
+            }
+            args.optJSONArray("exclude_packages")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val pkg = arr.optString(i, "").trim()
+                    if (pkg.isNotEmpty()) {
+                        io.nekohasekai.sagernet.bg.RuProtectionManager.setAppExcludedManually(
+                            pkg,
+                            excluded = true,
+                            context = ctx,
+                            reloadIfRunning = false,
+                        )
+                    }
+                }
+            }
+            args.optJSONArray("include_packages")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val pkg = arr.optString(i, "").trim()
+                    if (pkg.isNotEmpty()) {
+                        io.nekohasekai.sagernet.bg.RuProtectionManager.setAppExcludedManually(
+                            pkg,
+                            excluded = false,
+                            context = ctx,
+                            reloadIfRunning = false,
+                        )
+                    }
+                }
+            }
+            if (args.optBoolean("rescan_catalog", false)) {
+                io.nekohasekai.sagernet.utils.PackageCache.awaitLoadSync()
+                io.nekohasekai.sagernet.bg.RuProtectionManager.syncFromPackageCache(
+                    io.nekohasekai.sagernet.utils.PackageCache.installedPackages.keys,
+                    notifyReload = false,
+                    context = ctx,
+                )
+            }
+            if (args.optBoolean("clear_telemetry", false)) {
+                io.nekohasekai.sagernet.bg.AppTelemetryJournal.clear(ctx)
+            }
+            val shouldReload = args.optBoolean("reload", true) && DataStore.serviceState.started
+            if (shouldReload) {
+                SagerNet.reloadService()
+            }
+            val excludedApps = io.nekohasekai.sagernet.bg.RuProtectionPolicy.parsePackageList(DataStore.individual).sorted()
+            val promotedApps = io.nekohasekai.sagernet.bg.RuProtectionManager.telemetryPromotedPackages().sorted()
+            return JSONObject()
+                .put("ruProtection", DataStore.ruProtection)
+                .put("monitorEnabled", DataStore.appMonitorEnabled)
+                .put("autoExcludeRu", DataStore.appMonitorAutoExcludeRu)
+                .put("globalExitProxyEnabled", DataStore.globalExitProxyEnabled)
+                .put("globalExitProxyId", DataStore.globalExitProxy)
+                .put("excludedCount", excludedApps.size)
+                .put("excludedApps", JSONArray(excludedApps))
+                .put("telemetryPromotedApps", JSONArray(promotedApps))
+                .put("reloaded", shouldReload)
         }
 
         private fun sanitizedProfile(entity: io.nekohasekai.sagernet.database.ProxyEntity): JSONObject {

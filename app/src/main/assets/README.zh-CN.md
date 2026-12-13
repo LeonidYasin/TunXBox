@@ -25,6 +25,9 @@
 | **原生 Android TV 界面 (Leanback)** | 专为电视遥控器优化（`MainBrowseFragment`）：大卡片、稳定行焦点、快捷键（`Menu` / `Info` / `Play/Pause`）、自动 URL 检测，并在检测到活跃媒体流量 (`rx >= 8 KB/s`) 时保护视频播放不被误切换。 |
 | **多语言支持 (`EN` / `RU` / `ZH-CN`)** | 完整覆盖英语、俄语与简体中文界面、设置、通知、底部悬浮条及应用内文档，支持界面内即时切换语言。 |
 | **TCP 传输兼容性模块 (`ByeDPI` / `libbyedpi.so`)** | 基于 MIT 协议 `ciadpi` v0.17.3 编译并集成 `protect_path`。支持独立本地 SOCKS5 模式及 TCP 配置兼容性增强，内置延迟与吞吐量自动优选器。 |
+| **俄罗斯直连与防泄漏保护** | 手机与 TV 一键启用：在系统层自动排除常见俄语区银行/政务/流媒体应用（含新装应用自动识别），关闭 FakeDNS 与 IPv6、隐藏闲置 `2080` 本地端口，拦截 STUN/WebRTC 探测与第三方 DoH 绕过，并使用本地 DNS 与 `.ru`/`.рф`/`geosite:ru`/`geoip:ru` 直连分流。 |
+| **全局出口 VPS（固定出口 IP）** | 在任意订阅节点或自动切换节点后串联您的固定 IP VPS（`detour`），外网始终保持固定 IP，同时保持俄区直连分流不受影响。 |
+| **应用网络监控与遥测自动排除** | 采集真实连接与拦截探针审计（`STUN`、`DoH`、局域网扫描、IP 查询、RU 遥测），支持手机、TV 及 CLI/MCP（`29` 个工具，含 `get_app_telemetry`、`configure_ru_protection`、`ip_leak_check`）查看，并可自动识别非浏览器俄区应用（支持一键回退）。 |
 | **无干扰 TV 底部状态提示条 (可选)** | 轻量级底部 HUD（`alerts` / `all` 模式，可调停留时长），在全屏应用上方显示状态与切换提示，同时通过 `FLAG_NOT_FOCUSABLE` / `FLAG_NOT_TOUCHABLE` 保证不抢占遥控器焦点。 |
 | **局域网传输与设备发现** | 支持手机与电视间通过二维码/本地网页 (`tv-transfer.html`) 传输配置与分组，并通过局域网 UDP 发现 (`224.0.0.167:8767`) 与热点 HTTP 子网扫描快速配对，无需云账号。 |
 | **内置 CLI 控制台、沙盒诊断与 LAN MCP/REST** | 集成 `8766` 端口 HTTP/MCP 服务（27 个工具，仅限本机与私有局域网且需 Bearer 鉴权）、可视化 [CLI 终端](app/src/main/java/io/nekohasekai/sagernet/ui/diagnostics/CliConsoleActivity.kt)、`.txb` 脚本执行与局域网 APK 签名推送。 |

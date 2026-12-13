@@ -183,6 +183,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         if (!select) {
             toolbar.inflateMenu(R.menu.add_profile_menu)
+            toolbar.menu.findItem(R.id.action_ru_protection)?.isChecked = DataStore.ruProtection
             toolbar.setOnMenuItemClickListener(this)
         } else {
             toolbar.setTitle(titleRes)
@@ -247,10 +248,21 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
 
         DataStore.profileCacheStore.registerChangeListener(this)
+        DataStore.configurationStore.registerChangeListener(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!select && isAdded && view != null) {
+            toolbar.menu.findItem(R.id.action_ru_protection)?.isChecked = DataStore.ruProtection
+        }
     }
 
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
         runOnMainDispatcher {
+            if (key == Key.RU_PROTECTION && !select && isAdded && view != null) {
+                toolbar.menu.findItem(R.id.action_ru_protection)?.isChecked = DataStore.ruProtection
+            }
             // editingGroup
             if (key == Key.PROFILE_GROUP) {
                 val targetId = DataStore.editingGroup
@@ -276,6 +288,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     override fun onDestroy() {
         DataStore.profileCacheStore.unregisterChangeListener(this)
+        DataStore.configurationStore.unregisterChangeListener(this)
 
         if (::adapter.isInitialized) {
             GroupManager.removeListener(adapter)
@@ -707,6 +720,37 @@ class ConfigurationFragment @JvmOverloads constructor(
 
             R.id.action_tv_overlay -> {
                 io.nekohasekai.sagernet.ui.tv.TvOverlayUiHelper.openSettingsDialog(requireActivity())
+            }
+
+            R.id.action_ru_protection -> {
+                val next = !DataStore.ruProtection
+                item.isChecked = next
+                runOnDefaultDispatcher {
+                    val count = io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                        next,
+                        requireContext(),
+                        reloadIfRunning = true,
+                    )
+                    onMainDispatcher {
+                        if (isAdded) {
+                            snackbar(
+                                if (next) {
+                                    getString(R.string.ru_protection_enabled_toast, count)
+                                } else {
+                                    getString(R.string.ru_protection_disabled_toast)
+                                }
+                            ).show()
+                        }
+                    }
+                }
+            }
+
+            R.id.action_exit_vps -> {
+                RuExitAndMonitorUiHelper.openExitVpsDialog(requireActivity())
+            }
+
+            R.id.action_app_monitor -> {
+                startActivity(Intent(requireContext(), AppMonitorActivity::class.java))
             }
 
             R.id.action_connection_tcp_ping -> {
