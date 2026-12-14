@@ -1443,13 +1443,19 @@ class LaunchRegressionTest {
 
                 val servers = dns.getJSONArray("servers")
                 var directServerType: String? = null
+                var remoteServer: org.json.JSONObject? = null
                 for (i in 0 until servers.length()) {
                     val s = servers.getJSONObject(i)
-                    if (s.optString("tag") == "dns-direct") {
-                        directServerType = s.optString("address")
+                    when (s.optString("tag")) {
+                        "dns-direct" -> directServerType = s.optString("address")
+                        "dns-remote" -> remoteServer = s
                     }
                 }
                 assertEquals("local", directServerType)
+                assertNotNull("dns-remote must be present", remoteServer)
+                assertEquals("https://8.8.8.8/dns-query", remoteServer!!.optString("address"))
+                assertEquals("proxy", remoteServer.optString("detour"))
+                assertFalse("IP-literal dns-remote must not depend on local address_resolver", remoteServer.has("address_resolver"))
 
                 val inbounds = json.getJSONArray("inbounds")
                 val inboundTags = (0 until inbounds.length()).map { inbounds.getJSONObject(it).optString("tag") }
@@ -1458,6 +1464,11 @@ class LaunchRegressionTest {
                 val route = json.getJSONObject("route")
                 assertTrue("Monitor/protection must enable find_process", route.optBoolean("find_process", false))
                 val outbounds = json.getJSONArray("outbounds")
+                assertTrue((0 until outbounds.length()).any {
+                    val ob = outbounds.getJSONObject(it)
+                    ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_PROXY &&
+                        ob.optJSONObject("domain_resolver")?.optString("server") == "dns-direct"
+                })
                 assertTrue((0 until outbounds.length()).any {
                     val ob = outbounds.getJSONObject(it)
                     ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_BLOCK && ob.optString("type") == "block"

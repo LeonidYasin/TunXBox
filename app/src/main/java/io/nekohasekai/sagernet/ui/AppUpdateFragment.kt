@@ -27,6 +27,7 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
     private lateinit var check: Button
+    private lateinit var versions: Button
     private lateinit var download: Button
     private lateinit var install: Button
     private lateinit var pause: Button
@@ -49,7 +50,8 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
             isFocusableInTouchMode=false;isFocusable=false
             descendantFocusability=android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
-        check=view.findViewById(R.id.update_check);download=view.findViewById(R.id.update_download)
+        check=view.findViewById(R.id.update_check);versions=view.findViewById(R.id.update_versions)
+        download=view.findViewById(R.id.update_download)
         install=view.findViewById(R.id.update_install);pause=view.findViewById(R.id.update_pause)
         stable=view.findViewById(R.id.update_stable);test=view.findViewById(R.id.update_test)
         details=view.findViewById(R.id.update_details)
@@ -58,7 +60,9 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
         view.findViewById<RadioGroup>(R.id.update_channels).setOnCheckedChangeListener { _,_ ->
             restoreEpoch++;offer=null;ready=null;pendingInstall=false;restoreCachedState()
         }
-        check.setOnClickListener { checkLatest() };download.setOnClickListener { downloadApk() }
+        check.setOnClickListener { checkLatest() }
+        versions.setOnClickListener { pickVersion() }
+        download.setOnClickListener { downloadApk() }
         pause.setOnClickListener {
             progressEpoch++;job?.cancel();busy=false
             showPaused();render()
@@ -99,14 +103,14 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
     }
     private fun render() {
         if(view==null)return
-        stable.isEnabled=!busy;test.isEnabled=!busy;check.isEnabled=!busy
+        stable.isEnabled=!busy;test.isEnabled=!busy;check.isEnabled=!busy;versions.isEnabled=!busy
         download.isEnabled=!busy&&offer!=null;install.isEnabled=!busy&&ready!=null;pause.isEnabled=busy
         progress.visibility=if(busy) View.VISIBLE else View.GONE
         updateFocusOrder()
     }
     /** Enabled actions only. Status text has no keyboard focus or movement-method trap. */
     internal fun updateFocusOrder() {
-        val controls=listOf(stable,test,check,download,pause,install,details)
+        val controls=listOf(stable,test,check,versions,download,pause,install,details)
         val enabled=controls.filter {it.isEnabled&&it.visibility==View.VISIBLE}
         controls.forEach {button ->
             button.nextFocusUpId=View.NO_ID;button.nextFocusDownId=View.NO_ID
@@ -149,17 +153,7 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
         work {
             try {
                 val build=withContext(Dispatchers.IO) { updater.check(channel) }
-                offer=build
-                val existingReady=withContext(Dispatchers.IO) { updater.cachedReadyFileOrNull(build) }
-                if(existingReady!=null) {
-                    ready=existingReady
-                    status.text=getString(R.string.update_cached_ready,BuildConfig.VERSION_NAME,build.version,build.versionCode,build.offer.apk.name,build.offer.apk.size,existingReady.absolutePath)
-                } else {
-                    status.text=getString(R.string.update_offer,BuildConfig.VERSION_NAME,build.version,build.versionCode,build.offer.apk.name,build.offer.apk.size,build.commit)
-                    val saved=withContext(Dispatchers.IO) { updater.savedBytes(build) }
-                    if(saved>0)status.append("\n\n"+getString(R.string.update_saved_bytes,saved,build.offer.apk.size))
-                }
-                if(build.versionCode==BuildConfig.VERSION_CODE.toLong()) status.append("\n\n"+getString(R.string.update_same_version))
+                applySelectedBuild(build)
             } catch(cancelled: CancellationException) {
                 throw cancelled
             } catch(error: Exception) {
@@ -173,6 +167,60 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
                 }
                 throw error
             }
+        }
+    }
+    private fun pickVersion() {
+        restoreEpoch++;pendingInstall=false;status.setText(R.string.update_versions_loading);progress.isIndeterminate=true
+        val channel=currentChannel()
+        work {
+            val list=withContext(Dispatchers.IO) { updater.listReleases(channel,includeOlder=true) }
+            if(!isAdded||view==null)return@work
+            if(list.isEmpty()) {
+                status.setText(R.string.update_versions_empty)
+                return@work
+            }
+            val currentCode=BuildConfig.VERSION_CODE.toLong()
+            val cachedStates=withContext(Dispatchers.IO) { list.map { updater.cachedReadyFileOrNull(it)!=null } }
+            val labels=list.mapIndexed { idx, b ->
+                val relation=when {
+                    b.versionCode==currentCode -> getString(R.string.update_version_badge_current)
+                    b.versionCode<currentCode -> getString(R.string.update_version_badge_downgrade)
+                    else -> getString(R.string.update_version_badge_upgrade)
+                }
+                val cacheTag=if(cachedStates[idx]) " · "+getString(R.string.update_version_badge_cached) else ""
+                "${b.version} (vc${b.versionCode}) · $relation$cacheTag"
+            }.toTypedArray()
+            val channelTitle=getString(if(channel==UpdateChannel.TEST) R.string.update_channel_test else R.string.update_channel_stable)
+            androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(getString(R.string.update_versions_dialog_title,channelTitle))
+                .setItems(labels) { _, which ->
+                    val chosen=list.getOrNull(which) ?: return@setItems
+                    scope.launch {
+                        if(!isAdded||view==null)return@launch
+                        applySelectedBuild(chosen)
+                        render()
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel,null)
+                .show()
+        }
+    }
+    private suspend fun applySelectedBuild(build: UpdateBuild) {
+        offer=build
+        val existingReady=withContext(Dispatchers.IO) { updater.cachedReadyFileOrNull(build) }
+        ready=existingReady
+        if(existingReady!=null) {
+            status.text=getString(R.string.update_cached_ready,BuildConfig.VERSION_NAME,build.version,build.versionCode,build.offer.apk.name,build.offer.apk.size,existingReady.absolutePath)
+        } else {
+            status.text=getString(R.string.update_offer,BuildConfig.VERSION_NAME,build.version,build.versionCode,build.offer.apk.name,build.offer.apk.size,build.commit)
+            val saved=withContext(Dispatchers.IO) { updater.savedBytes(build) }
+            if(saved>0)status.append("\n\n"+getString(R.string.update_saved_bytes,saved,build.offer.apk.size))
+        }
+        val currentCode=BuildConfig.VERSION_CODE.toLong()
+        if(build.versionCode==currentCode) {
+            status.append("\n\n"+getString(R.string.update_same_version))
+        } else if(build.versionCode<currentCode) {
+            status.append("\n\n"+getString(R.string.update_downgrade_notice,BuildConfig.VERSION_NAME,build.version))
         }
     }
     private fun downloadApk() {
@@ -190,6 +238,9 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
                 } }
                 progressEpoch++;ready=result.file
                 status.text=getString(R.string.update_ready,result.file.absolutePath,result.signatures.installed.joinToString(),result.signatures.downloaded.joinToString())
+                if(build.versionCode<BuildConfig.VERSION_CODE.toLong()) {
+                    status.append("\n\n"+getString(R.string.update_downgrade_notice,BuildConfig.VERSION_NAME,build.version))
+                }
             } catch(cancelled: CancellationException) {
                 throw cancelled
             } catch(error: Exception) {
@@ -207,11 +258,71 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
         work {
             withContext(Dispatchers.IO) { updater.verifyReady(file,build) }
             if(!isResumed||!isAdded)return@work
-            pendingInstall=!updater.canInstall()
-            withContext(Dispatchers.IO) {UpdateReceipt.expect(requireContext().applicationContext,build.versionCode)}
-            try {updater.install(requireActivity(),file)} catch(error: Exception) {UpdateReceipt.clearExpected(requireContext());throw error}
-            status.setText(if(pendingInstall) R.string.update_install_permission else R.string.update_install_launched)
+            if(build.versionCode<BuildConfig.VERSION_CODE.toLong()) {
+                showDowngradeDialog(build,file)
+                return@work
+            }
+            launchSystemInstaller(build,file)
         }
+    }
+    private suspend fun launchSystemInstaller(build: UpdateBuild,file: File) {
+        pendingInstall=!updater.canInstall()
+        withContext(Dispatchers.IO) {UpdateReceipt.expect(requireContext().applicationContext,build.versionCode)}
+        try {updater.install(requireActivity(),file)} catch(error: Exception) {UpdateReceipt.clearExpected(requireContext());throw error}
+        status.setText(if(pendingInstall) R.string.update_install_permission else R.string.update_install_launched)
+    }
+    private fun showDowngradeDialog(build: UpdateBuild,file: File) {
+        val currentCode=BuildConfig.VERSION_CODE.toLong()
+        val adbCmd="adb install -r -d ${build.offer.apk.name}"
+        val options=arrayOf(
+            getString(R.string.update_downgrade_export_and_uninstall),
+            getString(R.string.update_downgrade_export_only),
+            getString(R.string.update_downgrade_try_install),
+            getString(R.string.update_downgrade_copy_adb),
+        )
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle(getString(R.string.update_downgrade_dialog_title,build.version))
+            .setMessage(getString(R.string.update_downgrade_dialog_body,build.versionCode,currentCode))
+            .setItems(options) { _, which ->
+                when(which) {
+                    0 -> scope.launch {
+                        val exported=runCatching { withContext(Dispatchers.IO) { updater.exportVerifiedApkToDownloads(file,build.offer.apk.name) } }
+                        exported.onSuccess { path ->
+                            if(!isAdded||view==null)return@onSuccess
+                            status.text=getString(R.string.update_downgrade_exported,path)
+                            val uninstallIntent=android.content.Intent(
+                                android.content.Intent.ACTION_DELETE,
+                                android.net.Uri.parse("package:${requireContext().packageName}"),
+                            )
+                            startActivity(uninstallIntent)
+                        }.onFailure { err ->
+                            if(isAdded&&view!=null) status.text=getString(R.string.update_error,err.message?:err.javaClass.simpleName)
+                        }
+                    }
+                    1 -> scope.launch {
+                        val exported=runCatching { withContext(Dispatchers.IO) { updater.exportVerifiedApkToDownloads(file,build.offer.apk.name) } }
+                        exported.onSuccess { path ->
+                            if(isAdded&&view!=null) status.text=getString(R.string.update_downgrade_exported,path)
+                        }.onFailure { err ->
+                            if(isAdded&&view!=null) status.text=getString(R.string.update_error,err.message?:err.javaClass.simpleName)
+                        }
+                    }
+                    2 -> scope.launch {
+                        runCatching {
+                            withContext(Dispatchers.IO) { updater.verifyReady(file,build) }
+                            if(isResumed&&isAdded) launchSystemInstaller(build,file)
+                        }.onFailure { err ->
+                            if(isAdded&&view!=null) status.text=getString(R.string.update_error,err.message?:err.javaClass.simpleName)
+                        }
+                    }
+                    3 -> {
+                        io.nekohasekai.sagernet.SagerNet.trySetPrimaryClip(adbCmd)
+                        status.text=getString(R.string.update_downgrade_adb_copied,adbCmd)
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel,null)
+            .show()
     }
     private fun showPaused() {
         val build=offer

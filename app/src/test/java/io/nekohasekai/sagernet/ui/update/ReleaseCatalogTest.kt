@@ -38,4 +38,13 @@ class ReleaseCatalogTest {
         val badHash = JSONObject(encoded).put("sha256", "bad").toString()
         assertNull(UpdateOfferCachePolicy.decode(badHash, code))
     }
+    @Test fun allowOlderPermitsVerifiedDowngradeWhileKeepingSignerChecks() {
+        val m = manifest()
+        val rel = release(m)
+        assertTrue(runCatching { ReleaseCatalog.readBuild(rel, m, UpdateChannel.TEST, listOf("arm64-v8a"), code + 1, ReleaseCatalog.PIN, allowOlder = false) }.isFailure)
+        val older = ReleaseCatalog.readBuild(rel, m, UpdateChannel.TEST, listOf("arm64-v8a"), code + 1, ReleaseCatalog.PIN, allowOlder = true)
+        assertEquals(code, older.versionCode)
+        assertTrue(runCatching { ReleaseCatalog.readBuild(rel, m, UpdateChannel.TEST, listOf("arm64-v8a"), code + 1, "c".repeat(64), allowOlder = true) }.isFailure)
+        assertEquals(older, UpdateOfferCachePolicy.decode(UpdateOfferCachePolicy.encode(older).toString(), code + 1, minVersionCode = 1L))
+    }
 }

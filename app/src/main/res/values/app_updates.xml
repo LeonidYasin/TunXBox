@@ -4,6 +4,7 @@
     <string name="update_channel_stable">Stable (default)</string>
     <string name="update_channel_test">Test / release candidate</string>
     <string name="update_check_action">Check latest version</string>
+    <string name="update_versions_action">Previous versions / Downgrade</string>
     <string name="update_download_action">Download / resume and verify APK</string>
     <string name="update_pause_action">Pause download</string>
     <string name="update_install_action">Install verified APK</string>
@@ -49,4 +50,20 @@
     <string name="tv_update_check_now">Check &amp; download now</string>
     <string name="tv_update_status_dialog_body">Installed: %1$s (code %2$d)\nChannel: %3$s\nStatus: %4$s</string>
     <string name="tv_update_check_started">Checking for app update in the background…</string>
+    <string name="update_versions_loading">Loading release history from GitHub…</string>
+    <string name="update_versions_dialog_title">Select version (%1$s)</string>
+    <string name="update_version_badge_current">installed</string>
+    <string name="update_version_badge_downgrade">downgrade</string>
+    <string name="update_version_badge_upgrade">update</string>
+    <string name="update_version_badge_cached">cached offline</string>
+    <string name="update_versions_empty">No compatible verified releases found in this channel.</string>
+    <string name="update_downgrade_notice">Older version selected (%1$s → %2$s). Android blocks direct downgrade over a newer APK: export this verified APK to Downloads and either uninstall first or install with adb install -r -d.</string>
+    <string name="update_downgrade_dialog_title">Downgrade to %1$s</string>
+    <string name="update_downgrade_dialog_body">Android does not allow installing a lower versionCode (%1$d &lt; %2$d) directly over an installed app.\n\n1. Export the verified APK to Downloads so it is not deleted on uninstall (export your profile backup first in Backup &amp; Restore if needed).\n2. Uninstall the current TunXBox build, then open the saved APK from Downloads (or run adb install -r -d).</string>
+    <string name="update_downgrade_export_and_uninstall">Save APK &amp; uninstall current</string>
+    <string name="update_downgrade_export_only">Save APK to Downloads</string>
+    <string name="update_downgrade_try_install">Try direct install anyway</string>
+    <string name="update_downgrade_copy_adb">Copy adb -d command</string>
+    <string name="update_downgrade_exported">Verified APK saved to %1$s</string>
+    <string name="update_downgrade_adb_copied">Copied: %1$s</string>
 </resources>

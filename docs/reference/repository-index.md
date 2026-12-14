@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **991**.
+Всего tracked файлов: **992**.
 
 | Раздел | Файлов |
 |---|---|
@@ -222,7 +222,7 @@
 | `app/src/main/res/values-zh-rHK` | 1 |
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
-| `app/src/test` | 49 |
+| `app/src/test` | 50 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
 | `docs` | 53 |
@@ -1609,6 +1609,7 @@
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvPointerScrollControllerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvPointerScrollControllerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvProfileQualityScorerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/tv/TvProfileQualityScorerTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/AutoAppUpdateManagerTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/AutoAppUpdateManagerTest.kt)
+- [`app/src/test/java/io/nekohasekai/sagernet/ui/update/ReleaseCatalogPolicyPureTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/ReleaseCatalogPolicyPureTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/ReleaseCatalogTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/ReleaseCatalogTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/ResumableDownloadTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/ResumableDownloadTest.kt)
 - [`app/src/test/java/io/nekohasekai/sagernet/ui/update/UpdateFeedbackTest.kt`](../../app/src/test/java/io/nekohasekai/sagernet/ui/update/UpdateFeedbackTest.kt)

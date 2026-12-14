@@ -272,4 +272,94 @@ class RuProtectionPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `disabled IPv6 in VPN mode still captures IPv6 in TUN to prevent carrier bypass`() {
+        assertTrue(RuProtectionPolicy.shouldCaptureAndBlockIpv6InTun(isVpnMode = true, effectiveIpv6Mode = RuProtectionPolicy.IPV6_DISABLED))
+        assertFalse(RuProtectionPolicy.shouldCaptureAndBlockIpv6InTun(isVpnMode = false, effectiveIpv6Mode = RuProtectionPolicy.IPV6_DISABLED))
+        assertFalse(RuProtectionPolicy.shouldCaptureAndBlockIpv6InTun(isVpnMode = true, effectiveIpv6Mode = 2))
+    }
+
+    @Test
+    fun `computeSyncState auto-heals inverted RU-only allowlist back to bypass while keeping custom allowlists`() {
+        val catalog = setOf("com.yandex.browser", "ru.yandex.mail")
+        val installed = setOf("com.yandex.browser", "ru.yandex.mail", "com.google.android.youtube")
+
+        val healed = RuProtectionPolicy.computeSyncState(
+            ruProtectionEnabled = true,
+            bypassMode = false,
+            currentProxyApps = true,
+            currentAutoProxyApps = false,
+            currentIndividual = setOf("com.yandex.browser", "ru.yandex.mail"),
+            currentAutoExcluded = emptySet(),
+            currentManualInclude = emptySet(),
+            catalogPackages = catalog,
+            installedPackages = installed,
+        )
+        assertTrue(healed.changed)
+        assertTrue(healed.bypassMode)
+        assertTrue(healed.proxyApps)
+        assertEquals(catalog, healed.individual)
+        assertFalse(
+            RuProtectionPolicy.isAppExcludedFromVpn(
+                packageName = "com.google.android.youtube",
+                proxyApps = healed.proxyApps,
+                bypassMode = healed.bypassMode,
+                individual = healed.individual,
+                ruProtectionEnabled = true,
+                activeRuExclusions = healed.autoExcluded,
+            ),
+        )
+
+        val custom = RuProtectionPolicy.computeSyncState(
+            ruProtectionEnabled = true,
+            bypassMode = false,
+            currentProxyApps = true,
+            currentAutoProxyApps = false,
+            currentIndividual = setOf("com.google.android.youtube", "com.yandex.browser"),
+            currentAutoExcluded = setOf("com.yandex.browser"),
+            currentManualInclude = emptySet(),
+            catalogPackages = catalog,
+            installedPackages = installed,
+        )
+        assertFalse(custom.bypassMode)
+        assertEquals(setOf("com.google.android.youtube"), custom.individual)
+        assertTrue(custom.autoExcluded.isEmpty())
+    }
+
+    @Test
+    fun `resolveRemoteDnsServers upgrades legacy google doh under RU protection and skips address_resolver for IP literals`() {
+        assertEquals(
+            listOf(RuProtectionPolicy.DIRECT_IP_GOOGLE_DOH_URL),
+            RuProtectionPolicy.resolveRemoteDnsServers(
+                listOf(RuProtectionPolicy.LEGACY_GOOGLE_DOH_URL),
+                ruProtectionActive = true,
+            ),
+        )
+        assertEquals(
+            listOf("https://1.1.1.1/dns-query"),
+            RuProtectionPolicy.resolveRemoteDnsServers(
+                listOf("https://1.1.1.1/dns-query"),
+                ruProtectionActive = true,
+            ),
+        )
+        assertEquals(
+            listOf(RuProtectionPolicy.LEGACY_GOOGLE_DOH_URL),
+            RuProtectionPolicy.resolveRemoteDnsServers(
+                listOf(RuProtectionPolicy.LEGACY_GOOGLE_DOH_URL),
+                ruProtectionActive = false,
+            ),
+        )
+
+        assertFalse(RuProtectionPolicy.needsAddressResolver("https://8.8.8.8/dns-query"))
+        assertFalse(RuProtectionPolicy.needsAddressResolver("tls://1.1.1.1:853"))
+        assertFalse(RuProtectionPolicy.needsAddressResolver("https://[2606:4700:4700::1111]/dns-query"))
+        assertFalse(RuProtectionPolicy.needsAddressResolver("local"))
+        assertTrue(RuProtectionPolicy.needsAddressResolver("https://dns.google/dns-query"))
+        assertTrue(RuProtectionPolicy.needsAddressResolver("https://dns.quad9.net/dns-query"))
+
+        assertTrue(RuProtectionPolicy.shouldDetourRemoteDnsThroughProxy(forTest = false, isStandaloneByeDpi = false))
+        assertFalse(RuProtectionPolicy.shouldDetourRemoteDnsThroughProxy(forTest = true, isStandaloneByeDpi = false))
+        assertFalse(RuProtectionPolicy.shouldDetourRemoteDnsThroughProxy(forTest = false, isStandaloneByeDpi = true))
+    }
 }

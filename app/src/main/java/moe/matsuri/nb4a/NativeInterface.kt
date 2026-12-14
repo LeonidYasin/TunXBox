@@ -93,6 +93,7 @@ class NativeInterface : BoxPlatformInterface, NB4AInterface {
                     .filterValues { it == tag }.keys.firstOrNull() ?: -1
                 val ent = SagerDatabase.proxyDao.getById(id) ?: return@runOnDefaultDispatcher
                 // traffic & title
+                DataStore.currentProfile = ent.id
                 data.proxy?.apply {
                     looper?.selectMain(id)
                     displayProfileName = ServiceNotification.genTitle(ent)

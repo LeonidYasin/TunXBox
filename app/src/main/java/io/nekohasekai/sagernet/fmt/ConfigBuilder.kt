@@ -161,7 +161,7 @@ fun buildConfig(
     val bypassDNSBeans = hashSetOf<AbstractBean>()
     val isVPN = DataStore.serviceMode == Key.MODE_VPN
     val bind = if (!forTest && DataStore.allowAccess) "0.0.0.0" else LOCALHOST
-    val remoteDns = DataStore.remoteDns.split("\n")
+    val configuredRemoteDns = DataStore.remoteDns.split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
     val configuredDirectDns = DataStore.directDns.split("\n")
         .mapNotNull { dns -> dns.trim().takeIf { it.isNotBlank() && !it.startsWith("#") } }
@@ -182,6 +182,7 @@ fun buildConfig(
     )
     val ruProtection = ruOptions.ruProtectionActive
     val directDNS = ruOptions.directDnsServers
+    val remoteDns = RuProtectionPolicy.resolveRemoteDnsServers(configuredRemoteDns, ruProtection)
     val enableDnsRouting = DataStore.enableDnsRouting || ruProtection
     val useFakeDns = ruOptions.useFakeDns
     val needSniff = DataStore.trafficSniffing > 0 || ruOptions.forceSniffing
@@ -258,6 +259,9 @@ fun buildConfig(
                 when (ipv6Mode) {
                     IPv6Mode.DISABLE -> {
                         inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
+                        if (RuProtectionPolicy.shouldCaptureAndBlockIpv6InTun(isVPN, ipv6Mode)) {
+                            inet6_address = listOf(VpnService.PRIVATE_VLAN6_CLIENT + "/126")
+                        }
                     }
 
                     IPv6Mode.ONLY -> {
@@ -495,9 +499,11 @@ fun buildConfig(
                             domainListDNSDirectForce.add("full:$serverAddress")
                         }
                     }
-                    if (appliedByeDpiDetour || isStandaloneByeDpiTarget) {
+                    if (appliedByeDpiDetour || isStandaloneByeDpiTarget ||
+                        (!forTest && !forExport && index == profileList.lastIndex && bean !is ConfigBean)
+                    ) {
                         // Resolve target/server domain inside sing-box via physical direct DNS so
-                        // `libbyedpi.so` receives a real IP rather than resolving via netd/FakeDNS.
+                        // `libbyedpi.so` and detoured DNS never rely on `outbound: ["any"]` or netd/FakeDNS.
                         val strategy = defaultServerDomainStrategy.ifEmpty {
                             genDomainStrategy(true).ifEmpty { "prefer_ipv4" }
                         }
@@ -840,9 +846,15 @@ fun buildConfig(
         remoteDns.firstOrNull().let {
             // Always use direct DNS for urlTest
             if (!forTest) dns.servers.add(DNSServerOptions().apply {
-                address = it ?: throw Exception("No remote DNS, check your settings!")
+                val resolvedRemoteDns = it ?: throw Exception("No remote DNS, check your settings!")
+                address = resolvedRemoteDns
                 tag = "dns-remote"
-                address_resolver = "dns-direct"
+                if (RuProtectionPolicy.shouldDetourRemoteDnsThroughProxy(forTest, isStandaloneByeDpi)) {
+                    detour = TAG_PROXY
+                }
+                if (RuProtectionPolicy.needsAddressResolver(resolvedRemoteDns)) {
+                    address_resolver = "dns-direct"
+                }
                 strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy(tag))
             })
         }
@@ -860,6 +872,17 @@ fun buildConfig(
             dns.rules = listOf()
         } else {
             // built-in DNS rules
+            if (RuProtectionPolicy.shouldCaptureAndBlockIpv6InTun(isVPN, ipv6Mode)) {
+                route.rules.add(0, Rule_DefaultOptions().apply {
+                    inbound = listOf("tun-in")
+                    ip_version = 6
+                    if (ruProtection || DataStore.appMonitorEnabled) {
+                        outbound = TAG_BLOCK
+                    } else {
+                        action = "reject"
+                    }
+                })
+            }
             route.rules.add(0, Rule_DefaultOptions().apply {
                 protocol = listOf("dns")
                 action = "hijack-dns"

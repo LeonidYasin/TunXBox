@@ -69,6 +69,7 @@ object RuProtectionManager {
         DataStore.ruProtectionAutoExcluded = RuProtectionPolicy.serializePackageList(result.autoExcluded)
         DataStore.proxyApps = result.proxyApps
         DataStore.ruProtectionAutoProxyApps = result.autoProxyApps
+        DataStore.bypass = result.bypassMode
 
         if (notifyReload && DataStore.serviceState.started && DataStore.serviceMode == Key.MODE_VPN) {
             val newlyExcluded = result.autoExcluded - previousExcluded

@@ -119,7 +119,7 @@ class BaseService {
             io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.recordAsync(
                 stage = "VPN_STATE",
                 code = s.name,
-                profileId = DataStore.currentProfile.takeIf { it > 0L } ?: DataStore.selectedProxy,
+                profileId = (proxy?.profile?.id ?: DataStore.currentProfile).takeIf { it > 0L } ?: DataStore.selectedProxy,
                 detail = msg.orEmpty(),
                 process = "bg",
             )
@@ -185,7 +185,7 @@ class BaseService {
         ): io.nekohasekai.sagernet.group.ConnectionTestResult {
             val time = System.currentTimeMillis()
             fun record(result: io.nekohasekai.sagernet.group.ConnectionTestResult): io.nekohasekai.sagernet.group.ConnectionTestResult {
-                if (data?.proxy === capturedProxy && DataStore.currentProfile == profile) {
+                if (data?.proxy === capturedProxy && ((data?.proxy?.profile?.id ?: DataStore.currentProfile) == profile)) {
                     io.nekohasekai.sagernet.ui.diagnostics.ConnectionDiagnosticJournal.url(capturedProxy?.profile, result)
                     connectionTestResult(result.encode())
                 }
@@ -211,8 +211,9 @@ class BaseService {
         }
 
         override fun testConnectionReport(): String {
-            val profile = DataStore.currentProfile.coerceAtLeast(0)
-            return runSerializedUrlProbe(profile, data?.proxy).encode()
+            val capturedProxy = data?.proxy
+            val profile = (capturedProxy?.profile?.id ?: DataStore.currentProfile).coerceAtLeast(0L)
+            return runSerializedUrlProbe(profile, capturedProxy).encode()
         }
         override fun urlTest(): Int {
             if (data?.proxy?.box == null) {
@@ -230,10 +231,12 @@ class BaseService {
         override fun getDiagnosticSnapshotJson(): String {
             val d = data
             val proxy = d?.proxy
+            val runningId = proxy?.profile?.id ?: DataStore.currentProfile
             val coreJson = runCatching { Libcore.getRuntimeSnapshotJSON(proxy?.box) }.getOrDefault("{}")
             return org.json.JSONObject().apply {
                 put("state", (d?.state ?: State.Idle).name)
-                put("activeProfileId", DataStore.currentProfile)
+                put("activeProfileId", runningId)
+                put("storedCurrentProfileId", DataStore.currentProfile)
                 put("selectedProfileId", DataStore.selectedProxy)
                 put("profileName", profileName)
                 put("serviceMode", DataStore.serviceMode)
@@ -770,14 +773,14 @@ class BaseService {
                     }
                     val overlayActive = io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences.isEnabled()
                     val uiForeground = data.binder.callbackIdMap.containsValue(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
-                    val activeId = DataStore.currentProfile
                     val capturedProxy = data.proxy
+                    val activeId = capturedProxy?.profile?.id ?: DataStore.currentProfile
                     if (activeId > 0L && capturedProxy != null && (failoverEnabled || overlayActive || uiForeground || checkedProfileOnce != activeId)) {
                         checkedProfileOnce = activeId
                         val result = io.nekohasekai.sagernet.group.BoundedConnectionCheck.shared.check(activeId) {
                             data.binder.runSerializedUrlProbe(activeId, capturedProxy)
                         }
-                        if (data.state == State.Connected && DataStore.currentProfile == activeId) {
+                        if (data.state == State.Connected && data.proxy === capturedProxy) {
                             if (result.category != io.nekohasekai.sagernet.group.SubscriptionFailureCategory.BUSY &&
                                 result.category != io.nekohasekai.sagernet.group.SubscriptionFailureCategory.CHANGED
                             ) {
@@ -822,11 +825,20 @@ class BaseService {
                                         activeLatencyMs = if (trafficStall) maxOf(result.elapsedMs, io.nekohasekai.sagernet.ui.tv.TvYoutubeStallDetector.DEFAULT_HIGH_LATENCY_MS) else result.elapsedMs,
                                         triedIds = data.failoverTried,
                                     )
-                                    if (upgradeId != null && selectFailoverTarget(activeId, minimumDelayMs = 0L, stage = "QUALITY_OPTIMIZE") != null) {
+                                    val chosenUpgrade = if (upgradeId != null && data.state == State.Connected && data.proxy === capturedProxy) {
+                                        selectFailoverTarget(activeId, minimumDelayMs = 0L, stage = "QUALITY_OPTIMIZE")
+                                    } else {
+                                        null
+                                    }
+                                    if (io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPolicy.shouldReloadAfterSwitch(
+                                            isConnected = data.state == State.Connected,
+                                            sameRunningProxy = data.proxy === capturedProxy,
+                                            chosenId = chosenUpgrade,
+                                            currentRunningId = activeId,
+                                        )
+                                    ) {
                                         optimizeSwitchTriggered = true
-                                        if (data.state == State.Connected && DataStore.currentProfile == activeId) {
-                                            runOnMainDispatcher { reload() }
-                                        }
+                                        runOnMainDispatcher { reload() }
                                     }
                                 }
                             } else {
@@ -879,10 +891,19 @@ class BaseService {
                                     }
                                 } else {
                                     io.nekohasekai.sagernet.ui.tv.ProfileQualityStore.recordDrop(activeId)
-                                    if (selectFailoverTarget(activeId, minimumDelayMs = 0L, stage = "SWITCH") != null) {
-                                        if (data.state == State.Connected && DataStore.currentProfile == activeId) {
-                                            runOnMainDispatcher { reload() }
-                                        }
+                                    val chosenFallback = if (data.state == State.Connected && data.proxy === capturedProxy) {
+                                        selectFailoverTarget(activeId, minimumDelayMs = 0L, stage = "SWITCH")
+                                    } else {
+                                        null
+                                    }
+                                    if (io.nekohasekai.sagernet.ui.tv.TvAutoFailoverPolicy.shouldReloadAfterSwitch(
+                                            isConnected = data.state == State.Connected,
+                                            sameRunningProxy = data.proxy === capturedProxy,
+                                            chosenId = chosenFallback,
+                                            currentRunningId = activeId,
+                                        )
+                                    ) {
+                                        runOnMainDispatcher { reload() }
                                     }
                                 }
                             }

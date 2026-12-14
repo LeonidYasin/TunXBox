@@ -105,8 +105,12 @@ class VpnService : BaseVpnService(),
         val ipv6Mode = if (DataStore.ruProtection) IPv6Mode.DISABLE else DataStore.ipv6Mode
 
         // address
+        val captureAndBlockIpv6 = RuProtectionPolicy.shouldCaptureAndBlockIpv6InTun(
+            isVpnMode = true,
+            effectiveIpv6Mode = ipv6Mode,
+        )
         builder.addAddress(PRIVATE_VLAN4_CLIENT, 30)
-        if (ipv6Mode != IPv6Mode.DISABLE) {
+        if (ipv6Mode != IPv6Mode.DISABLE || captureAndBlockIpv6) {
             builder.addAddress(PRIVATE_VLAN6_CLIENT, 126)
         }
         builder.addDnsServer(PRIVATE_VLAN4_ROUTER)
@@ -120,12 +124,12 @@ class VpnService : BaseVpnService(),
             builder.addRoute(PRIVATE_VLAN4_ROUTER, 32)
             builder.addRoute(FAKEDNS_VLAN4_CLIENT, 15)
             // https://issuetracker.google.com/issues/149636790
-            if (ipv6Mode != IPv6Mode.DISABLE) {
+            if (ipv6Mode != IPv6Mode.DISABLE || captureAndBlockIpv6) {
                 builder.addRoute("2000::", 3)
             }
         } else {
             builder.addRoute("0.0.0.0", 0)
-            if (ipv6Mode != IPv6Mode.DISABLE) {
+            if (ipv6Mode != IPv6Mode.DISABLE || captureAndBlockIpv6) {
                 builder.addRoute("::", 0)
             }
         }
@@ -135,13 +139,6 @@ class VpnService : BaseVpnService(),
 
         // app route
         val packageName = packageName
-        val proxyApps = DataStore.proxyApps
-        var bypass = DataStore.bypass
-        val workaroundSYSTEM = false /* DataStore.tunImplementation == TunImplementation.SYSTEM */
-        val needBypassRootUid = workaroundSYSTEM || data.proxy!!.config.trafficMap.values.any {
-            it[0].hysteriaBean?.protocol == HysteriaBean.PROTOCOL_FAKETCP
-        }
-
         val allInstalledApps by lazy {
             packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS).filter {
                 when (it.packageName) {
@@ -153,8 +150,20 @@ class VpnService : BaseVpnService(),
                 it.packageName
             }
         }
+        val installedSet by lazy { allInstalledApps.toSet() }
+        if (DataStore.ruProtection) {
+            RuProtectionManager.syncFromPackageCache(installedSet, notifyReload = false, context = this)
+        }
+
+        val proxyApps = DataStore.proxyApps
+        var bypass = DataStore.bypass
+        val workaroundSYSTEM = false /* DataStore.tunImplementation == TunImplementation.SYSTEM */
+        val needBypassRootUid = workaroundSYSTEM || data.proxy!!.config.trafficMap.values.any {
+            it[0].hysteriaBean?.protocol == HysteriaBean.PROTOCOL_FAKETCP
+        }
+
         val ruExclusions = if (DataStore.ruProtection && (!proxyApps || bypass)) {
-            RuProtectionManager.activeExclusions(allInstalledApps.toSet(), this)
+            RuProtectionManager.activeExclusions(installedSet, this)
         } else {
             emptySet()
         }

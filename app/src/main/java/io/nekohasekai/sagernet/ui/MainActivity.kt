@@ -538,7 +538,6 @@ class MainActivity : ThemedActivity(),
     override fun cbSelectorUpdate(id: Long) {
         val old = DataStore.selectedProxy
         DataStore.selectedProxy = id
-        DataStore.currentProfile = id
         runOnDefaultDispatcher {
             ProfileManager.postUpdate(old, true)
             ProfileManager.postUpdate(id, true)

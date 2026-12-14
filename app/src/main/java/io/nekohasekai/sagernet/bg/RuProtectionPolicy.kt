@@ -12,6 +12,8 @@ object RuProtectionPolicy {
 
     const val IPV6_DISABLED = 0
     const val LOCAL_DNS_ADDRESS = "local"
+    const val LEGACY_GOOGLE_DOH_URL = "https://dns.google/dns-query"
+    const val DIRECT_IP_GOOGLE_DOH_URL = "https://8.8.8.8/dns-query"
 
     val STUN_UDP_PORTS = listOf(3478, 5349)
     val STUN_UDP_PORT_RANGES = listOf("19302:19309")
@@ -117,6 +119,75 @@ object RuProtectionPolicy {
         )
     }
 
+    /**
+     * When IPv6 is disabled in VPN mode, Android must still route global IPv6 traffic into TUN
+     * and let the core block it; otherwise dual-stack cellular/Wi-Fi networks leak and bypass
+     * the tunnel directly over native IPv6.
+     */
+    fun shouldCaptureAndBlockIpv6InTun(
+        isVpnMode: Boolean,
+        effectiveIpv6Mode: Int,
+    ): Boolean = isVpnMode && effectiveIpv6Mode == IPV6_DISABLED
+
+    /**
+     * Under RU Protection, upgrades legacy domain-based Google DoH (`https://dns.google/dns-query`)
+     * to its IP-literal equivalent (`https://8.8.8.8/dns-query`) so remote DNS inside the proxy
+     * tunnel never depends on local ISP DNS (`dns-direct`) to resolve `dns.google`.
+     */
+    fun resolveRemoteDnsServers(
+        configuredRemoteDns: List<String>,
+        ruProtectionActive: Boolean,
+    ): List<String> = configuredRemoteDns.map { raw ->
+        val trimmed = raw.trim()
+        if (ruProtectionActive && trimmed.equals(LEGACY_GOOGLE_DOH_URL, ignoreCase = true)) {
+            DIRECT_IP_GOOGLE_DOH_URL
+        } else {
+            trimmed
+        }
+    }
+
+    fun shouldDetourRemoteDnsThroughProxy(
+        forTest: Boolean,
+        isStandaloneByeDpi: Boolean,
+    ): Boolean = !forTest && !isStandaloneByeDpi
+
+    /**
+     * Returns true only when [dnsAddress] specifies a remote DNS host by domain name rather
+     * than an IP literal or special local/fakeip/rcode/dhcp scheme.
+     */
+    fun needsAddressResolver(dnsAddress: String): Boolean {
+        val trimmed = dnsAddress.trim()
+        if (trimmed.isEmpty()) return false
+        val lower = trimmed.lowercase()
+        if (lower == "local" || lower == "fakeip" ||
+            lower.startsWith("rcode://") || lower.startsWith("dhcp://")
+        ) {
+            return false
+        }
+        val withoutScheme = if ("://" in trimmed) trimmed.substringAfter("://") else trimmed
+        val authority = withoutScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+        val hostPort = authority.substringAfter('@')
+        val host = when {
+            hostPort.startsWith("[") -> hostPort.substringAfter('[').substringBefore(']')
+            hostPort.count { it == ':' } == 1 -> hostPort.substringBefore(':')
+            else -> hostPort
+        }
+        if (host.isEmpty()) return false
+        return !isIpLiteral(host)
+    }
+
+    private fun isIpLiteral(host: String): Boolean {
+        if (':' in host) {
+            return host.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }
+        }
+        val parts = host.split('.')
+        if (parts.size != 4) return false
+        return parts.all { part ->
+            val value = part.toIntOrNull() ?: return false
+            value in 0..255 && part == value.toString()
+        }
+    }
+
     fun parsePackageList(raw: String): Set<String> = raw
         .lineSequence()
         .map { it.substringBefore('#').trim() }
@@ -136,6 +207,7 @@ object RuProtectionPolicy {
         val individual: Set<String>,
         val autoExcluded: Set<String>,
         val changed: Boolean,
+        val bypassMode: Boolean = true,
     )
 
     /**
@@ -169,18 +241,44 @@ object RuProtectionPolicy {
                 individual = nextIndividual,
                 autoExcluded = nextAutoExcluded,
                 changed = changed,
+                bypassMode = bypassMode,
             )
         }
 
         if (!bypassMode) {
-            // In allowlist mode (bypass = false), unlisted apps already bypass VPN at OS level.
-            return SyncResult(
-                proxyApps = currentProxyApps,
-                autoProxyApps = currentAutoProxyApps,
-                individual = currentIndividual,
-                autoExcluded = currentAutoExcluded,
-                changed = false,
+            val customAllowlist = currentIndividual - currentAutoExcluded
+            val invertedCatalogOnly = currentProxyApps &&
+                currentIndividual.isNotEmpty() &&
+                currentIndividual.all { it in catalogPackages }
+            val emptyAutoAllowlist = currentAutoProxyApps && customAllowlist.isEmpty()
+            if (!invertedCatalogOnly && !emptyAutoAllowlist) {
+                // Genuine user allowlist (`bypass = false`): strip stale RU auto-exclusions if any,
+                // keep the user's non-RU allowlist intact.
+                val changed = customAllowlist != currentIndividual || currentAutoExcluded.isNotEmpty()
+                return SyncResult(
+                    proxyApps = currentProxyApps,
+                    autoProxyApps = currentAutoProxyApps,
+                    individual = customAllowlist,
+                    autoExcluded = emptySet(),
+                    changed = changed,
+                    bypassMode = false,
+                )
+            }
+            // Inverted RU Protection state (only RU catalog apps inside allowlist, excluding YouTube
+            // and all global apps): auto-heal back to bypass mode (`bypass = true`).
+            val recovered = computeSyncState(
+                ruProtectionEnabled = true,
+                bypassMode = true,
+                currentProxyApps = currentProxyApps,
+                currentAutoProxyApps = true,
+                currentIndividual = currentIndividual,
+                currentAutoExcluded = currentAutoExcluded,
+                currentManualInclude = currentManualInclude,
+                catalogPackages = catalogPackages,
+                installedPackages = installedPackages,
+                selfPackageName = selfPackageName,
             )
+            return recovered.copy(changed = true, bypassMode = true)
         }
 
         val eligibleRuApps = catalogPackages
@@ -204,6 +302,7 @@ object RuProtectionPolicy {
             individual = nextIndividual,
             autoExcluded = eligibleRuApps,
             changed = changed,
+            bypassMode = true,
         )
     }
 
