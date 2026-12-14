@@ -33,26 +33,39 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         super.onViewCreated(view, savedInstanceState)
 
         listView.layoutManager = FixedLinearLayoutManager(listView)
-        listView.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
-            @SuppressLint("RestrictedApi")
-            override fun onChildViewAttachedToWindow(child: View) {
-                val pos = listView.getChildAdapterPosition(child)
-                if (pos == RecyclerView.NO_POSITION) return
-                val pref = (listView.adapter as? PreferenceGroupAdapter)?.getItem(pos) ?: return
-                if (pref.key == Key.LOG_LEVEL) return
+    }
+
+    @SuppressLint("RestrictedApi")
+    override fun onCreateAdapter(preferenceScreen: PreferenceScreen): RecyclerView.Adapter<*> {
+        return object : PreferenceGroupAdapter(preferenceScreen) {
+            override fun onBindViewHolder(holder: PreferenceViewHolder, position: Int) {
+                super.onBindViewHolder(holder, position)
+                val pref = getItem(position) ?: return
+                if (pref.key == Key.LOG_LEVEL ||
+                    pref is LongClickListPreference ||
+                    pref is LongClickMenuPreference ||
+                    pref is LongClickSwitchPreference
+                ) {
+                    return
+                }
+                val itemView = holder.itemView
                 if (SettingsHelpCatalog.findByKey(pref.key) != null) {
-                    child.setOnLongClickListener {
+                    itemView.isLongClickable = true
+                    itemView.setTag(R.id.remote_row_actions) { itemView.performLongClick(); Unit }
+                    itemView.setOnLongClickListener {
                         if (!isAdded) return@setOnLongClickListener false
                         SetupWizardUi.showSettingHelpDialog(requireActivity(), pref.key) {
                             SetupWizardUi.openMainWizardDialog(requireActivity()) { reloadFromWizard() }
                         }
                         true
                     }
+                } else {
+                    itemView.setOnLongClickListener(null)
+                    itemView.isLongClickable = false
+                    itemView.setTag(R.id.remote_row_actions, null)
                 }
             }
-
-            override fun onChildViewDetachedFromWindow(child: View) = Unit
-        })
+        }
     }
 
     fun reloadFromWizard() {
@@ -138,7 +151,10 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         appLanguage?.setOnPreferenceChangeListener { _, newValue ->
             val tag = (newValue as? String).orEmpty()
             AppLanguage.applyLanguageSelection(requireContext(), tag)
-            ActivityCompat.recreate(requireActivity())
+            // AppCompatDelegate.setApplicationLocales already recreates AppCompatActivity when changed.
+            if (activity !is androidx.appcompat.app.AppCompatActivity) {
+                ActivityCompat.recreate(requireActivity())
+            }
             true
         }
         val mixedPort = findPreference<EditTextPreference>(Key.MIXED_PORT)!!

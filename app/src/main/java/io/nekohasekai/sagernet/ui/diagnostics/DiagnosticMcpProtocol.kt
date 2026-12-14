@@ -461,10 +461,10 @@ object DiagnosticMcpProtocol {
         arr.put(tool("get_app_status", "Get TunXBox version, VPN state, active/selected profile summary, network and settings"))
         arr.put(tool("get_connection_diagnostics", "Get latest connection diagnostic, :bg core snapshot, and lifecycle timeline"))
         arr.put(tool("get_active_connections", "Get active and recently closed connections tracked by sing-box core"))
-        arr.put(tool("get_recent_logs", "Get sanitized core, neko.log, byedpi, structured events, timeline, and app logcat entries", schema(
+        arr.put(tool("get_recent_logs", "Get sanitized crash, core, neko.log, byedpi, structured events, timeline, and app logcat entries", schema(
             JSONObject()
                 .put("max_lines", JSONObject().put("type", "integer").put("description", "Max log lines (1..300)"))
-                .put("source", JSONObject().put("type", "string").put("enum", JSONArray(listOf("all", "core", "neko", "byedpi", "events", "logcat", "timeline"))))
+                .put("source", JSONObject().put("type", "string").put("enum", JSONArray(listOf("all", "crash", "core", "neko", "byedpi", "events", "logcat", "timeline"))))
         )))
         arr.put(tool("list_profiles_and_groups", "List sanitized groups, profiles (id, name, type, ping), and failover order"))
         arr.put(tool("get_subscription_diagnostics", "Get last subscription update attempt results and NET_* error categories"))

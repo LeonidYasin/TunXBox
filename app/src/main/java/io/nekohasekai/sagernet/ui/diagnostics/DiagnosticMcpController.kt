@@ -232,6 +232,16 @@ object DiagnosticMcpController {
             val out = JSONArray()
             val normalized = source.trim().lowercase()
             val includeAll = normalized.isBlank() || normalized == "all"
+            if (includeAll || normalized == "crash" || normalized == "crashes") {
+                val crashLines = runCatching {
+                    io.nekohasekai.sagernet.utils.CrashHandler.readCrashLines(maxLines)
+                }.getOrDefault(emptyList())
+                crashLines.forEach { line ->
+                    out.put(JSONObject()
+                        .put("source", "crash")
+                        .put("message", DiagnosticLogRedactor.redactLine(line)))
+                }
+            }
             if (includeAll || normalized == "core") {
                 val svc = service()
                 val coreArr = runCatching { svc?.getRecentCoreLogsJson(maxLines)?.let { JSONArray(it) } }.getOrNull()

@@ -3,11 +3,13 @@ package io.nekohasekai.sagernet.ui
 import io.nekohasekai.sagernet.IPv6Mode
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.TunImplementation
+import io.nekohasekai.sagernet.utils.CrashHandler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.file.Files
 
 class ConfigPresetAndHelpPolicyTest {
 
@@ -112,6 +114,34 @@ class ConfigPresetAndHelpPolicyTest {
             assertNotEquals(0, entry!!.whatRes)
             assertNotEquals(0, entry.whyRes)
             assertNotEquals(0, entry.recommendationRes)
+        }
+    }
+
+    @Test
+    fun crashHandlerPersistsAndBoundsCrashHistoryFile() {
+        val dir = Files.createTempDirectory("tunxbox-crash-test").toFile()
+        try {
+            val file = CrashHandler.crashLogFile(dir)
+            val err = IllegalStateException("Fragment detached")
+            val record1 = CrashHandler.formatCrashRecord(Thread.currentThread(), err)
+            CrashHandler.appendCrashEntry(file, record1, maxBytes = 2048)
+            val lines = CrashHandler.readCrashLines(maxLines = 50, baseDir = dir)
+            assertTrue(lines.any { it.contains("IllegalStateException: Fragment detached") })
+
+            val smallLatest = "=== Latest ===\n" + err.javaClass.name + ": " + err.message + "\n    at Fake.frame(Test.kt:1)\n"
+            CrashHandler.appendCrashEntry(file, "OLD ".repeat(400), maxBytes = 1024)
+            CrashHandler.appendCrashEntry(file, smallLatest, maxBytes = 1024)
+            val persisted = CrashHandler.readCrashReport(maxBytes = 1024, baseDir = dir)
+            assertTrue(persisted.length <= 1024)
+            assertTrue(persisted.contains("IllegalStateException: Fragment detached"))
+
+            val hugeLatest = "=== Huge ===\n" + err.javaClass.name + ": " + err.message + "\n" + "Z".repeat(2000)
+            CrashHandler.appendCrashEntry(file, hugeLatest, maxBytes = 512)
+            val clipped = CrashHandler.readCrashReport(maxBytes = 512, baseDir = dir)
+            assertTrue(clipped.length <= 512)
+            assertTrue(clipped.contains("IllegalStateException: Fragment detached"))
+        } finally {
+            dir.deleteRecursively()
         }
     }
 }

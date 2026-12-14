@@ -11,7 +11,9 @@ import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ui.BlankActivity
+import io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline
 import java.io.BufferedReader
+import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
 import java.text.SimpleDateFormat
@@ -19,6 +21,10 @@ import java.util.*
 import java.util.regex.Pattern
 
 object CrashHandler : Thread.UncaughtExceptionHandler {
+
+    private const val CRASH_LOG_FILE = "last_crash.log"
+    private const val MAX_CRASH_FILE_BYTES = 32 * 1024
+    private val crashFileLock = Any()
 
     @Suppress("UNNECESSARY_SAFE_CALL")
     override fun uncaughtException(thread: Thread, throwable: Throwable) {
@@ -35,9 +41,94 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
         } catch (e: Exception) {
         }
 
+        // Persist independently of neko.log so logLevel=0 or :bg LogWriter.Truncate never loses the stacktrace.
+        try {
+            val report = formatCrashRecord(thread, throwable)
+            appendCrashEntry(crashLogFile(), report)
+        } catch (_: Exception) {
+        }
+
+        try {
+            val processTag = if (runCatching { SagerNet.application.isBgProcess }.getOrDefault(false)) "bg" else "ui"
+            DiagnosticTimeline.record(
+                stage = "CRASH",
+                code = "UNCAUGHT",
+                detail = "${throwable.javaClass.simpleName}: ${throwable.message ?: ""}",
+                process = processTag,
+            )
+        } catch (_: Exception) {
+        }
+
         ProcessPhoenix.triggerRebirth(app, Intent(app, BlankActivity::class.java).apply {
             putExtra("sendLog", "TunXBox Crash")
         })
+    }
+
+    internal fun crashLogFile(baseDir: File = app.filesDir): File = File(baseDir, CRASH_LOG_FILE)
+
+    internal fun formatCrashRecord(thread: Thread, throwable: Throwable): String = buildString {
+        append("=== TunXBox Crash ").append(getCurrentMilliSecondUTCTimeStamp()).append(" ===\n")
+        append("Version: ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
+        append("Process: ").append(runCatching { SagerNet.application.process }.getOrDefault("unknown")).append('\n')
+        append("Thread: ").append(thread.name).append(" (id=").append(thread.id).append(")\n")
+        append(formatThrowable(throwable)).append('\n')
+    }
+
+    internal fun appendCrashEntry(file: File, entryText: String, maxBytes: Int = MAX_CRASH_FILE_BYTES) {
+        synchronized(crashFileLock) {
+            file.parentFile?.mkdirs()
+            val clippedEntry = if (entryText.length > maxBytes) {
+                entryText.take(maxBytes)
+            } else {
+                entryText
+            }
+            val existing = if (file.isFile) file.readText(Charsets.UTF_8) else ""
+            val combined = if (existing.isBlank()) clippedEntry else "$existing\n$clippedEntry"
+            val kept = if (combined.length <= maxBytes) {
+                combined
+            } else if (clippedEntry.length >= maxBytes) {
+                clippedEntry
+            } else {
+                // Keep the entire newest crash entry and at most the tail of earlier history that fits cleanly.
+                val remaining = (maxBytes - clippedEntry.length - 1).coerceAtLeast(0)
+                if (remaining == 0 || existing.isBlank()) {
+                    clippedEntry
+                } else {
+                    val tailStart = (existing.length - remaining).coerceAtLeast(0)
+                    val newlineSplit = existing.indexOf('\n', tailStart)
+                    val trimmedOld = if (newlineSplit in 0 until existing.length - 1) {
+                        existing.substring(newlineSplit + 1)
+                    } else {
+                        ""
+                    }
+                    if (trimmedOld.isBlank()) clippedEntry else "$trimmedOld\n$clippedEntry"
+                }
+            }
+            val tmp = File(file.parentFile, "${file.name}.tmp")
+            tmp.writeText(kept, Charsets.UTF_8)
+            if (!tmp.renameTo(file)) {
+                file.writeText(kept, Charsets.UTF_8)
+                tmp.delete()
+            }
+        }
+    }
+
+    fun readCrashReport(maxBytes: Int = MAX_CRASH_FILE_BYTES, baseDir: File = app.filesDir): String {
+        synchronized(crashFileLock) {
+            val file = crashLogFile(baseDir)
+            if (!file.isFile) return ""
+            val text = runCatching { file.readText(Charsets.UTF_8) }.getOrDefault("")
+            return if (text.length > maxBytes) text.takeLast(maxBytes) else text
+        }
+    }
+
+    fun readCrashLines(maxLines: Int = 200, baseDir: File = app.filesDir): List<String> {
+        val text = readCrashReport(baseDir = baseDir)
+        if (text.isBlank()) return emptyList()
+        return text.lineSequence()
+            .filter { it.isNotBlank() }
+            .toList()
+            .takeLast(maxLines.coerceIn(1, 300))
     }
 
     fun formatThrowable(throwable: Throwable): String {
