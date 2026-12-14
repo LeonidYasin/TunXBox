@@ -110,7 +110,7 @@ class AppUpdateFragment : ToolbarFragment(R.layout.layout_app_updates) {
     }
     /** Enabled actions only. Status text has no keyboard focus or movement-method trap. */
     internal fun updateFocusOrder() {
-        val controls=listOf(stable,test,check,versions,download,pause,install,details)
+        val controls=listOf(stable,test,check,download,pause,install,details,versions)
         val enabled=controls.filter {it.isEnabled&&it.visibility==View.VISIBLE}
         controls.forEach {button ->
             button.nextFocusUpId=View.NO_ID;button.nextFocusDownId=View.NO_ID

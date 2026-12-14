@@ -9,7 +9,6 @@
                 <RadioButton android:focusable="true" android:focusableInTouchMode="false" android:id="@+id/update_test" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_channel_test" />
             </RadioGroup>
             <Button android:focusable="true" android:focusableInTouchMode="false" android:id="@+id/update_check" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_check_action" />
-            <Button android:focusable="true" android:focusableInTouchMode="false" android:id="@+id/update_versions" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_versions_action" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/update_status_title" android:textStyle="bold" />
             <!-- Read-only preview: never consumes D-pad arrows between action buttons. -->
             <ScrollView android:id="@+id/update_log_scroll" android:layout_width="match_parent" android:layout_height="200dp" android:layout_marginVertical="8dp" android:fillViewport="true" android:focusable="false" android:focusableInTouchMode="false" android:descendantFocusability="blocksDescendants">
@@ -20,6 +19,7 @@
             <Button android:focusable="true" android:focusableInTouchMode="false" android:id="@+id/update_pause" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_pause_action" />
             <Button android:focusable="true" android:focusableInTouchMode="false" android:id="@+id/update_install" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_install_action" />
             <Button android:focusable="true" android:focusableInTouchMode="false" android:id="@+id/update_details" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_details_action" />
+            <Button android:focusable="true" android:focusableInTouchMode="false" android:id="@+id/update_versions" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/update_versions_action" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
