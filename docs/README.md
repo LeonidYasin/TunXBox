@@ -26,6 +26,7 @@ README: [English](../README.md) · [Русский](../README.ru.md) · [简体�
 | Получить/передать профиль или группу | [Руководство QR/LAN](tv-transfer.md) |
 | Удалённая диагностика, LAN discovery, CLI и сэндбокс | [Диагностика, CLI и discovery](remote-diagnostics-and-cli.md) |
 | Постоянный внешний IP через свой Выходной VPS | [Настройка Exit VPS (`sing-box` / `3x-ui` / `SSH`)](global-exit-vps.md) |
+| Портирование TunXBox на Windows (план W0–W5) | [Архитектура и дорожная карта Windows](windows-port.md) |
 | Открыть локальный адрес при включённом VPN | [Доступ к локальной сети](lan-access.md) |
 | Собрать, проверить, выпустить APK | [Разработка и эксплуатация](development.md) |
 | Понять доверие, секреты и ограничения | [Безопасность](security.md) |

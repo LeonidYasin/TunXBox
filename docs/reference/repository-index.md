@@ -8,11 +8,11 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **995**.
+Всего tracked файлов: **1009**.
 
 | Раздел | Файлов |
 |---|---|
-| `.github` | 12 |
+| `.github` | 13 |
 | `app` | 12 |
 | `app/src/androidTest` | 1 |
 | `app/src/main` | 20 |
@@ -225,11 +225,12 @@
 | `app/src/test` | 50 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
-| `docs` | 54 |
+| `desktop` | 5 |
+| `docs` | 55 |
 | `fastlane` | 8 |
 | `fdroid` | 3 |
 | `gradle` | 2 |
-| `libcore` | 47 |
+| `libcore` | 54 |
 | `scripts` | 2 |
 | `website` | 50 |
 | `Корень` | 21 |
@@ -248,6 +249,7 @@
 - [`.github/workflows/signing-backup.yml`](../../.github/workflows/signing-backup.yml)
 - [`.github/workflows/source-readiness.yml`](../../.github/workflows/source-readiness.yml)
 - [`.github/workflows/stable-release.yml`](../../.github/workflows/stable-release.yml)
+- [`.github/workflows/windows-preview.yml`](../../.github/workflows/windows-preview.yml)
 
 ## app
 
@@ -1681,6 +1683,14 @@
 - [`buildSrc/build.gradle.kts`](../../buildSrc/build.gradle.kts)
 - [`buildSrc/src/main/kotlin/Helpers.kt`](../../buildSrc/src/main/kotlin/Helpers.kt)
 
+## desktop
+
+- [`desktop/build.gradle.kts`](../../desktop/build.gradle.kts)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/TunXBoxDesktopMain.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/TunXBoxDesktopMain.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsCoreProcess.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsCoreProcess.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicy.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicy.kt)
+- [`desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicyTest.kt`](../../desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicyTest.kt)
+
 ## docs
 
 - [`docs/README.md`](../../docs/README.md)
@@ -1737,6 +1747,7 @@
 - [`docs/tv-readiness-plan.md`](../../docs/tv-readiness-plan.md)
 - [`docs/tv-transfer.md`](../../docs/tv-transfer.md)
 - [`docs/ui-quality-review.md`](../../docs/ui-quality-review.md)
+- [`docs/windows-port.md`](../../docs/windows-port.md)
 
 ## fastlane
 
@@ -1771,7 +1782,10 @@
 - [`libcore/box_include.go`](../../libcore/box_include.go)
 - [`libcore/build.sh`](../../libcore/build.sh)
 - [`libcore/certs.go`](../../libcore/certs.go)
+- [`libcore/cmd/tunxbox-core/main.go`](../../libcore/cmd/tunxbox-core/main.go)
 - [`libcore/crypto.go`](../../libcore/crypto.go)
+- [`libcore/desktop_box.go`](../../libcore/desktop_box.go)
+- [`libcore/desktop_box_test.go`](../../libcore/desktop_box_test.go)
 - [`libcore/device/debug.go`](../../libcore/device/debug.go)
 - [`libcore/device/device.go`](../../libcore/device/device.go)
 - [`libcore/diagnostics.go`](../../libcore/diagnostics.go)
@@ -1793,8 +1807,12 @@
 - [`libcore/nb4a.go`](../../libcore/nb4a.go)
 - [`libcore/nb4a_log_test.go`](../../libcore/nb4a_log_test.go)
 - [`libcore/platform_box.go`](../../libcore/platform_box.go)
+- [`libcore/platform_box_unix.go`](../../libcore/platform_box_unix.go)
+- [`libcore/platform_box_windows.go`](../../libcore/platform_box_windows.go)
 - [`libcore/platform_java.go`](../../libcore/platform_java.go)
 - [`libcore/procfs/procfs.go`](../../libcore/procfs/procfs.go)
+- [`libcore/protect_unix.go`](../../libcore/protect_unix.go)
+- [`libcore/protect_windows.go`](../../libcore/protect_windows.go)
 - [`libcore/stun.go`](../../libcore/stun.go)
 - [`libcore/stun/README`](../../libcore/stun/README)
 - [`libcore/stun/attribute.go`](../../libcore/stun/attribute.go)

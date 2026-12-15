@@ -1,0 +1,67 @@
+name: Windows Desktop Preview Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - 'libcore/**'
+      - 'settings.gradle.kts'
+      - '.github/workflows/windows-preview.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'libcore/**'
+      - 'settings.gradle.kts'
+      - '.github/workflows/windows-preview.yml'
+
+jobs:
+  build-windows-scaffold:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout TunXBox
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.6'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare pinned sing-box and libneko with TunXBox patches
+        shell: bash
+        run: |
+          bash buildScript/lib/core/init.sh
+          python3 buildScript/lib/core/apply_reality_hybrid.py ../sing-box
+          python3 buildScript/lib/core/apply_xhttp_transport.py ../sing-box
+          python3 buildScript/lib/core/apply_socks_domain_resolver.py ../sing-box
+
+      - name: Run libcore tests and build tunxbox-core.exe
+        working-directory: libcore
+        shell: bash
+        run: |
+          go test ./...
+          go build -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api' -o ../desktop/build/tunxbox-core.exe ./cmd/tunxbox-core
+
+      - name: Run Desktop JVM tests and build distribution
+        run: .\gradlew.bat :desktop:test :desktop:installDist --console=plain
+
+      - name: Smoke-test generated sing-box config with tunxbox-core.exe
+        shell: bash
+        run: |
+          ./desktop/build/tunxbox-core.exe version
+          ./desktop/build/install/desktop/bin/desktop.bat --print-sample-config > sample-windows.json
+          ./desktop/build/tunxbox-core.exe check -c sample-windows.json
+
+      - name: Upload Windows preview bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tunxbox-windows-preview-x64
+          path: |
+            desktop/build/tunxbox-core.exe
+            desktop/build/install/desktop/
