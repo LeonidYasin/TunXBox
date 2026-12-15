@@ -2,6 +2,11 @@ name: Windows Desktop Preview Build
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: 'Optional rolling pre-release tag to attach TunXBox-1.7.1-windows-x64-portable.zip (e.g. v1.7.1-rc)'
+        required: false
+        default: ''
   push:
     paths:
       - 'desktop/**'
@@ -14,6 +19,9 @@ on:
       - 'libcore/**'
       - 'settings.gradle.kts'
       - '.github/workflows/windows-preview.yml'
+
+permissions:
+  contents: write
 
 jobs:
   build-windows-scaffold:
@@ -122,3 +130,20 @@ jobs:
             desktop/build/tunxbox-core.exe
             desktop/build/ciadpi.exe
             desktop/build/wintun.dll
+
+      - name: Attach Windows portable bundle to rolling pre-release
+        if: (github.event_name == 'workflow_dispatch' && github.event.inputs.publish_tag != '') || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'publish-rc'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_TAG: ${{ github.event.inputs.publish_tag != '' && github.event.inputs.publish_tag || 'v1.7.1-rc' }}
+        shell: bash
+        run: |
+          ZIP="desktop/build/TunXBox-1.7.1-windows-x64-portable.zip"
+          SHA=$(sha256sum "$ZIP" | awk '{print $1}')
+          SIZE=$(wc -c < "$ZIP")
+          if gh release view "$PUBLISH_TAG" >/dev/null 2>&1; then
+            gh release upload "$PUBLISH_TAG" "$ZIP" --clobber
+            echo "Uploaded $ZIP ($SIZE bytes, sha256=$SHA) to $PUBLISH_TAG"
+          else
+            echo "Release $PUBLISH_TAG does not exist yet; skipping attach."
+          fi
