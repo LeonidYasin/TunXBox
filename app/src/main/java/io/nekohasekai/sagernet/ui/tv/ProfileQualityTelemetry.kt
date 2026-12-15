@@ -157,17 +157,17 @@ object TvProfileQualityScorer {
         }
 
         val smoothedPassRate = (passed + 1.5) / (total + 2.0)
-        val passScore = (smoothedPassRate * smoothedPassRate) * 320.0
+        val passScore = (smoothedPassRate * smoothedPassRate) * 290.0
 
         val drops = stats?.dropCount ?: 0
         val connectedMs = stats?.totalConnectedMs ?: 0L
         val sessions = stats?.sessionCount ?: 0
         val dropDenom = maxOf(1.0, (connectedMs / 1_800_000.0) + sessions * 0.5)
         val stabilityFactor = 1.0 / (1.0 + drops.toDouble() / dropDenom)
-        val stabilityScore = stabilityFactor * 130.0
+        val stabilityScore = stabilityFactor * 110.0
 
         val uptimeHours = (connectedMs / 3_600_000.0) + ((stats?.longestUptimeMs ?: 0L) / 7_200_000.0)
-        val uptimeScore = 70.0 * minOf(1.0, ln(1.0 + uptimeHours * 2.0) / ln(1.0 + 48.0))
+        val uptimeScore = 40.0 * minOf(1.0, ln(1.0 + uptimeHours * 2.0) / ln(1.0 + 24.0))
 
         val effectiveRtt = when {
             stats != null && stats.ewmaRttMs > 0 -> stats.ewmaRttMs
@@ -175,22 +175,26 @@ object TvProfileQualityScorer {
             fallbackPingMs > 0 -> fallbackPingMs
             else -> 0
         }
-        val latencyScore = if (effectiveRtt > 0) 200.0 / (1.0 + (effectiveRtt / 250.0).pow(1.4)) else 100.0
+        val latencyScore = if (effectiveRtt > 0) 250.0 / (1.0 + (effectiveRtt / 180.0).pow(1.6)) else 110.0
         val spread = stats?.lastSpreadMs ?: 0
-        val jitterScore = if (effectiveRtt > 0) 80.0 / (1.0 + (spread / 80.0)) else 40.0
+        val jitterScore = if (effectiveRtt > 0) 60.0 / (1.0 + (spread / 70.0)) else 30.0
 
-        val effectiveRxBps = maxOf(stats?.ewmaRxBps ?: 0L, (stats?.peakRxBps ?: 0L) / 2L)
+        val ewmaRx = stats?.ewmaRxBps ?: 0L
+        val effectiveRxBps = if (ewmaRx > 0L) ewmaRx else (stats?.peakRxBps ?: 0L) / 2L
         val speedScore = if (effectiveRxBps > 0L) {
             val mbps = effectiveRxBps * 8.0 / 1_000_000.0
-            25.0 + 195.0 * minOf(1.0, log10(1.0 + mbps * 3.0) / log10(1.0 + 90.0))
+            20.0 + 230.0 * minOf(1.0, log10(1.0 + mbps * 2.5) / log10(1.0 + 80.0))
         } else {
-            20.0
+            30.0
         }
 
         var raw = passScore + stabilityScore + uptimeScore + latencyScore + jitterScore + speedScore
         val failures = stats?.consecutiveFailures ?: if (fallbackStatus in 2..3) 1 else 0
         if (failures > 0) {
             raw /= (1.0 + failures)
+        }
+        if (drops >= 10) {
+            raw *= 0.85
         }
         if (nowMs > 0L && stats != null && stats.lastCheckAtMs > 0L && (nowMs - stats.lastCheckAtMs) > STALE_MS) {
             raw *= 0.85

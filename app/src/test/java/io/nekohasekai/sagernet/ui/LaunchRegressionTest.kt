@@ -111,8 +111,17 @@ class LaunchRegressionTest {
             assertTrue(status.minLines>=8);assertFalse(status.isFocusable);assertFalse(status.isTextSelectable)
             assertFalse(activity.findViewById<android.view.View>(R.id.update_log_scroll).isFocusable)
             val check=activity.findViewById<android.view.View>(R.id.update_check)
+            val versions=activity.findViewById<android.view.View>(R.id.update_versions)
             val download=activity.findViewById<android.view.View>(R.id.update_download)
+            val install=activity.findViewById<android.view.View>(R.id.update_install)
+            val stable=activity.findViewById<android.view.View>(R.id.update_stable)
+            assertTrue(check.isFocusable);assertFalse(check.isFocusableInTouchMode)
+            assertTrue(versions.isFocusable);assertFalse(versions.isFocusableInTouchMode)
+            assertTrue(download.isFocusable);assertFalse(download.isFocusableInTouchMode)
+            assertTrue(install.isFocusable);assertFalse(install.isFocusableInTouchMode)
+            assertTrue(stable.isFocusable);assertFalse(stable.isFocusableInTouchMode)
             assertEquals(R.id.update_details,check.nextFocusDownId)
+            assertEquals(R.id.update_versions,activity.findViewById<android.view.View>(R.id.update_details).nextFocusDownId)
             download.isEnabled=true;fragment.updateFocusOrder()
             assertEquals(R.id.update_download,check.nextFocusDownId)
             assertEquals(R.id.update_check,download.nextFocusUpId)
@@ -469,7 +478,7 @@ class LaunchRegressionTest {
                 .single {it.headerItem.id==4L}
             assertEquals(fragment.adapter.size()-2,(0 until fragment.adapter.size()).indexOfFirst {fragment.adapter[it]===toolsRow})
             val tools=toolsRow.adapter
-            assertEquals(listOf(4L,5L,15L,11L,22L,23L,6L,13L,14L),(0 until tools.size()).map {(tools[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
+            assertEquals(listOf(4L,5L,15L,11L,22L,24L,25L,26L,23L,6L,13L,14L),(0 until tools.size()).map {(tools[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
             val capabilities=fragment.adapter[fragment.adapter.size()-1] as androidx.leanback.widget.ListRow
             assertEquals(2L,capabilities.headerItem.id)
             assertEquals(10L,(capabilities.adapter[0] as io.nekohasekai.sagernet.ui.tv.TvAction).id)
@@ -1403,6 +1412,172 @@ class LaunchRegressionTest {
                 assertTrue(dialog.isShowing)
             } finally {
                 controller.pause().stop().destroy()
+            }
+        }
+    }
+
+    @Test
+    fun `config builder applies RU Protection anti-leak shields, local DNS, FakeDNS off, and direct RU routing`() {
+        kotlinx.coroutines.runBlocking {
+            val group = io.nekohasekai.sagernet.database.GroupManager.createGroup(
+                io.nekohasekai.sagernet.database.ProxyGroup(name = "RU Protection group"),
+            )
+            val bean = io.nekohasekai.sagernet.fmt.socks.SOCKSBean().apply {
+                initializeDefaultValues()
+                serverAddress = "198.51.100.10"
+                serverPort = 1080
+                name = "RU test node"
+            }
+            val entity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, bean)
+            val prevRu = io.nekohasekai.sagernet.database.DataStore.ruProtection
+            val prevFake = io.nekohasekai.sagernet.database.DataStore.enableFakeDns
+            val prevAllowAccess = io.nekohasekai.sagernet.database.DataStore.allowAccess
+            val prevAppendHttp = io.nekohasekai.sagernet.database.DataStore.appendHttpProxy
+            try {
+                io.nekohasekai.sagernet.database.DataStore.ruProtection = true
+                io.nekohasekai.sagernet.database.DataStore.enableFakeDns = true
+                io.nekohasekai.sagernet.database.DataStore.allowAccess = false
+                io.nekohasekai.sagernet.database.DataStore.appendHttpProxy = false
+
+                val built = io.nekohasekai.sagernet.fmt.buildConfig(entity, forTest = false)
+                val json = org.json.JSONObject(built.config)
+                val dns = json.getJSONObject("dns")
+                assertFalse("RU Protection must disable FakeDNS", dns.has("fakeip"))
+                assertEquals("dns-remote", dns.optString("final"))
+                assertEquals(
+                    "RU Protection must lock top-level dns.strategy to ipv4_only so AAAA queries drop cleanly",
+                    "ipv4_only",
+                    dns.optString("strategy"),
+                )
+
+                val servers = dns.getJSONArray("servers")
+                var directServerType: String? = null
+                var remoteServer: org.json.JSONObject? = null
+                for (i in 0 until servers.length()) {
+                    val s = servers.getJSONObject(i)
+                    when (s.optString("tag")) {
+                        "dns-direct" -> directServerType = s.optString("address")
+                        "dns-remote" -> remoteServer = s
+                    }
+                }
+                assertEquals("local", directServerType)
+                assertNotNull("dns-remote must be present", remoteServer)
+                assertEquals("https://8.8.8.8/dns-query", remoteServer!!.optString("address"))
+                assertEquals("proxy", remoteServer.optString("detour"))
+                assertFalse("IP-literal dns-remote must not depend on local address_resolver", remoteServer.has("address_resolver"))
+
+                val inbounds = json.getJSONArray("inbounds")
+                val inboundTags = (0 until inbounds.length()).map { inbounds.getJSONObject(it).optString("tag") }
+                assertFalse("Unused mixed inbound must be hidden under RU Protection", "mixed-in" in inboundTags)
+
+                val route = json.getJSONObject("route")
+                assertTrue("Monitor/protection must enable find_process", route.optBoolean("find_process", false))
+                val outbounds = json.getJSONArray("outbounds")
+                assertTrue((0 until outbounds.length()).any {
+                    val ob = outbounds.getJSONObject(it)
+                    ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_PROXY &&
+                        ob.optJSONObject("domain_resolver")?.optString("server") == "dns-direct"
+                })
+                assertTrue((0 until outbounds.length()).any {
+                    val ob = outbounds.getJSONObject(it)
+                    ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_BLOCK && ob.optString("type") == "block"
+                })
+                val rules = route.getJSONArray("rules")
+                val ruleList = (0 until rules.length()).map { rules.getJSONObject(it) }
+                assertTrue("Must block STUN protocol via block outbound", ruleList.any {
+                    it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BLOCK &&
+                        it.optJSONArray("protocol")?.toString()?.contains("stun") == true
+                })
+                assertFalse("Must not block browser DoH inside encrypted proxy tunnel so Chrome Secure DNS never stalls", ruleList.any {
+                    val domains = it.optJSONArray("domain")?.toString().orEmpty()
+                    it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BLOCK &&
+                        domains.contains("chrome.cloudflare-dns.com")
+                })
+                assertTrue("Must actively reject IPv6 in tun-in (action=reject) instead of UDP blackholing", ruleList.any {
+                    it.optJSONArray("inbound")?.toString()?.contains("tun-in") == true &&
+                        it.optInt("ip_version", 0) == 6 &&
+                        it.optString("action") == "reject"
+                })
+                assertTrue("Must route .ru / geosite:category-ru via bypass", ruleList.any {
+                    it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BYPASS &&
+                        it.optJSONArray("domain_suffix")?.toString()?.contains(".ru") == true &&
+                        it.optJSONArray("rule_set")?.toString()?.contains("geosite:category-ru") == true
+                })
+                assertTrue("Must route geoip:ru via bypass", ruleList.any {
+                    it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BYPASS &&
+                        it.optJSONArray("rule_set")?.toString()?.contains("geoip:ru") == true
+                })
+                val ruleSets = route.getJSONArray("rule_set")
+                val tags = (0 until ruleSets.length()).map { ruleSets.getJSONObject(it).optString("tag") }
+                assertTrue("geosite:category-ru" in tags && "geoip:ru" in tags)
+            } finally {
+                io.nekohasekai.sagernet.database.DataStore.ruProtection = prevRu
+                io.nekohasekai.sagernet.database.DataStore.enableFakeDns = prevFake
+                io.nekohasekai.sagernet.database.DataStore.allowAccess = prevAllowAccess
+                io.nekohasekai.sagernet.database.DataStore.appendHttpProxy = prevAppendHttp
+            }
+        }
+    }
+
+    @Test
+    fun `config builder chains Global Exit VPS on top of any profile and avoids self-loop`() {
+        kotlinx.coroutines.runBlocking {
+            val group = io.nekohasekai.sagernet.database.GroupManager.createGroup(
+                io.nekohasekai.sagernet.database.ProxyGroup(name = "Exit VPS group"),
+            )
+            val hopBean = io.nekohasekai.sagernet.fmt.socks.SOCKSBean().apply {
+                initializeDefaultValues()
+                serverAddress = "198.51.100.20"
+                serverPort = 1080
+                name = "Subscription Node"
+            }
+            val vpsBean = io.nekohasekai.sagernet.fmt.socks.SOCKSBean().apply {
+                initializeDefaultValues()
+                serverAddress = "203.0.113.55"
+                serverPort = 2080
+                name = "Static IP VPS"
+            }
+            val hopEntity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, hopBean)
+            val vpsEntity = io.nekohasekai.sagernet.database.ProfileManager.createProfile(group.id, vpsBean)
+
+            val prevExitEnabled = io.nekohasekai.sagernet.database.DataStore.globalExitProxyEnabled
+            val prevExitId = io.nekohasekai.sagernet.database.DataStore.globalExitProxy
+            try {
+                io.nekohasekai.sagernet.database.DataStore.globalExitProxy = vpsEntity.id
+                io.nekohasekai.sagernet.database.DataStore.globalExitProxyEnabled = true
+
+                // Testing/connecting normal profile chains: Device -> Subscription Node -> Static IP VPS
+                val chained = io.nekohasekai.sagernet.fmt.buildConfig(hopEntity, forTest = true)
+                val chainedJson = org.json.JSONObject(chained.config)
+                val outbounds = chainedJson.getJSONArray("outbounds")
+                var exitOutbound: org.json.JSONObject? = null
+                for (i in 0 until outbounds.length()) {
+                    val ob = outbounds.getJSONObject(i)
+                    if (ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_PROXY) {
+                        exitOutbound = ob
+                    }
+                }
+                assertNotNull(exitOutbound)
+                assertEquals("203.0.113.55", exitOutbound!!.optString("server"))
+                assertEquals("g-${hopEntity.id}", exitOutbound.optString("detour"))
+
+                // Direct testing/connecting the VPS profile itself must NOT create a self-loop detour
+                val selfTest = io.nekohasekai.sagernet.fmt.buildConfig(vpsEntity, forTest = true)
+                val selfJson = org.json.JSONObject(selfTest.config)
+                val selfOuts = selfJson.getJSONArray("outbounds")
+                var selfProxyOb: org.json.JSONObject? = null
+                for (i in 0 until selfOuts.length()) {
+                    val ob = selfOuts.getJSONObject(i)
+                    if (ob.optString("tag") == io.nekohasekai.sagernet.fmt.TAG_PROXY) {
+                        selfProxyOb = ob
+                    }
+                }
+                assertNotNull(selfProxyOb)
+                assertEquals("203.0.113.55", selfProxyOb!!.optString("server"))
+                assertFalse("VPS self-check must not detour to itself", selfProxyOb.has("detour"))
+            } finally {
+                io.nekohasekai.sagernet.database.DataStore.globalExitProxyEnabled = prevExitEnabled
+                io.nekohasekai.sagernet.database.DataStore.globalExitProxy = prevExitId
             }
         }
     }

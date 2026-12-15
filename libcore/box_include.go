@@ -102,7 +102,7 @@ func nekoboxAndroidDNSTransportRegistry(localTransport LocalDNSTransport) *dns.T
 	transport.RegisterTCP(registry)
 	transport.RegisterUDP(registry)
 	transport.RegisterTLS(registry)
-	transport.RegisterHTTPS(registry)
+	registerResilientHTTPS(registry)
 	hosts.RegisterTransport(registry)
 	// local.RegisterTransport(registry)
 	fakeip.RegisterTransport(registry)

@@ -151,6 +151,8 @@ abstract class GroupUpdater {
                         if (userInterface == null || !userInterface.confirm(app.getString(R.string.update_subscription_warning))) return@withUpdateLock false
                     }
                     RawUpdater.doUpdate(proxyGroup, subscription, userInterface, byUser)
+                    io.nekohasekai.sagernet.ui.tv.TvAutoFailoverCoordinator.onGroupSubscriptionUpdated(proxyGroup.id)
+                    io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager.triggerAllDueNow(app, force = false)
                     true
                 } catch (cancelled: CancellationException) {
                     val committed = SubscriptionUpdateJournal.read(proxyGroup.id)

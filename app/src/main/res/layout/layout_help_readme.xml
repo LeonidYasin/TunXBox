@@ -22,11 +22,21 @@
             android:id="@+id/help_tab_guide"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:focusable="true"
             android:minHeight="48dp"
             android:text="@string/help_tab_user_guide" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/help_tab_settings"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:focusable="true"
+            android:minHeight="48dp"
+            android:text="@string/help_tab_settings_ref" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/help_tab_readme"

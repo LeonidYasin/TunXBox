@@ -18,6 +18,7 @@ object DiagnosticSandboxPolicy {
         "byedpi_probe",
         "inspect_built_config",
         "protocol_matrix_benchmark",
+        "ip_leak_check",
     )
 
     private val FORBIDDEN_BYEDPI_FLAGS: Set<String> = setOf(

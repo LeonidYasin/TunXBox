@@ -21,6 +21,11 @@
             android:id="@+id/nav_settings"
             android:icon="@drawable/ic_action_settings"
             android:title="@string/settings" />
+
+        <item
+            android:id="@+id/nav_setup_wizard"
+            android:icon="@drawable/baseline_construction_24"
+            android:title="@string/menu_setup_wizard" />
     </group>
 
     <group

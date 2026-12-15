@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -8,10 +9,12 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.core.app.ActivityCompat
 import androidx.preference.*
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.bg.RuProtectionManager
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.*
@@ -32,6 +35,86 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         listView.layoutManager = FixedLinearLayoutManager(listView)
     }
 
+    @SuppressLint("RestrictedApi")
+    override fun onCreateAdapter(preferenceScreen: PreferenceScreen): RecyclerView.Adapter<*> {
+        return object : PreferenceGroupAdapter(preferenceScreen) {
+            override fun onBindViewHolder(holder: PreferenceViewHolder, position: Int) {
+                super.onBindViewHolder(holder, position)
+                val pref = getItem(position) ?: return
+                if (pref.key == Key.LOG_LEVEL ||
+                    pref is LongClickListPreference ||
+                    pref is LongClickMenuPreference ||
+                    pref is LongClickSwitchPreference
+                ) {
+                    return
+                }
+                val itemView = holder.itemView
+                if (SettingsHelpCatalog.findByKey(pref.key) != null) {
+                    itemView.isLongClickable = true
+                    itemView.setTag(R.id.remote_row_actions) { itemView.performLongClick(); Unit }
+                    itemView.setOnLongClickListener {
+                        if (!isAdded) return@setOnLongClickListener false
+                        SetupWizardUi.showSettingHelpDialog(requireActivity(), pref.key) {
+                            SetupWizardUi.openMainWizardDialog(requireActivity()) { reloadFromWizard() }
+                        }
+                        true
+                    }
+                } else {
+                    itemView.setOnLongClickListener(null)
+                    itemView.isLongClickable = false
+                    itemView.setTag(R.id.remote_row_actions, null)
+                }
+            }
+        }
+    }
+
+    fun reloadFromWizard() {
+        if (!isAdded || context == null) return
+        preferenceScreen?.removeAll()
+        onCreatePreferences(null, null)
+    }
+
+    private fun addWizardAndHelpHeader() {
+        val ctx = requireContext()
+        val wizardCategory = PreferenceCategory(ctx).apply {
+            order = -100
+            setTitle(R.string.setup_wizard_category_title)
+        }
+        preferenceScreen.addPreference(wizardCategory)
+
+        val wizardPref = Preference(ctx).apply {
+            order = -99
+            setIcon(R.drawable.baseline_construction_24)
+            setTitle(R.string.setup_wizard_pref_title)
+            setSummary(
+                if (DataStore.setupWizardCompleted) {
+                    R.string.setup_wizard_pref_summary
+                } else {
+                    R.string.setup_wizard_nudge_badge
+                },
+            )
+            setOnPreferenceClickListener {
+                SetupWizardUi.openMainWizardDialog(requireActivity()) { reloadFromWizard() }
+                true
+            }
+        }
+        wizardCategory.addPreference(wizardPref)
+
+        val helpPref = Preference(ctx).apply {
+            order = -98
+            setIcon(R.drawable.ic_baseline_info_24)
+            setTitle(R.string.settings_help_catalog_title)
+            setSummary(R.string.settings_help_catalog_summary)
+            setOnPreferenceClickListener {
+                SetupWizardUi.showSettingsHelpCatalogDialog(requireActivity()) {
+                    SetupWizardUi.openMainWizardDialog(requireActivity()) { reloadFromWizard() }
+                }
+                true
+            }
+        }
+        wizardCategory.addPreference(helpPref)
+    }
+
     private val reloadListener = Preference.OnPreferenceChangeListener { _, _ ->
         needReload()
         true
@@ -41,6 +124,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         preferenceManager.preferenceDataStore = DataStore.configurationStore
         DataStore.initGlobal()
         addPreferencesFromResource(R.xml.global_preferences)
+        addWizardAndHelpHeader()
 
         val appTheme = findPreference<ColorPickerPreference>(Key.APP_THEME)!!
         appTheme.setOnPreferenceChangeListener { _, newTheme ->
@@ -67,7 +151,10 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         appLanguage?.setOnPreferenceChangeListener { _, newValue ->
             val tag = (newValue as? String).orEmpty()
             AppLanguage.applyLanguageSelection(requireContext(), tag)
-            ActivityCompat.recreate(requireActivity())
+            // AppCompatDelegate.setApplicationLocales already recreates AppCompatActivity when changed.
+            if (activity !is androidx.appcompat.app.AppCompatActivity) {
+                ActivityCompat.recreate(requireActivity())
+            }
             true
         }
         val mixedPort = findPreference<EditTextPreference>(Key.MIXED_PORT)!!
@@ -151,6 +238,48 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         val resolveDestination = findPreference<SwitchPreference>(Key.RESOLVE_DESTINATION)!!
         val acquireWakeLock = findPreference<SwitchPreference>(Key.ACQUIRE_WAKE_LOCK)!!
         val enableClashAPI = findPreference<SwitchPreference>(Key.ENABLE_CLASH_API)!!
+        val ruProtection = findPreference<SwitchPreference>(Key.RU_PROTECTION)
+        ruProtection?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            runOnDefaultDispatcher {
+                RuProtectionManager.setEnabled(enabled, requireContext(), reloadIfRunning = false)
+                onMainDispatcher {
+                    if (::isProxyApps.isInitialized) {
+                        isProxyApps.isChecked = DataStore.proxyApps
+                    }
+                    needReload()
+                }
+            }
+            true
+        }
+        val globalExitProxyEnabled = findPreference<SwitchPreference>(Key.GLOBAL_EXIT_PROXY_ENABLED)
+        val globalExitProxySelect = findPreference<Preference>("globalExitProxySelect")
+        globalExitProxySelect?.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+        globalExitProxyEnabled?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            if (enabled && DataStore.globalExitProxy <= 0L) {
+                RuExitAndMonitorUiHelper.openExitVpsDialog(requireActivity()) {
+                    globalExitProxyEnabled.isChecked = DataStore.globalExitProxyEnabled
+                    globalExitProxySelect?.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+                }
+            } else {
+                needReload()
+            }
+            globalExitProxySelect?.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+            true
+        }
+        globalExitProxySelect?.setOnPreferenceClickListener {
+            RuExitAndMonitorUiHelper.openExitVpsDialog(requireActivity()) {
+                globalExitProxyEnabled?.isChecked = DataStore.globalExitProxyEnabled
+                it.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+            }
+            true
+        }
+        findPreference<SwitchPreference>(Key.APP_MONITOR_ENABLED)?.onPreferenceChangeListener = reloadListener
+        findPreference<Preference>("appMonitorOpen")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), AppMonitorActivity::class.java))
+            true
+        }
         enableClashAPI.setOnPreferenceChangeListener { _, newValue ->
             (activity as MainActivity?)?.refreshNavMenu(newValue as Boolean)
             needReload()
@@ -189,6 +318,11 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     override fun onResume() {
         super.onResume()
 
+        findPreference<SwitchPreference>(Key.RU_PROTECTION)?.isChecked = DataStore.ruProtection
+        findPreference<SwitchPreference>(Key.GLOBAL_EXIT_PROXY_ENABLED)?.isChecked = DataStore.globalExitProxyEnabled
+        findPreference<Preference>("globalExitProxySelect")?.summary = RuExitAndMonitorUiHelper.formatExitVpsSummary(requireContext())
+        findPreference<SwitchPreference>(Key.APP_MONITOR_ENABLED)?.isChecked = DataStore.appMonitorEnabled
+        findPreference<SwitchPreference>(Key.APP_MONITOR_AUTO_EXCLUDE_RU)?.isChecked = DataStore.appMonitorAutoExcludeRu
         if (::isProxyApps.isInitialized) {
             isProxyApps.isChecked = DataStore.proxyApps
         }

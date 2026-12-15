@@ -18,6 +18,9 @@ class NetworkFragment : NamedFragment(R.layout.layout_network) {
         binding.stunTest.setOnClickListener {
             startActivity(Intent(requireContext(), StunActivity::class.java))
         }
+        binding.appMonitorOpen.setOnClickListener {
+            startActivity(Intent(requireContext(), AppMonitorActivity::class.java))
+        }
     }
 
 }

@@ -183,6 +183,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
         if (!select) {
             toolbar.inflateMenu(R.menu.add_profile_menu)
+            toolbar.menu.findItem(R.id.action_ru_protection)?.isChecked = DataStore.ruProtection
             toolbar.setOnMenuItemClickListener(this)
         } else {
             toolbar.setTitle(titleRes)
@@ -247,10 +248,21 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
 
         DataStore.profileCacheStore.registerChangeListener(this)
+        DataStore.configurationStore.registerChangeListener(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!select && isAdded && view != null) {
+            toolbar.menu.findItem(R.id.action_ru_protection)?.isChecked = DataStore.ruProtection
+        }
     }
 
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
         runOnMainDispatcher {
+            if (key == Key.RU_PROTECTION && !select && isAdded && view != null) {
+                toolbar.menu.findItem(R.id.action_ru_protection)?.isChecked = DataStore.ruProtection
+            }
             // editingGroup
             if (key == Key.PROFILE_GROUP) {
                 val targetId = DataStore.editingGroup
@@ -276,6 +288,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
     override fun onDestroy() {
         DataStore.profileCacheStore.unregisterChangeListener(this)
+        DataStore.configurationStore.unregisterChangeListener(this)
 
         if (::adapter.isInitialized) {
             GroupManager.removeListener(adapter)
@@ -709,6 +722,37 @@ class ConfigurationFragment @JvmOverloads constructor(
                 io.nekohasekai.sagernet.ui.tv.TvOverlayUiHelper.openSettingsDialog(requireActivity())
             }
 
+            R.id.action_ru_protection -> {
+                val next = !DataStore.ruProtection
+                item.isChecked = next
+                runOnDefaultDispatcher {
+                    val count = io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                        next,
+                        requireContext(),
+                        reloadIfRunning = true,
+                    )
+                    onMainDispatcher {
+                        if (isAdded) {
+                            snackbar(
+                                if (next) {
+                                    getString(R.string.ru_protection_enabled_toast, count)
+                                } else {
+                                    getString(R.string.ru_protection_disabled_toast)
+                                }
+                            ).show()
+                        }
+                    }
+                }
+            }
+
+            R.id.action_exit_vps -> {
+                RuExitAndMonitorUiHelper.openExitVpsDialog(requireActivity())
+            }
+
+            R.id.action_app_monitor -> {
+                startActivity(Intent(requireContext(), AppMonitorActivity::class.java))
+            }
+
             R.id.action_connection_tcp_ping -> {
                 pingTest(false)
             }
@@ -1067,6 +1111,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 val runFunc = if (now) activity?.let { it::runOnUiThread } else groupPager::post
                 if (runFunc != null) {
                     runFunc {
+                        if (!isAdded || view == null) return@runFunc
                         groupList = newGroupList
                         notifyDataSetChanged()
                         if (set) groupPager.setCurrentItem(selectedGroupIndex, false)
@@ -1245,9 +1290,9 @@ class ConfigurationFragment @JvmOverloads constructor(
         }
 
         fun checkOrderMenu() {
-            if (select) return
+            if (select || !isAdded || !::proxyGroup.isInitialized) return
 
-            val pf = requireParentFragment() as? ToolbarFragment ?: return
+            val pf = parentFragment as? ToolbarFragment ?: return
             val menu = pf.toolbar.menu
             val origin = menu.findItem(R.id.action_order_origin)
             val byName = menu.findItem(R.id.action_order_by_name)
@@ -1601,6 +1646,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
 
                 configurationListView.post {
+                    if (!isAdded || view == null) return@post
                     val focus = RemoteProfileFocus.capture(configurationListView.findFocus()) ?: remoteAnchor
                     val layoutState = layoutManager.onSaveInstanceState()
                     configurationIdList.clear()
@@ -1689,7 +1735,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 } else {
                     proxyEntity.displayType()
                 }
-                profileType.setTextColor(requireContext().getProtocolColor(proxyEntity.type))
+                profileType.setTextColor(view.context.getProtocolColor(proxyEntity.type))
                 if (!select && io.nekohasekai.sagernet.byedpi.ByeDpiPresets.supportsByeDpiBean(runCatching { proxyEntity.requireBean() }.getOrNull())) {
                     view.setOnLongClickListener {
                         val active = DataStore.serviceState.started && DataStore.currentProfile == proxyEntity.id
@@ -1740,16 +1786,16 @@ class ConfigurationFragment @JvmOverloads constructor(
                 if (proxyEntity.status <= 0) {
                     if (showTraffic) {
                         profileStatus.text = trafficText.text
-                        profileStatus.setTextColor(requireContext().getColorAttr(android.R.attr.textColorSecondary))
+                        profileStatus.setTextColor(view.context.getColorAttr(android.R.attr.textColorSecondary))
                         trafficText.text = ""
                     } else {
                         profileStatus.text = ""
                     }
                 } else if (proxyEntity.status == 1) {
-                    profileStatus.text = getString(R.string.available, proxyEntity.ping)
-                    profileStatus.setTextColor(requireContext().getColour(R.color.material_green_500))
+                    profileStatus.text = view.context.getString(R.string.available, proxyEntity.ping)
+                    profileStatus.setTextColor(view.context.getColour(R.color.material_green_500))
                 } else {
-                    profileStatus.setTextColor(requireContext().getColour(R.color.material_red_500))
+                    profileStatus.setTextColor(view.context.getColour(R.color.material_red_500))
                     if (proxyEntity.status == 2) {
                         profileStatus.text = proxyEntity.error
                     }
@@ -1758,9 +1804,9 @@ class ConfigurationFragment @JvmOverloads constructor(
                 if (proxyEntity.status == 3) {
                     val err = proxyEntity.error ?: "<?>"
                     val msg = Protocols.genFriendlyMsg(err)
-                    profileStatus.text = if (msg != err) msg else getString(R.string.unavailable)
+                    profileStatus.text = if (msg != err) msg else view.context.getString(R.string.unavailable)
                     profileStatus.setOnClickListener {
-                        alert(err).tryToShow()
+                        if (isAdded) alert(err).tryToShow()
                     }
                 } else {
                     profileStatus.setOnClickListener(null)
@@ -1801,6 +1847,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                     val active = if (phase == TvVpnPhase.CONNECTING) DataStore.selectedProxy else DataStore.currentProfile
                     val started = !TvInteractionPolicy.canMutate(proxyEntity.id, active, phase)
                     onMainDispatcher {
+                        if (!isAdded) return@onMainDispatcher
                         editButton.isEnabled = !started
                         removeButton.isEnabled = !started
                         val controls = listOf(editButton, shareLayout, removeButton).filter { it.isVisible && it.isEnabled }
@@ -1840,6 +1887,7 @@ class ConfigurationFragment @JvmOverloads constructor(
 
                     if (!(select || proxyEntity.type == ProxyEntity.TYPE_CHAIN)) {
                         onMainDispatcher {
+                            if (!isAdded) return@onMainDispatcher
                             shareLayer.setBackgroundColor(Color.TRANSPARENT)
                             shareButton.setImageResource(R.drawable.ic_social_share)
                             shareButton.setColorFilter(Color.GRAY)

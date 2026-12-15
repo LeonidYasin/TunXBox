@@ -41,6 +41,13 @@ object SendLog {
             logFile.appendText("Export logcat error: " + CrashHandler.formatThrowable(e))
         }
 
+        val crashReport = runCatching { CrashHandler.readCrashReport() }.getOrDefault("")
+        if (crashReport.isNotBlank()) {
+            logFile.appendText("\nPersisted crash log:\n")
+            logFile.appendText(crashReport)
+            logFile.appendText("\n")
+        }
+
         logFile.appendText("\n")
         logFile.appendBytes(getNekoLog(0))
 

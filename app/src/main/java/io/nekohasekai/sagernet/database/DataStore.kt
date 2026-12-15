@@ -105,7 +105,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var mtu by configurationStore.stringToInt(Key.MTU) { 9000 }
 
-    var bypassLan by configurationStore.boolean(Key.BYPASS_LAN)
+    var bypassLan by configurationStore.boolean(Key.BYPASS_LAN) { true }
     var bypassLanInCore by configurationStore.boolean(Key.BYPASS_LAN_IN_CORE)
 
     var allowAccess by configurationStore.boolean(Key.ALLOW_ACCESS)
@@ -115,7 +115,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var globalCustomConfig by configurationStore.string(Key.GLOBAL_CUSTOM_CONFIG) { "" }
 
     var remoteDns by configurationStore.string(Key.REMOTE_DNS) { "https://dns.google/dns-query" }
-    var directDns by configurationStore.string(Key.DIRECT_DNS) { "https://223.5.5.5/dns-query" }
+    var directDns by configurationStore.string(Key.DIRECT_DNS) { "local" }
     var enableDnsRouting by configurationStore.boolean(Key.ENABLE_DNS_ROUTING) { true }
     var enableFakeDns by configurationStore.boolean(Key.ENABLE_FAKEDNS) { true }
 
@@ -151,6 +151,17 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var proxyApps by configurationStore.boolean(Key.PROXY_APPS)
     var bypass by configurationStore.boolean(Key.BYPASS_MODE) { true }
     var individual by configurationStore.string(Key.INDIVIDUAL)
+    var ruProtection by configurationStore.boolean(Key.RU_PROTECTION) { true }
+    var ruProtectionAutoExcluded by configurationStore.string(Key.RU_PROTECTION_AUTO_EXCLUDED)
+    var ruProtectionManualInclude by configurationStore.string(Key.RU_PROTECTION_MANUAL_INCLUDE)
+    var ruProtectionAutoProxyApps by configurationStore.boolean(Key.RU_PROTECTION_AUTO_PROXY_APPS)
+    var globalExitProxyEnabled by configurationStore.boolean(Key.GLOBAL_EXIT_PROXY_ENABLED) { false }
+    var globalExitProxy by configurationStore.long(Key.GLOBAL_EXIT_PROXY)
+    var appMonitorEnabled by configurationStore.boolean(Key.APP_MONITOR_ENABLED) { true }
+    var appMonitorAutoExcludeRu by configurationStore.boolean(Key.APP_MONITOR_AUTO_EXCLUDE_RU) { true }
+    var ruTelemetryAutoExcluded by configurationStore.string(Key.RU_TELEMETRY_AUTO_EXCLUDED)
+    var setupWizardCompleted by configurationStore.boolean(Key.SETUP_WIZARD_COMPLETED) { false }
+    var autoByeDpiRepair by configurationStore.boolean(Key.AUTO_BYEDPI_REPAIR) { true }
     var showDirectSpeed by configurationStore.boolean(Key.SHOW_DIRECT_SPEED) { true }
 
     val persistAcrossReboot by configurationStore.boolean(Key.PERSIST_ACROSS_REBOOT) { false }

@@ -58,6 +58,10 @@ class EmulatorSmokeTest {
             assertFalse(activity.findViewById<android.view.View>(R.id.update_install).isEnabled)
             assertEquals(text(R.string.update_idle),activity.findViewById<android.widget.TextView>(R.id.update_status).text.toString())
             assertEquals(android.view.View.GONE,activity.findViewById<android.view.View>(R.id.stats).visibility)
+        }
+        // Exit touch mode with a real DPAD event before requesting key focus on non-touch-focusable buttons.
+        device.pressDPadDown();device.waitForIdle()
+        scenario!!.onActivity { activity ->
             activity.findViewById<android.view.View>(R.id.update_check).requestFocus()
             assertTrue(activity.findViewById<android.view.View>(R.id.update_check).hasFocus())
         }
@@ -66,6 +70,12 @@ class EmulatorSmokeTest {
         scenario!!.onActivity { activity ->
             assertTrue("Remote must reach and select test channel",activity.findViewById<android.widget.RadioButton>(R.id.update_test).isChecked)
             assertEquals(text(R.string.update_idle),activity.findViewById<android.widget.TextView>(R.id.update_status).text.toString())
+        }
+        // Single touch tap must activate radio buttons immediately without requiring two taps.
+        requireNotNull(device.wait(Until.findObject(By.res(context.packageName,"update_stable")),timeout)).click()
+        device.waitForIdle()
+        scenario!!.onActivity { activity ->
+            assertTrue("Single touch tap must select stable channel immediately",activity.findViewById<android.widget.RadioButton>(R.id.update_stable).isChecked)
         }
         for(landscape in listOf(false,true)) {
             val expected=if(landscape)android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -83,6 +93,7 @@ class EmulatorSmokeTest {
             assertTrue("Updater must resume in expected orientation",orientationReady)
             instrumentation.waitForIdleSync()
             assertNotNull(device.wait(Until.findObject(By.res(context.packageName,"update_check")),timeout))
+            device.pressDPadDown();device.waitForIdle()
             val fixture=(1..12).joinToString("\n") {"Offline metadata line $it"}
             scenario!!.onActivity {activity ->
                 val status=activity.findViewById<android.widget.TextView>(R.id.update_status)
@@ -220,7 +231,7 @@ class EmulatorSmokeTest {
                 assertEquals(text(R.string.tv_all_functions),(rows[rows.size()-1] as androidx.leanback.widget.ListRow).headerItem.name)
                 val operations=rows[rows.size()-2] as androidx.leanback.widget.ListRow
                 assertEquals(4L,operations.headerItem.id)
-                assertEquals(listOf(4L,5L,15L,11L,22L,23L,6L,13L,14L),(0 until operations.adapter.size()).map {(operations.adapter[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
+                assertEquals(listOf(4L,5L,15L,11L,22L,24L,25L,26L,23L,6L,13L,14L),(0 until operations.adapter.size()).map {(operations.adapter[it] as io.nekohasekai.sagernet.ui.tv.TvAction).id})
             }
             // The group tile opens the actions menu; selecting is an explicit entry now.
             openGroupMenuAndClick("Smoke row collection", R.string.tv_group_action_select)
@@ -413,7 +424,11 @@ class EmulatorSmokeTest {
                 val bitmap=(image.drawable as android.graphics.drawable.BitmapDrawable).bitmap
                 val pixels=IntArray(bitmap.width*bitmap.height);bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
                 val source=com.google.zxing.RGBLuminanceSource(bitmap.width,bitmap.height,pixels)
-                val decoded=com.google.zxing.MultiFormatReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))).text
+                val binary=com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+                val reader=com.google.zxing.MultiFormatReader()
+                val decoded=runCatching {reader.decode(binary)}.getOrElse {
+                    reader.decode(binary,mapOf(com.google.zxing.DecodeHintType.PURE_BARCODE to true,com.google.zxing.DecodeHintType.CHARACTER_SET to "UTF-8"))
+                }.text
                 assertTrue(decoded.contains("TunXBox short diagnostic"));assertTrue(decoded.contains("NET_UNSUPPORTED"))
                 assertFalse(decoded.contains("secret-fixture"));assertFalse(decoded.contains("http://"))
             }

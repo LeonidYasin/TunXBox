@@ -34,11 +34,14 @@ object ReleaseCatalog {
         return null
     }
     fun readBuild(release: JSONObject, manifest: JSONObject, channel: UpdateChannel,
-                  supportedAbis: List<String>, currentCode: Long, installedSigner: String): UpdateBuild {
+                  supportedAbis: List<String>, currentCode: Long, installedSigner: String,
+                  allowOlder: Boolean = false): UpdateBuild {
         require(!release.getBoolean("draft") && release.getBoolean("prerelease") == (channel==UpdateChannel.TEST)) { "Update channel mismatch" }
         require(installedSigner==PIN) { "Installed APK has another or unreadable signer; automatic update refused" }
         val identity=ReleaseUpdatePolicy.parse(manifest,"com.tunxbox.app",currentCode,installedSigner)
-        require(identity.versionCode>=currentCode) { "This channel is older than the installed app. Downgrade refused; keep the current version." }
+        if (!allowOlder) {
+            require(identity.versionCode>=currentCode) { "This channel is older than the installed app. Downgrade refused; keep the current version." }
+        }
         require(manifest.getBoolean("signatureVerified") && manifest.getString("platform")=="android")
         require(manifest.getString("channel")==if(channel==UpdateChannel.TEST) "rc" else "stable")
         require(manifest.getString("buildType")=="release")

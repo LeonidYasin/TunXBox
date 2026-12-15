@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ru_protection_title">RU Protection &amp; Direct</string>
+    <string name="ru_protection_summary">Direct RU IPs &amp; domains, local DNS, anti-leak shields (STUN/DoH/IPv6/port 2080), and automatic exclusion of strict RU apps</string>
+    <string name="ru_protection_menu_item">RU Protection</string>
+    <string name="ru_protection_tv_tile_title">RU Protection</string>
+    <string name="ru_protection_tv_status_on">On · direct RU IP + anti-leak (%1$d apps)</string>
+    <string name="ru_protection_tv_status_off">Off · press OK to enable</string>
+    <string name="ru_protection_enabled_toast">RU Protection enabled (excluded apps: %1$d)</string>
+    <string name="ru_protection_disabled_toast">RU Protection disabled</string>
+    <string name="ru_protection_exclude_apps_action">Exclude RU apps</string>
+    <string name="ru_protection_apps_excluded_snack">Excluded %1$d Russian apps</string>
+
+    <string name="global_exit_vps_title">Global Exit VPS (Static IP)</string>
+    <string name="global_exit_vps_summary">Route all tunnel traffic through your fixed VPS after any selected profile so your external IP stays constant</string>
+    <string name="global_exit_vps_select_title">Exit VPS profile</string>
+    <string name="global_exit_vps_off">Off (use selected profile IP directly)</string>
+    <string name="global_exit_vps_not_selected">Enabled, no VPS profile selected</string>
+    <string name="global_exit_vps_missing">Selected Global Exit VPS profile no longer exists</string>
+    <string name="global_exit_vps_active_fmt">On · %1$s (%2$s)</string>
+    <string name="global_exit_vps_set_action">Set as Global Exit VPS (Static IP)</string>
+    <string name="global_exit_vps_unset_action">Remove from Global Exit VPS</string>
+    <string name="global_exit_vps_disable_item">Disable Global Exit VPS</string>
+    <string name="global_exit_vps_no_profiles">No profiles available. Add your VPS profile first.</string>
+    <string name="global_exit_vps_applied">Global Exit VPS: %1$s</string>
+
+    <string name="app_monitor_title">App Network Monitor</string>
+    <string name="app_monitor_summary">Audit per-app connections, STUN/DoH/multicast probes, IP checkers, and RU telemetry; auto-update RU exclusions</string>
+    <string name="app_monitor_tile_hint">Per-app probes, telemetry log &amp; RU auto-list</string>
+    <string name="app_monitor_collect_switch">Collect connection &amp; probe audit</string>
+    <string name="app_monitor_auto_promote_switch">Auto-exclude detected RU apps (except browsers)</string>
+    <string name="app_monitor_tab_apps">By app (%1$d)</string>
+    <string name="app_monitor_tab_events">Events (%1$d)</string>
+    <string name="app_monitor_refresh">Refresh</string>
+    <string name="app_monitor_clear">Clear</string>
+    <string name="app_monitor_empty">No recorded activity yet. Connect VPN and open apps to see who connects where.</string>
+    <string name="app_monitor_exclude_btn">Exclude from VPN (hide VPN)</string>
+    <string name="app_monitor_include_btn">Return to VPN tunnel</string>
+    <string name="app_monitor_excluded_done">Excluded %1$s from VPN</string>
+    <string name="app_monitor_included_done">Returned %1$s into VPN tunnel</string>
+    <string name="app_monitor_badge_excluded">Excluded</string>
+    <string name="app_monitor_badge_auto_ru">Auto by telemetry</string>
+    <string name="app_monitor_badge_protected">Browser / global app (kept in VPN)</string>
+    <string name="app_monitor_app_stats_fmt">Total: %1$d · Blocked: %2$d (STUN %3$d, DoH %4$d, LAN %5$d) · IP-check: %6$d · RU tel/host: %7$d</string>
+    <string name="app_monitor_cat_stun">STUN / WebRTC IP probe</string>
+    <string name="app_monitor_cat_doh">Third-party DoH bypass</string>
+    <string name="app_monitor_cat_mcast">LAN / Multicast scan</string>
+    <string name="app_monitor_cat_ipcheck">External IP check</string>
+    <string name="app_monitor_cat_rutel">RU telemetry / antifraud</string>
+    <string name="app_monitor_cat_rudirect">RU resource / host</string>
+    <string name="app_monitor_cat_tunnel">Tunnel connection</string>
+    <string name="app_monitor_act_blocked">BLOCKED</string>
+    <string name="app_monitor_act_direct">DIRECT RU</string>
+    <string name="app_monitor_act_tunnel">TUNNEL</string>
+    <string name="global_exit_vps_guide_btn">VPS Setup Guide</string>
+    <string name="global_exit_vps_guide_title">How to Set Up Your Exit VPS</string>
+    <string name="global_exit_vps_copy_json_btn">Copy sing-box JSON</string>
+    <string name="global_exit_vps_json_copied">Example sing-box server JSON copied to clipboard</string>
+    <string name="global_exit_vps_guide_body"><![CDATA[Goal: any active subscription/failover server forwards encrypted traffic to your own VPS, so destination sites always see one fixed static IP while RU direct routing stays local.
+
+1. Recommended VPS software (TCP + UDP)
+• Option A (minimalist, fastest): sing-box with a Shadowsocks 2022 (2022-blake3-aes-128-gcm) or plain VLESS inbound. Since traffic is already TLS-encrypted by your first subscription node, avoid heavy double-TLS on the exit hop when possible.
+• Option B (web panel): Xray / 3x-ui — create a Shadowsocks 2022 or VLESS (TCP+UDP) inbound.
+• Option C (simplest, TCP-only): SSH (TunXBox -> Add -> SSH). No extra server install needed, but QUIC/UDP (e.g. YouTube HTTP/3 or WebRTC) will not pass through SSH; force TCP or use Option A/B.
+• Avoid plain unencrypted SOCKS5 without an encrypted wrapper.
+
+2. Firewall & VPS port
+• Open your chosen port for BOTH TCP and UDP in ufw/iptables/cloud firewall (example port 8443):
+  ufw allow 8443/tcp && ufw allow 8443/udp
+• Generate a Shadowsocks 2022 key on VPS:
+  openssl rand -base64 16
+• Tap "Copy sing-box JSON" below for a ready-to-run /etc/sing-box/config.json template, then start: systemctl restart sing-box.
+
+3. Connect in TunXBox
+• Import your VPS link (ss:// or vless://) or SSH profile into TunXBox.
+• Open "Global Exit VPS (Static IP)" -> select your VPS profile (leave RU Protection ON).
+• Verify at 2ip.io or ipinfo.io: switching subscription nodes still reports your fixed VPS IP.]]></string>
+</resources>

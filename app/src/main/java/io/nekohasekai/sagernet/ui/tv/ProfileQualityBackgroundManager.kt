@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 data class ProfileQualityMonitorProgress(
@@ -294,7 +295,9 @@ object ProfileQualityBackgroundManager {
         groupId: Long,
         forceSpeed: Boolean,
     ): List<TvQualityResult> {
-        val targets = SagerDatabase.proxyDao.getByGroup(groupId)
+        val targets = SagerDatabase.proxyDao.getByGroup(groupId).filter {
+            ProfileCatalogPolicy.isEligibleFailoverProfile(it.toFailoverCandidateInfo())
+        }
         if (targets.isEmpty()) return emptyList()
         val results = mutableListOf<TvQualityResult>()
         val speedEnabled = measureSpeedEnabled(context)
@@ -447,6 +450,55 @@ object ProfileQualityBackgroundManager {
                 Intent(ACTION_PROGRESS).setPackage(context.packageName),
                 "${context.packageName}.SERVICE",
             )
+        }
+    }
+
+    private val repairAttemptMs = ConcurrentHashMap<Long, Long>()
+    private const val REPAIR_COOLDOWN_MS = 15L * 60_000L
+
+    /**
+     * Non-blocking background DPI self-repair after a failover drop: runs ByeDpiAutoTuner
+     * in an isolated sandbox without interrupting the live backup VPN session.
+     */
+    fun scheduleSelfRepairForFailedProfile(context: Context, failedProfileId: Long) {
+        if (!DataStore.autoByeDpiRepair || failedProfileId <= 0L) return
+        val now = System.currentTimeMillis()
+        val prev = repairAttemptMs[failedProfileId] ?: 0L
+        if (now - prev < REPAIR_COOLDOWN_MS) return
+        repairAttemptMs[failedProfileId] = now
+        val appContext = context.applicationContext ?: context
+        scope.launch {
+            if (!hasInternetCapability(appContext)) return@launch
+            if (!runMutex.tryLock()) return@launch
+            try {
+                val entity = SagerDatabase.proxyDao.getById(failedProfileId) ?: return@launch
+                val bean = runCatching { entity.requireBean() }.getOrNull() ?: return@launch
+                if (!ByeDpiPresets.supportsByeDpiBean(bean)) return@launch
+                val report = ByeDpiAutoTuner.tuneProfile(entity, quickMode = true)
+                val chosen = report?.decision?.chosenModeOrPresetId
+                val latency = report?.decision?.chosenLatencyMs ?: -1
+                if (chosen != null && chosen != ByeDpiPresets.MODE_OFF && latency > 0) {
+                    ProfileQualityStore.recordProbeResult(
+                        profileId = failedProfileId,
+                        available = true,
+                        latencyMs = latency,
+                        nowMs = System.currentTimeMillis(),
+                    )
+                    io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record(
+                        "AUTO_REPAIR",
+                        "TUNED_$chosen",
+                        failedProfileId,
+                        "ByeDPI auto-repair succeeded (${latency}ms)",
+                        process = "bg",
+                    )
+                    GroupManager.postReload(entity.groupId)
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (_: Throwable) {
+            } finally {
+                runMutex.unlock()
+            }
         }
     }
 

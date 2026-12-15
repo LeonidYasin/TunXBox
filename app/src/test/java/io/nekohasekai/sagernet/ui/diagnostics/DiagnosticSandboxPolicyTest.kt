@@ -18,7 +18,9 @@ class DiagnosticSandboxPolicyTest {
     fun `normalizeAction accepts allowlisted actions and rejects unknown`() {
         assertEquals("runtime_env", DiagnosticSandboxPolicy.normalizeAction(" runtime_env "))
         assertEquals("byedpi_probe", DiagnosticSandboxPolicy.normalizeAction("ByeDpi_Probe"))
+        assertEquals("ip_leak_check", DiagnosticSandboxPolicy.normalizeAction("ip_leak_check"))
         assertTrue(DiagnosticSandboxPolicy.ALLOWED_ACTIONS.contains("protocol_matrix_benchmark"))
+        assertTrue(DiagnosticSandboxPolicy.ALLOWED_ACTIONS.contains("ip_leak_check"))
 
         val err = runCatching { DiagnosticSandboxPolicy.normalizeAction("shell_exec") }.exceptionOrNull()
         assertTrue(err is IllegalArgumentException)
