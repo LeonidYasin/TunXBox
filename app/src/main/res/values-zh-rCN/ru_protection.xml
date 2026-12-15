@@ -52,4 +52,27 @@
     <string name="app_monitor_act_blocked">已拦截</string>
     <string name="app_monitor_act_direct">直连 RU</string>
     <string name="app_monitor_act_tunnel">隧道</string>
+    <string name="global_exit_vps_guide_btn">VPS 配置教程</string>
+    <string name="global_exit_vps_guide_title">如何配置您的出口 VPS</string>
+    <string name="global_exit_vps_copy_json_btn">复制 sing-box JSON</string>
+    <string name="global_exit_vps_json_copied">已复制 sing-box 服务端示例配置</string>
+    <string name="global_exit_vps_guide_body"><![CDATA[作用：无论订阅或自动故障切换选择哪个中转节点，所有隧道流量最后都会经由您的个人固定 IP VPS 出口，对外始终呈现固定 IP，同时不影响 RU 直连分流。
+
+1. VPS 服务端推荐方案（需支持 TCP + UDP）
+• 方案 A（推荐，最快）：在 VPS 上运行 sing-box，开放 Shadowsocks 2022（2022-blake3-aes-128-gcm）或 VLESS（无冗余 TLS）入站。因第一跳订阅节点已加密通道，使用轻量 AEAD 可避免双重 TLS 损耗并完整转发 UDP。
+• 方案 B（面板）：3x-ui / Xray — 新建 Shadowsocks 2022 或 VLESS（TCP+UDP）入站。
+• 方案 C（免装软件，仅 TCP）：SSH（在 TunXBox 中新建 SSH 配置）。无需额外安装，但不支持 QUIC/UDP。
+• 请勿直接使用明文无加密的 SOCKS5 作为出口。
+
+2. 防火墙与密钥准备
+• 在 ufw 及云服务商安全组同时放行 TCP 和 UDP 端口（如 8443）：
+  ufw allow 8443/tcp && ufw allow 8443/udp
+• 生成 Shadowsocks 2022 密钥：
+  openssl rand -base64 16
+• 点击下方“复制 sing-box JSON”获取示例 /etc/sing-box/config.json，填入密钥后执行 systemctl restart sing-box。
+
+3. 在 TunXBox 中启用
+• 导入 VPS 的 ss:// 或 vless:// 链接（或 SSH 节点）。
+• 打开“全局出口 VPS（固定出口 IP）”选择该节点（可同时保持 RU 防护开启）。
+• 打开 2ip.io 或 ipinfo.io 验证：切换订阅节点后，外部 IP 始终显示您的 VPS IP。]]></string>
 </resources>

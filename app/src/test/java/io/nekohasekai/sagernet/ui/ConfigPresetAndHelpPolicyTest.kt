@@ -144,4 +144,17 @@ class ConfigPresetAndHelpPolicyTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun exitVpsExampleSingBoxJsonIsValidShadowsocks2022Config() {
+        val root = com.google.gson.JsonParser.parseString(RuExitAndMonitorUiHelper.EXAMPLE_SINGBOX_EXIT_VPS_JSON).asJsonObject
+        val inbounds = root.getAsJsonArray("inbounds")
+        assertEquals(1, inbounds.size())
+        val inbound = inbounds[0].asJsonObject
+        assertEquals("shadowsocks", inbound.get("type").asString)
+        assertEquals("2022-blake3-aes-128-gcm", inbound.get("method").asString)
+        assertEquals(8443, inbound.get("listen_port").asInt)
+        val outbounds = root.getAsJsonArray("outbounds")
+        assertEquals("direct", outbounds[0].asJsonObject.get("type").asString)
+    }
 }

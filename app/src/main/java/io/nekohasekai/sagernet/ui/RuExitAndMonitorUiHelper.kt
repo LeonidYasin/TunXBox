@@ -2,7 +2,11 @@ package io.nekohasekai.sagernet.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.widget.TextView
 import android.widget.Toast
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
@@ -13,6 +17,27 @@ import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 
 object RuExitAndMonitorUiHelper {
+
+    internal val EXAMPLE_SINGBOX_EXIT_VPS_JSON = """
+        {
+          "inbounds": [
+            {
+              "type": "shadowsocks",
+              "tag": "ss-in",
+              "listen": "::",
+              "listen_port": 8443,
+              "method": "2022-blake3-aes-128-gcm",
+              "password": "CHANGE_TO_OPENSSL_RAND_BASE64_16"
+            }
+          ],
+          "outbounds": [
+            {
+              "type": "direct",
+              "tag": "direct"
+            }
+          ]
+        }
+    """.trimIndent()
 
     fun formatExitVpsSummary(context: Context): String {
         if (!DataStore.globalExitProxyEnabled) {
@@ -42,7 +67,11 @@ object RuExitAndMonitorUiHelper {
             onMainDispatcher {
                 if (activity.isFinishing || activity.isDestroyed) return@onMainDispatcher
                 if (candidates.isEmpty()) {
-                    Toast.makeText(activity, R.string.global_exit_vps_no_profiles, Toast.LENGTH_LONG).show()
+                    if (DataStore.globalExitProxyEnabled) {
+                        DataStore.globalExitProxyEnabled = false
+                        onUpdated()
+                    }
+                    showExitVpsSetupGuideDialog(activity, showEmptyHint = true)
                     return@onMainDispatcher
                 }
                 val labels = mutableListOf<String>()
@@ -91,9 +120,36 @@ object RuExitAndMonitorUiHelper {
                     .setItems(labels.toTypedArray()) { _, which ->
                         handlers.getOrNull(which)?.invoke()
                     }
+                    .setNeutralButton(R.string.global_exit_vps_guide_btn) { _, _ ->
+                        showExitVpsSetupGuideDialog(activity)
+                    }
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
             }
+        }
+    }
+
+    fun showExitVpsSetupGuideDialog(activity: Activity, showEmptyHint: Boolean = false) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val guide = activity.getString(R.string.global_exit_vps_guide_body)
+        val message = if (showEmptyHint) {
+            activity.getString(R.string.global_exit_vps_no_profiles) + "\n\n" + guide
+        } else {
+            guide
+        }
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.global_exit_vps_guide_title)
+            .setMessage(message)
+            .setNeutralButton(R.string.global_exit_vps_copy_json_btn) { _, _ ->
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("sing-box Exit VPS", EXAMPLE_SINGBOX_EXIT_VPS_JSON))
+                Toast.makeText(activity, R.string.global_exit_vps_json_copied, Toast.LENGTH_SHORT).show()
+            }
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+        val isTv = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        if (!isTv) {
+            dialog.findViewById<TextView>(android.R.id.message)?.setTextIsSelectable(true)
         }
     }
 

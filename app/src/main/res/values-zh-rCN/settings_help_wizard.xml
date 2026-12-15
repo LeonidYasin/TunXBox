@@ -92,9 +92,9 @@
     <string name="help_ru_prot_why">避免本地软件风控误判或因绕行海外节点导致慢速与无法登录。</string>
     <string name="help_ru_prot_ru">日常强烈建议保持开启；仅纯全局代理需求时关闭。</string>
 
-    <string name="help_exit_vps_what">在任意所选节点之后再串联您的个人出口 VPS（链式出口）。</string>
+    <string name="help_exit_vps_what">在任意所选节点之后再串联您的个人出口 VPS（链式出口）。VPS 端推荐部署 sing-box 或 3x-ui/Xray（Shadowsocks 2022 或 VLESS TCP+UDP），亦可使用仅 TCP 的 SSH。</string>
     <string name="help_exit_vps_why">订阅节点切换或故障切换时，目标网站看到的外部 IP 始终保持绝对固定。</string>
-    <string name="help_exit_vps_ru">日常看视频关闭即可；需要固定 IP 时开启并绑定个人 VPS。</string>
+    <string name="help_exit_vps_ru">日常看视频关闭即可；需要固定 IP 时开启并绑定个人 VPS（弹窗内附“VPS 配置教程”与服务端 JSON 示例）。</string>
 
     <string name="help_app_monitor_what">审计应用的 STUN 探测、DoH 绕过、局域网扫描、IP 查询及 RU 域名请求，并可自动排除非浏览器 RU 应用。</string>
     <string name="help_app_monitor_why">直观排查哪些应用在尝试探测网络，并在安装新应用后自动完善直连名单。</string>

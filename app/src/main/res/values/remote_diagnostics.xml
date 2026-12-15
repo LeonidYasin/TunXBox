@@ -43,6 +43,7 @@
 
 3. Static External IP (Exit VPS)
 • Enable "Exit VPS" and select your own personal VPS profile so all tunnel traffic exits through that VPS regardless of which subscription server is active or chosen by Auto-Failover.
+• On the VPS, run sing-box or 3x-ui/Xray (Shadowsocks 2022 or VLESS with TCP+UDP open on firewall), import its ss:// or vless:// link, and tap "VPS Setup Guide" inside the Exit VPS dialog for exact server steps and JSON template.
 
 4. Smart Auto-Failover & Real AI Probe (Gemini / ChatGPT / Claude)
 • Auto-Failover ranks working servers by real throughput (EWMA RX speed) and latency rather than stale historical check counts, and filters out informational subscription banners ("Traffic left", notices).

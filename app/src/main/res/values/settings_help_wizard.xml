@@ -92,9 +92,9 @@
     <string name="help_ru_prot_why">Without it, Russian banks, marketplace apps, and operator portals detect VPN tunnels, fail anti-fraud, or lose local CDN speed.</string>
     <string name="help_ru_prot_ru">Strongly recommended ON for everyday life in Russia. Turn OFF only for "Full Tunnel" scenarios.</string>
 
-    <string name="help_exit_vps_what">Appends your personal Exit VPS as the final hop after ANY selected proxy profile (Proxy Chain → Exit VPS).</string>
+    <string name="help_exit_vps_what">Appends your personal Exit VPS as the final hop after ANY selected proxy profile (Proxy Chain → Exit VPS). Best server setup on VPS: sing-box or 3x-ui/Xray with Shadowsocks 2022 or VLESS (TCP+UDP); SSH also works (TCP-only).</string>
     <string name="help_exit_vps_why">When subscriptions rotate nodes or auto-failover switches countries, your external IP stays 100% constant for banks, exchanges, or remote SSH.</string>
-    <string name="help_exit_vps_ru">Keep OFF for max streaming speed; turn ON with your personal VPS when a fixed IP matters.</string>
+    <string name="help_exit_vps_ru">Keep OFF for max streaming speed; turn ON with your personal VPS when a fixed IP matters (open "VPS Setup Guide" inside the Exit VPS dialog for exact server steps).</string>
 
     <string name="help_app_monitor_what">Logs network telemetry events from apps (STUN probes, DoH bypass attempts, LAN scans, IP checkers, RU domains) and optionally auto-excludes non-browser RU apps.</string>
     <string name="help_app_monitor_why">Reveals which installed apps try to detect VPN or fingerprint your real/tunnel IP so they can be isolated automatically.</string>
