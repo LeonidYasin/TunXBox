@@ -3,18 +3,41 @@ package io.nekohasekai.sagernet.desktop
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.util.Collections
 import java.util.concurrent.TimeUnit
 
 /**
- * Supervises the native tunxbox-core (.exe) process built from libcore/cmd/tunxbox-core.
+ * Supervises native tunxbox-core (.exe) and optional ciadpi (.exe) child processes with bounded log capture.
  */
 class WindowsCoreProcess(
-    private val executablePath: String = defaultExecutableName(),
+    private val executablePath: String = resolveBundledExecutable(defaultExecutableName()),
+    private val byeDpiPath: String = resolveBundledExecutable(defaultByeDpiName()),
 ) {
     @Volatile
     private var process: Process? = null
+    @Volatile
+    private var byeDpiProcess: Process? = null
+    private val logLines = Collections.synchronizedList(ArrayList<String>())
+    private val maxLogLines = 300
 
     fun isRunning(): Boolean = process?.isAlive == true
+
+    fun isByeDpiRunning(): Boolean = byeDpiProcess?.isAlive == true
+
+    fun coreExecutablePath(): String = executablePath
+
+    fun recentLogs(limit: Int = 80): List<String> = synchronized(logLines) {
+        if (logLines.size <= limit) logLines.toList() else logLines.takeLast(limit)
+    }
+
+    private fun appendLog(line: String) {
+        synchronized(logLines) {
+            logLines += line
+            while (logLines.size > maxLogLines) {
+                logLines.removeAt(0)
+            }
+        }
+    }
 
     fun checkConfig(configFile: File, timeoutSeconds: Long = 15): Pair<Int, String> {
         val proc = ProcessBuilder(executablePath, "check", "-c", configFile.absolutePath)
@@ -29,19 +52,47 @@ class WindowsCoreProcess(
         return proc.exitValue() to output.trim()
     }
 
-    fun start(configFile: File) {
+    fun start(configFile: File, startByeDpi: Boolean = false, byeDpiPort: Int = 10809, byeDpiArgs: String = "-Ku -a1 -An -o1 -s5 -r1+s -d1") {
         stop()
-        process = ProcessBuilder(executablePath, "run", "-c", configFile.absolutePath)
+        if (startByeDpi && File(byeDpiPath).exists()) {
+            val args = mutableListOf(byeDpiPath, "--ip", "127.0.0.1", "--port", byeDpiPort.toString())
+            byeDpiArgs.split(Regex("\\s+")).filterTo(args) { it.isNotBlank() }
+            val dp = ProcessBuilder(args).redirectErrorStream(true).start()
+            byeDpiProcess = dp
+            drainAsync("ciadpi", dp)
+        }
+        val proc = ProcessBuilder(executablePath, "run", "-c", configFile.absolutePath)
             .redirectErrorStream(true)
             .start()
+        process = proc
+        drainAsync("core", proc)
+    }
+
+    private fun drainAsync(prefix: String, proc: Process) {
+        Thread({
+            runCatching {
+                BufferedReader(InputStreamReader(proc.inputStream)).useLines { lines ->
+                    lines.forEach { appendLog("[$prefix] $it") }
+                }
+            }
+        }, "tunxbox-$prefix-log").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     fun stop() {
-        val p = process ?: return
+        val p = process
         process = null
-        p.destroy()
-        if (!p.waitFor(5, TimeUnit.SECONDS)) {
-            p.destroyForcibly()
+        if (p != null) {
+            p.destroy()
+            if (!p.waitFor(5, TimeUnit.SECONDS)) p.destroyForcibly()
+        }
+        val b = byeDpiProcess
+        byeDpiProcess = null
+        if (b != null) {
+            b.destroy()
+            if (!b.waitFor(3, TimeUnit.SECONDS)) b.destroyForcibly()
         }
     }
 
@@ -49,6 +100,21 @@ class WindowsCoreProcess(
         fun defaultExecutableName(): String {
             val os = System.getProperty("os.name").orEmpty().lowercase()
             return if ("win" in os) "tunxbox-core.exe" else "tunxbox-core"
+        }
+
+        fun defaultByeDpiName(): String {
+            val os = System.getProperty("os.name").orEmpty().lowercase()
+            return if ("win" in os) "ciadpi.exe" else "ciadpi"
+        }
+
+        fun resolveBundledExecutable(name: String): String {
+            val candidates = listOf(
+                File(name),
+                File("bin", name),
+                File("desktop/build", name),
+                File(System.getProperty("user.dir"), name),
+            )
+            return candidates.firstOrNull { it.isFile }?.absolutePath ?: name
         }
     }
 }

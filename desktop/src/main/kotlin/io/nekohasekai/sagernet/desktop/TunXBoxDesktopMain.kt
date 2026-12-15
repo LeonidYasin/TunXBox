@@ -1,19 +1,9 @@
 package io.nekohasekai.sagernet.desktop
 
-import com.google.gson.JsonObject
 import fi.iki.elonen.NanoHTTPD
 import java.io.File
-
-private class DesktopStatusServer(port: Int, private val sampleConfigJson: String) : NanoHTTPD("127.0.0.1", port) {
-    override fun serve(session: IHTTPSession): Response {
-        val payload = JsonObject().apply {
-            addProperty("app", "TunXBox Desktop")
-            addProperty("status", "scaffold_ready")
-            addProperty("configLength", sampleConfigJson.length)
-        }.toString()
-        return newFixedLengthResponse(Response.Status.OK, "application/json", payload)
-    }
-}
+import java.util.concurrent.CountDownLatch
+import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
     val sampleJson = WindowsRuPolicy.buildConfigJson(WindowsProfileOptions())
@@ -23,18 +13,39 @@ fun main(args: Array<String>) {
             val path = args.getOrNull(1) ?: "config.json"
             val (code, out) = WindowsCoreProcess().checkConfig(File(path))
             println(out)
-            if (code != 0) kotlin.system.exitProcess(code)
+            if (code != 0) exitProcess(code)
         }
-        "--serve" -> {
+        "--serve", "--ui" -> {
             val port = args.getOrNull(1)?.toIntOrNull() ?: 8768
-            val srv = DesktopStatusServer(port, sampleJson)
-            srv.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
-            println("TunXBox Desktop preview server listening on http://127.0.0.1:$port")
-            Thread.sleep(Long.MAX_VALUE)
+            val openBrowser = args.firstOrNull() == "--ui"
+            val controller = DesktopController()
+            val latch = CountDownLatch(1)
+            var tray: WindowsTrayController? = null
+            val server = DesktopWebServer(
+                port = port,
+                controller = controller,
+                onStateChanged = { tray?.refresh() },
+            )
+            server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+            val url = "http://127.0.0.1:${server.listeningPort}/"
+            val trayCtrl = WindowsTrayController(controller, url) {
+                server.stop()
+                latch.countDown()
+            }
+            tray = trayCtrl
+            Runtime.getRuntime().addShutdownHook(Thread {
+                controller.disconnect()
+                trayCtrl.remove()
+                server.stop()
+            })
+            val trayOk = trayCtrl.installIfSupported()
+            if (openBrowser) trayCtrl.openWebUi()
+            println("TunXBox Desktop Web UI listening on $url (tray=$trayOk)")
+            latch.await()
         }
         else -> {
-            println("TunXBox Desktop (Windows port scaffold)")
-            println("Usage: --print-sample-config | --check <config.json> | --serve [port]")
+            println("TunXBox Desktop (Windows MVP W1)")
+            println("Usage: --print-sample-config | --check <config.json> | --serve [port] | --ui [port]")
         }
     }
 }

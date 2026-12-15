@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **1009**.
+Всего tracked файлов: **1016**.
 
 | Раздел | Файлов |
 |---|---|
@@ -225,7 +225,7 @@
 | `app/src/test` | 50 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
-| `desktop` | 5 |
+| `desktop` | 12 |
 | `docs` | 55 |
 | `fastlane` | 8 |
 | `fdroid` | 3 |
@@ -1686,10 +1686,17 @@
 ## desktop
 
 - [`desktop/build.gradle.kts`](../../desktop/build.gradle.kts)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopController.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopController.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopProfileStore.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopProfileStore.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopWebServer.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopWebServer.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/TunXBoxDesktopMain.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/TunXBoxDesktopMain.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsCoreProcess.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsCoreProcess.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicy.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicy.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemProxy.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemProxy.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsTrayController.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsTrayController.kt)
+- [`desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/DesktopProfileStoreTest.kt`](../../desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/DesktopProfileStoreTest.kt)
 - [`desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicyTest.kt`](../../desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicyTest.kt)
+- [`desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemProxyTest.kt`](../../desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemProxyTest.kt)
 
 ## docs
 

@@ -284,7 +284,8 @@ Rc.143 прошла 245 JVM и по 15 Android/API35/4KB и API36/16KB тест�
 
 ### R21 — Портирование TunXBox на Windows с минимальным переписыванием (W0–W5)
 - Подробная архитектура, адаптация Защиты РФ (`process_name`/`process_path`, `wintun.dll`, Direct DNS без петли TUN), Global Exit VPS и этапы `W0–W5`: [windows-port.md](windows-port.md).
-- **W0 (каркас заложен):** изоляция Unix/Android-вызовов в `libcore` за build-тегами (`!windows`/`windows`), CLI-ядро `libcore/cmd/tunxbox-core`, чистый JVM-модуль `:desktop` в Gradle без влияния на Android `:app` / F-Droid и workflow сборки для `windows-latest`.
+- **W0 (завершён):** изоляция Unix/Android-вызовов в `libcore` за build-тегами (`!windows`/`windows`), CLI-ядро `libcore/cmd/tunxbox-core`, чистый JVM-модуль `:desktop` в Gradle без влияния на Android `:app` / F-Droid и зелёный CI-пайплайн на `windows-latest`.
+- **W1 (выполняется):** System Proxy без прав администратора (`WindowsSystemProxy` WinINet с автооткатом), локальный Web UI (`DesktopWebServer` с Bearer-токеном), системный трей (`WindowsTrayController`), импорт `ss://`/`vless://`/`trojan://`/`socks://`/JSON и сборка `ciadpi.exe`.
 
 ### План выпуска обзорного видеоролика (технический обзор и диагностика)
 1. **Позиционирование (архитектура для Android TV, диагностики и открытый код):**

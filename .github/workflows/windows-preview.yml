@@ -52,15 +52,31 @@ jobs:
           go test ./...
           go build -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api' -o ../desktop/build/tunxbox-core.exe ./cmd/tunxbox-core
 
+      - name: Fetch and build pinned ciadpi.exe (ByeDPI)
+        shell: bash
+        run: |
+          SRC_DIR=$(python3 buildScript/sources/fetch.py component byedpi)
+          gcc -std=c99 -O2 -D_DEFAULT_SOURCE -I"$SRC_DIR" \
+            "$SRC_DIR/packets.c" "$SRC_DIR/main.c" "$SRC_DIR/conev.c" \
+            "$SRC_DIR/proxy.c" "$SRC_DIR/desync.c" "$SRC_DIR/mpool.c" "$SRC_DIR/extend.c" \
+            -lws2_32 -o desktop/build/ciadpi.exe
+          ./desktop/build/ciadpi.exe --help | head -n 5
+
       - name: Run Desktop JVM tests and build distribution
         run: .\gradlew.bat :desktop:test :desktop:installDist --console=plain
+
+      - name: Bundle Windows executables into distribution bin
+        shell: bash
+        run: |
+          cp desktop/build/tunxbox-core.exe desktop/build/install/desktop/bin/tunxbox-core.exe
+          cp desktop/build/ciadpi.exe desktop/build/install/desktop/bin/ciadpi.exe
 
       - name: Smoke-test generated sing-box config with tunxbox-core.exe
         shell: bash
         run: |
-          ./desktop/build/tunxbox-core.exe version
+          ./desktop/build/install/desktop/bin/tunxbox-core.exe version
           ./desktop/build/install/desktop/bin/desktop.bat --print-sample-config > sample-windows.json
-          ./desktop/build/tunxbox-core.exe check -c sample-windows.json
+          ./desktop/build/install/desktop/bin/tunxbox-core.exe check -c sample-windows.json
 
       - name: Upload Windows preview bundle
         uses: actions/upload-artifact@v4
@@ -68,4 +84,5 @@ jobs:
           name: tunxbox-windows-preview-x64
           path: |
             desktop/build/tunxbox-core.exe
+            desktop/build/ciadpi.exe
             desktop/build/install/desktop/

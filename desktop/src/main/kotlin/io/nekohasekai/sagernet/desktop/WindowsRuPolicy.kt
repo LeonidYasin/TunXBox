@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.desktop
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 
 enum class WindowsNetworkMode {
     WINTUN,
@@ -64,6 +65,50 @@ object WindowsRuPolicy {
         root.add("dns", buildDnsConfig(options))
         root.add("inbounds", buildInbounds(options))
         root.add("outbounds", buildOutbounds(options))
+        root.add("route", buildRoute(options))
+        return gson.toJson(root)
+    }
+
+    fun buildFromDesktopState(
+        state: DesktopState,
+        selected: DesktopProfile,
+        exitVps: DesktopProfile?,
+    ): String {
+        val options = WindowsProfileOptions(
+            networkMode = state.networkMode,
+            mixedPort = state.mixedPort,
+            ruProtection = state.ruProtection,
+        )
+        val outbounds = JsonArray()
+        val hasExit = exitVps != null && exitVps.id != selected.id && exitVps.outboundJson.isNotBlank()
+        val primaryObj = JsonParser.parseString(selected.outboundJson).asJsonObject.deepCopy()
+        primaryObj.addProperty("tag", "proxy")
+        if (hasExit) {
+            primaryObj.addProperty("detour", "exit-vps")
+        } else {
+            primaryObj.remove("detour")
+        }
+        outbounds.add(primaryObj)
+
+        if (hasExit) {
+            val exitObj = JsonParser.parseString(exitVps!!.outboundJson).asJsonObject.deepCopy()
+            exitObj.addProperty("tag", "exit-vps")
+            exitObj.remove("detour")
+            outbounds.add(exitObj)
+        }
+        outbounds.add(JsonObject().apply {
+            addProperty("type", "direct")
+            addProperty("tag", "direct")
+        })
+
+        val root = JsonObject()
+        root.add("log", JsonObject().apply {
+            addProperty("level", "info")
+            addProperty("timestamp", true)
+        })
+        root.add("dns", buildDnsConfig(options))
+        root.add("inbounds", buildInbounds(options))
+        root.add("outbounds", outbounds)
         root.add("route", buildRoute(options))
         return gson.toJson(root)
     }
