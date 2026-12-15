@@ -2,21 +2,27 @@
 
 # TunXBox for Android TV & Phone
 
+[![GitHub Release](https://img.shields.io/github/v/release/LeonidYasin/TunXBox?label=stable&color=2ea44f)](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0)
+[![GitHub Pre-release](https://img.shields.io/github/v/release/LeonidYasin/TunXBox?include_prereleases&label=preview&color=0969da)](https://github.com/LeonidYasin/TunXBox/releases)
+[![License: GPL-3.0+](https://img.shields.io/badge/license-GPL--3.0%2B-blue.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platform-Android%20TV%20%7C%20Android%20%7C%20Windows%20(rc)-3ddc84)](#quick-start--installation)
+[![Docs Site](https://img.shields.io/badge/docs-GitHub%20Pages-informational)](https://leonidyasin.github.io/TunXBox/en/)
+
 **Your own infrastructure. Your servers. Full local control.** TunXBox is an independent, open-source Android VPN & proxy client built on [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid), [SagerNet](https://github.com/SagerNet/SagerNet), and `sing-box` for **Android TV (D-pad / Leanback)** and **smartphones**. It provides unified profile & group management, automated subscription updates, built-in TCP packet compatibility (`ByeDPI`), stream-safe auto-failover, and full local CLI / MCP / LAN diagnostics for your own self-hosted, corporate, and authorized remote networks.
 
 > [!NOTE]
 > **Based on / Forked from:** [MatsuriDayo/NekoBoxForAndroid](https://github.com/MatsuriDayo/NekoBoxForAndroid) and [SagerNet/SagerNet](https://github.com/SagerNet/SagerNet) under GNU GPL v3+. TunXBox does **not** sell VPN services, does **not** distribute public servers, and contains no hidden advertising. You supply your own authorized configurations and remain responsible for complying with local laws.
 
-- [Project Website (Docs & Downloads)](https://leonidyasin.github.io/TunXBox/en/) · [Latest Stable Release (`v1.7.0`)](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) · [Video Overview (EN)](https://youtu.be/BhYEbhZ4eCk) · [Documentation Index](docs/README.md)
+- [Project Website (Docs & Downloads)](https://leonidyasin.github.io/TunXBox/en/) · [Latest Stable Release (`v1.7.0`)](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) · [Test Pre-release (`v1.7.1-rc`, Android + Windows Portable)](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.1-rc) · [Video Overview (EN)](https://youtu.be/BhYEbhZ4eCk) · [Screenshots](screenshots/) · [Documentation Index](docs/README.md)
 
-![TunXBox Android TV, CLI & LAN MCP Showcase](docs/images/tunxbox-showcase.jpg)
+![TunXBox Android TV, CLI & LAN MCP Showcase](screenshots/01-tunxbox-showcase.jpg)
 
 ## Quick Start / Installation
 
-1. Download the signed APK from [**TunXBox v1.7.0 Releases**](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) (`arm64-v8a` for modern TV boxes/phones, `armeabi-v7a` for 32-bit Android TV, or `universal`).
+1. Download the signed APK from [**TunXBox v1.7.0 Releases**](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) (`arm64-v8a` for modern TV boxes/phones, `armeabi-v7a` for 32-bit Android TV, or `universal`), or track GitHub Releases automatically via **Obtainium** / **GitHub Store / RepoStore**.
 2. Install on your Android TV or smartphone and choose **TV** (Leanback D-pad) or **Smartphone** mode on first launch.
 3. Import your own server URI, subscription URL, or JSON config directly on TV or transfer from your phone via **QR / browser (`tv-transfer.html`)** or **LocalSend UDP discovery**.
-4. Update in-app anytime on the **Stable** (`v1.7.0`) or **Test** (`v1.7.0-rc`) channel with SHA-256 & signing certificate verification.
+4. Update in-app anytime on the **Stable** (`v1.7.0`) or **Test** (`v1.7.1-rc`, adding RU Leak Protection, Global Exit VPS chaining, App Network Telemetry, and Windows x64 portable preview) channel with SHA-256 & signing certificate verification.
 
 ## What's New & Differences from Upstream (`NekoBoxForAndroid`)
 

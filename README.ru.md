@@ -2,21 +2,27 @@
 
 # TunXBox для Android TV и смартфонов
 
+[![GitHub Release](https://img.shields.io/github/v/release/LeonidYasin/TunXBox?label=stable&color=2ea44f)](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0)
+[![GitHub Pre-release](https://img.shields.io/github/v/release/LeonidYasin/TunXBox?include_prereleases&label=preview&color=0969da)](https://github.com/LeonidYasin/TunXBox/releases)
+[![License: GPL-3.0+](https://img.shields.io/badge/license-GPL--3.0%2B-blue.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platform-Android%20TV%20%7C%20Android%20%7C%20Windows%20(rc)-3ddc84)](#быстрый-старт-и-установка)
+[![Docs Site](https://img.shields.io/badge/docs-GitHub%20Pages-informational)](https://leonidyasin.github.io/TunXBox/)
+
 **Ваша инфраструктура. Ваши серверы. Ваш контроль.** TunXBox — независимый открытый Android-клиент на базе [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid), [SagerNet](https://github.com/SagerNet/SagerNet) и `sing-box` для **Android TV (пульт ДУ / Leanback)** и **смартфонов**. Приложение предназначено для подключения к собственным, корпоративным и легально доступным удалённым узлам, диагностики качества каналов и локальной отладки сети.
 
 > [!NOTE]
 > **Основа и атрибуция:** основан на [MatsuriDayo/NekoBoxForAndroid](https://github.com/MatsuriDayo/NekoBoxForAndroid) и [SagerNet/SagerNet](https://github.com/SagerNet/SagerNet) под лицензией GNU GPL v3+. TunXBox **не продаёт** VPN-подписки, не распространяет публичные серверы и не содержит скрытой рекламы. Пользователь самостоятельно задаёт параметры своих доверенных подключений и несёт ответственность за соблюдение законодательства своей страны.
 
-- [Сайт проекта](https://leonidyasin.github.io/TunXBox/) · [Стабильный релиз `v1.7.0`](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) · [Видеообзор (RU)](https://youtu.be/hg0dWssZcjI) · [Навигация по документации](docs/README.md)
+- [Сайт проекта](https://leonidyasin.github.io/TunXBox/) · [Стабильный релиз `v1.7.0`](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) · [Тестовый выпуск `v1.7.1-rc` (Android + Windows)](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.1-rc) · [Видеообзор (RU)](https://youtu.be/hg0dWssZcjI) · [Скриншоты](screenshots/) · [Навигация по документации](docs/README.md)
 
-![TunXBox для Android TV, CLI и LAN MCP](docs/images/tunxbox-showcase.jpg)
+![TunXBox для Android TV, CLI и LAN MCP](screenshots/01-tunxbox-showcase.jpg)
 
 ## Быстрый старт и установка
 
-1. Скачайте подписанный APK из [**TunXBox v1.7.0 Releases**](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) (`arm64-v8a` для современных ТВ-приставок и смартфонов, `armeabi-v7a` для 32-битных Android TV или `universal`).
+1. Скачайте подписанный APK из [**TunXBox v1.7.0 Releases**](https://github.com/LeonidYasin/TunXBox/releases/tag/v1.7.0) (`arm64-v8a` для современных ТВ-приставок и смартфонов, `armeabi-v7a` для 32-битных Android TV или `universal`), либо отслеживайте релизы автоматически через **Obtainium** / **Komi Store** / **RepoStore**.
 2. Установите на приставку или телефон и при первом запуске выберите режим **TV** (пульт ДУ) или **Смартфон**.
 3. Импортируйте свою ссылку, подписку или JSON-конфиг прямо на ТВ либо передайте со смартфона через **QR / браузер (`tv-transfer.html`)** и **LocalSend UDP**.
-4. Обновляйтесь прямо внутри приложения по каналу **Stable** (`v1.7.0`) или **Test** (`v1.7.0-rc`) с проверкой SHA-256 и подписи.
+4. Обновляйтесь прямо внутри приложения по каналу **Stable** (`v1.7.0`) или **Test** (`v1.7.1-rc`: защита от утечек RU IP, выходной VPS, монитор телеметрии приложений и portable-сборка для Windows x64) с проверкой SHA-256 и подписи.
 
 ## Что добавлено относительно оригинала (`NekoBoxForAndroid`)
 
