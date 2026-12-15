@@ -1488,10 +1488,9 @@ class LaunchRegressionTest {
                     it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BLOCK &&
                         it.optJSONArray("protocol")?.toString()?.contains("stun") == true
                 })
-                assertTrue("Must block third-party DoH bypass (including Chrome DoH) via block outbound", ruleList.any {
+                assertFalse("Must not block browser DoH inside encrypted proxy tunnel so Chrome Secure DNS never stalls", ruleList.any {
                     val domains = it.optJSONArray("domain")?.toString().orEmpty()
                     it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BLOCK &&
-                        domains.contains("dns.google") &&
                         domains.contains("chrome.cloudflare-dns.com")
                 })
                 assertTrue("Must actively reject IPv6 in tun-in (action=reject) instead of UDP blackholing", ruleList.any {

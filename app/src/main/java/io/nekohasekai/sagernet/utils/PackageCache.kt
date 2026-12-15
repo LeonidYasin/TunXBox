@@ -79,7 +79,7 @@ object PackageCache {
     operator fun get(packageName: String) = packageMap[packageName]
 
     fun awaitLoadSync() {
-        if (::packageMap.isInitialized) {
+        if (::installedPackages.isInitialized && ::packageMap.isInitialized) {
             return
         }
         if (!registerd.get()) {
@@ -91,6 +91,10 @@ object PackageCache {
                 // just await
             }
         }
+    }
+
+    fun safeInstalledPackageKeys(): Set<String> {
+        return if (::installedPackages.isInitialized) installedPackages.keys else emptySet()
     }
 
     private val labelMap = mutableMapOf<String, String>()

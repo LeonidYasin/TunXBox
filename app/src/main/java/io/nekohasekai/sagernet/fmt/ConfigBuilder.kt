@@ -599,7 +599,9 @@ fun buildConfig(
         }
 
         if (ruProtection) {
-            // Anti-leak shields before user rules: route through block outbound so tracker records process & host.
+            // Block WebRTC/STUN UDP leaks via block outbound so AppTelemetry records offending apps/hosts,
+            // while allowing browser/app DoH (e.g. Chrome Secure DNS) through the encrypted proxy tunnel
+            // so Chrome never stalls resolving sites when Secure DNS is active.
             route.rules.add(Rule_DefaultOptions().apply {
                 protocol = listOf("stun")
                 outbound = TAG_BLOCK
@@ -610,24 +612,6 @@ fun buildConfig(
                 port_range = RuProtectionPolicy.STUN_UDP_PORT_RANGES
                 outbound = TAG_BLOCK
             })
-            val clientInbounds = buildList {
-                if (isVPN) add("tun-in")
-                if (ruOptions.includeMixedInbound) add(TAG_MIXED)
-            }
-            if (clientInbounds.isNotEmpty()) {
-                route.rules.add(Rule_DefaultOptions().apply {
-                    inbound = clientInbounds
-                    port = RuProtectionPolicy.THIRD_PARTY_DOH_PORTS
-                    domain = RuProtectionPolicy.THIRD_PARTY_DOH_DOMAINS
-                    outbound = TAG_BLOCK
-                })
-                route.rules.add(Rule_DefaultOptions().apply {
-                    inbound = clientInbounds
-                    port = RuProtectionPolicy.THIRD_PARTY_DOH_PORTS
-                    ip_cidr = RuProtectionPolicy.THIRD_PARTY_DOH_CIDRS
-                    outbound = TAG_BLOCK
-                })
-            }
         }
 
         // apply user rules

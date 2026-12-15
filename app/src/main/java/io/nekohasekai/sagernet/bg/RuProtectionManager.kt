@@ -85,7 +85,7 @@ object RuProtectionManager {
     fun setEnabled(enabled: Boolean, context: Context = app, reloadIfRunning: Boolean = true): Int {
         DataStore.ruProtection = enabled
         PackageCache.awaitLoadSync()
-        syncFromPackageCache(PackageCache.installedPackages.keys, notifyReload = false, context = context)
+        syncFromPackageCache(PackageCache.safeInstalledPackageKeys(), notifyReload = false, context = context)
         if (reloadIfRunning && DataStore.serviceState.started) {
             SagerNet.reloadService()
         }
@@ -107,7 +107,7 @@ object RuProtectionManager {
         DataStore.ruProtectionManualInclude = RuProtectionPolicy.serializePackageList(manualInclude)
 
         PackageCache.awaitLoadSync()
-        val changed = syncFromPackageCache(PackageCache.installedPackages.keys, notifyReload = false, context = context)
+        val changed = syncFromPackageCache(PackageCache.safeInstalledPackageKeys(), notifyReload = false, context = context)
         if (reloadIfRunning && DataStore.serviceState.started && DataStore.serviceMode == Key.MODE_VPN) {
             SagerNet.reloadService()
         }
@@ -211,12 +211,13 @@ object RuProtectionManager {
     fun activeExcludedCount(context: Context = app): Int {
         if (!DataStore.ruProtection) return 0
         if (DataStore.proxyApps && !DataStore.bypass) {
-            if (!PackageCache.registerd.get()) {
+            val installedKeys = PackageCache.safeInstalledPackageKeys()
+            if (installedKeys.isEmpty()) {
                 return RuProtectionPolicy.parsePackageList(DataStore.ruProtectionAutoExcluded).size
             }
             val allowlist = RuProtectionPolicy.parsePackageList(DataStore.individual)
             val catalog = catalogPackages(context)
-            return catalog.count { it in PackageCache.installedPackages.keys && it != BuildConfig.APPLICATION_ID && it !in allowlist }
+            return catalog.count { it in installedKeys && it != BuildConfig.APPLICATION_ID && it !in allowlist }
         }
         return RuProtectionPolicy.parsePackageList(DataStore.ruProtectionAutoExcluded).size
     }

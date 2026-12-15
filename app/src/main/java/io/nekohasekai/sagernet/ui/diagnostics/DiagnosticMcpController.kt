@@ -1067,7 +1067,7 @@ object DiagnosticMcpController {
             if (args.optBoolean("rescan_catalog", false)) {
                 io.nekohasekai.sagernet.utils.PackageCache.awaitLoadSync()
                 io.nekohasekai.sagernet.bg.RuProtectionManager.syncFromPackageCache(
-                    io.nekohasekai.sagernet.utils.PackageCache.installedPackages.keys,
+                    io.nekohasekai.sagernet.utils.PackageCache.safeInstalledPackageKeys(),
                     notifyReload = false,
                     context = ctx,
                 )
@@ -1080,7 +1080,7 @@ object DiagnosticMcpController {
                 SagerNet.reloadService()
             }
             io.nekohasekai.sagernet.utils.PackageCache.awaitLoadSync()
-            val installedKeys = io.nekohasekai.sagernet.utils.PackageCache.installedPackages.keys
+            val installedKeys = io.nekohasekai.sagernet.utils.PackageCache.safeInstalledPackageKeys()
             val individualSet = io.nekohasekai.sagernet.bg.RuProtectionPolicy.parsePackageList(DataStore.individual)
             val activeRu = if (DataStore.ruProtection) {
                 io.nekohasekai.sagernet.bg.RuProtectionManager.activeExclusions(installedKeys, ctx)

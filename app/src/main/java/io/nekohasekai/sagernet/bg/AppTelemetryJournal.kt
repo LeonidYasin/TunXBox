@@ -314,7 +314,8 @@ object AppTelemetryJournal {
         val proxyApps = DataStore.proxyApps
         val bypass = DataStore.bypass
         val ruProtectionOn = DataStore.ruProtection
-        val installedKeys = PackageCache.installedPackages.keys
+        PackageCache.awaitLoadSync()
+        val installedKeys = PackageCache.safeInstalledPackageKeys()
         val activeRuExclusions = if (ruProtectionOn) {
             RuProtectionManager.activeExclusions(installedKeys, context)
         } else {
