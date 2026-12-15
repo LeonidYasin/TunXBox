@@ -19,6 +19,10 @@ jobs:
   build-windows-scaffold:
     runs-on: windows-latest
     steps:
+      - name: Disable Windows CRLF conversion before checkout
+        shell: bash
+        run: git config --global core.autocrlf false
+
       - name: Checkout TunXBox
         uses: actions/checkout@v4
 
