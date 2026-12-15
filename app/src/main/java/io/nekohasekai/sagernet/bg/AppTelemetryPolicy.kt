@@ -90,7 +90,9 @@ object AppTelemetryPolicy {
         "com.viber.voip",
         "com.discord",
         "com.google.android.youtube",
+        "com.google.android.youtube.tv",
         "com.google.android.apps.youtube.music",
+        "com.google.android.apps.youtube.creator",
         "com.netflix.mediaclient",
     )
 

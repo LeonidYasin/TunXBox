@@ -1443,6 +1443,12 @@ class LaunchRegressionTest {
                 val json = org.json.JSONObject(built.config)
                 val dns = json.getJSONObject("dns")
                 assertFalse("RU Protection must disable FakeDNS", dns.has("fakeip"))
+                assertEquals("dns-remote", dns.optString("final"))
+                assertEquals(
+                    "RU Protection must lock top-level dns.strategy to ipv4_only so AAAA queries drop cleanly",
+                    "ipv4_only",
+                    dns.optString("strategy"),
+                )
 
                 val servers = dns.getJSONArray("servers")
                 var directServerType: String? = null
@@ -1482,9 +1488,16 @@ class LaunchRegressionTest {
                     it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BLOCK &&
                         it.optJSONArray("protocol")?.toString()?.contains("stun") == true
                 })
-                assertTrue("Must block third-party DoH bypass via block outbound", ruleList.any {
+                assertTrue("Must block third-party DoH bypass (including Chrome DoH) via block outbound", ruleList.any {
+                    val domains = it.optJSONArray("domain")?.toString().orEmpty()
                     it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BLOCK &&
-                        it.optJSONArray("domain")?.toString()?.contains("dns.google") == true
+                        domains.contains("dns.google") &&
+                        domains.contains("chrome.cloudflare-dns.com")
+                })
+                assertTrue("Must actively reject IPv6 in tun-in (action=reject) instead of UDP blackholing", ruleList.any {
+                    it.optJSONArray("inbound")?.toString()?.contains("tun-in") == true &&
+                        it.optInt("ip_version", 0) == 6 &&
+                        it.optString("action") == "reject"
                 })
                 assertTrue("Must route .ru / geosite:category-ru via bypass", ruleList.any {
                     it.optString("outbound") == io.nekohasekai.sagernet.fmt.TAG_BYPASS &&

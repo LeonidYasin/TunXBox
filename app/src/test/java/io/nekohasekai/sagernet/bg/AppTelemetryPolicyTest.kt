@@ -46,6 +46,12 @@ class AppTelemetryPolicyTest {
         )
         assertEquals(AppTelemetryPolicy.ProbeCategory.DOH_BYPASS, doh.category)
         assertEquals(AppTelemetryPolicy.ActionTaken.BLOCKED, doh.actionTaken)
+        assertEquals(
+            AppTelemetryPolicy.ProbeCategory.DOH_BYPASS,
+            AppTelemetryPolicy.classify(
+                sample(id = 20, outbound = TAG_BLOCK, destHost = "chrome.cloudflare-dns.com", destPort = 443),
+            ).category,
+        )
 
         val lan = AppTelemetryPolicy.classify(
             sample(id = 3, network = "udp", outbound = TAG_BLOCK, destHost = "239.255.255.250", destPort = 1900, protocol = "udp"),
@@ -79,6 +85,8 @@ class AppTelemetryPolicyTest {
 
     @Test
     fun `shouldSuggestOrPromoteRuExclusion never auto-excludes browsers or messengers`() {
+        assertTrue(AppTelemetryPolicy.isProtectedGlobalPackage("com.google.android.apps.youtube.creator"))
+        assertTrue(AppTelemetryPolicy.isProtectedGlobalPackage("com.google.android.youtube.tv"))
         assertFalse(
             AppTelemetryPolicy.shouldSuggestOrPromoteRuExclusion(
                 counts = AppTelemetryPolicy.AppCounts("com.android.chrome", totalEvents = 5, ruOrProbeEvents = 5, blockedEvents = 2),

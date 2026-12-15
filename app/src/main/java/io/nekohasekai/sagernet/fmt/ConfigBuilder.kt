@@ -860,6 +860,11 @@ fun buildConfig(
         }
 
         dns.final_ = if (forTest || isStandaloneByeDpi) "dns-direct" else "dns-remote"
+        dns.strategy = RuProtectionPolicy.resolveDefaultDnsStrategy(
+            ruProtectionActive = ruProtection,
+            effectiveIpv6Mode = ipv6Mode,
+            fallbackStrategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy(dns.final_)),
+        )
 
         // dns object user rules
         if (enableDnsRouting && !isStandaloneByeDpi) {
@@ -876,11 +881,9 @@ fun buildConfig(
                 route.rules.add(0, Rule_DefaultOptions().apply {
                     inbound = listOf("tun-in")
                     ip_version = 6
-                    if (ruProtection || DataStore.appMonitorEnabled) {
-                        outbound = TAG_BLOCK
-                    } else {
-                        action = "reject"
-                    }
+                    // Always use action = "reject" (instant TCP RST + ICMPv6 Unreachable) rather than
+                    // TAG_BLOCK so Chrome/Cronet QUIC UDP IPv6 sockets never blackhole or stall fallback.
+                    action = "reject"
                 })
             }
             route.rules.add(0, Rule_DefaultOptions().apply {

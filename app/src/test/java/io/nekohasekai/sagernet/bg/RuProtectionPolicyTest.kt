@@ -361,5 +361,30 @@ class RuProtectionPolicyTest {
         assertTrue(RuProtectionPolicy.shouldDetourRemoteDnsThroughProxy(forTest = false, isStandaloneByeDpi = false))
         assertFalse(RuProtectionPolicy.shouldDetourRemoteDnsThroughProxy(forTest = true, isStandaloneByeDpi = false))
         assertFalse(RuProtectionPolicy.shouldDetourRemoteDnsThroughProxy(forTest = false, isStandaloneByeDpi = true))
+
+        assertEquals(
+            "ipv4_only",
+            RuProtectionPolicy.resolveDefaultDnsStrategy(
+                ruProtectionActive = true,
+                effectiveIpv6Mode = RuProtectionPolicy.IPV6_DISABLED,
+                fallbackStrategy = "prefer_ipv4",
+            ),
+        )
+        assertEquals(
+            "ipv4_only",
+            RuProtectionPolicy.resolveDefaultDnsStrategy(
+                ruProtectionActive = false,
+                effectiveIpv6Mode = RuProtectionPolicy.IPV6_DISABLED,
+                fallbackStrategy = "prefer_ipv4",
+            ),
+        )
+        assertEquals(
+            "prefer_ipv4",
+            RuProtectionPolicy.resolveDefaultDnsStrategy(
+                ruProtectionActive = false,
+                effectiveIpv6Mode = 1,
+                fallbackStrategy = "prefer_ipv4",
+            ),
+        )
     }
 }

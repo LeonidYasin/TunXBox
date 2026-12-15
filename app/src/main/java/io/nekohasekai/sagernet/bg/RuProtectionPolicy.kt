@@ -22,6 +22,9 @@ object RuProtectionPolicy {
         "dns.google",
         "dns.google.com",
         "cloudflare-dns.com",
+        "chrome.cloudflare-dns.com",
+        "1dot1dot1dot1.cloudflare-dns.com",
+        "dns64.cloudflare-dns.com",
         "one.one.one.one",
         "mozilla.cloudflare-dns.com",
         "security.cloudflare-dns.com",
@@ -128,6 +131,22 @@ object RuProtectionPolicy {
         isVpnMode: Boolean,
         effectiveIpv6Mode: Int,
     ): Boolean = isVpnMode && effectiveIpv6Mode == IPV6_DISABLED
+
+    /**
+     * Top-level `dns.strategy` controls queries that fall through `dns.rules` to `dns.final`
+     * (such as `dns-remote`). When RU Protection or IPv6 Disable is active, locking `dns.strategy`
+     * to `ipv4_only` drops `AAAA` lookups in `dns.Client` instead of returning IPv6 addresses
+     * that get blocked by the `tun-in` IPv6 rule.
+     */
+    fun resolveDefaultDnsStrategy(
+        ruProtectionActive: Boolean,
+        effectiveIpv6Mode: Int,
+        fallbackStrategy: String?,
+    ): String? = if (ruProtectionActive || effectiveIpv6Mode == IPV6_DISABLED) {
+        "ipv4_only"
+    } else {
+        fallbackStrategy
+    }
 
     /**
      * Under RU Protection, upgrades legacy domain-based Google DoH (`https://dns.google/dns-query`)

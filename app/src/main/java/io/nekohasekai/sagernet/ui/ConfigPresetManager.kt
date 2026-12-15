@@ -1,9 +1,9 @@
 package io.nekohasekai.sagernet.ui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.RuProtectionManager
