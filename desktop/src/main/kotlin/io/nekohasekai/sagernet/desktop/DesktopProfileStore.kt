@@ -5,6 +5,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -14,11 +15,20 @@ import java.util.UUID
 data class DesktopProfile(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
+    val group: String = "Manual",
     val type: String,
     val server: String,
     val serverPort: Int,
     val rawUri: String = "",
     val outboundJson: String = "",
+)
+
+data class DesktopSubscription(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val url: String,
+    val updatedAtMs: Long = 0L,
+    val lastError: String? = null,
 )
 
 data class DesktopState(
@@ -31,12 +41,14 @@ data class DesktopState(
     val byeDpiEnabled: Boolean = false,
     val byeDpiPort: Int = 10809,
     val byeDpiArgs: String = "-Ku -a1 -An -o1 -s5 -r1+s -d1",
+    val excludedProcesses: List<String> = WindowsRuPolicy.DEFAULT_RU_PROCESSES,
     val language: String = "ru",
     val profiles: List<DesktopProfile> = emptyList(),
+    val subscriptions: List<DesktopSubscription> = emptyList(),
 )
 
 /**
- * Lightweight persisted profile/settings repository + URI/JSON parser for TunXBox Desktop (W1).
+ * Persisted profile/subscription repository and multi-protocol link/JSON importer for TunXBox Desktop.
  */
 class DesktopProfileStore(
     private val stateFile: File = defaultStateFile(),
@@ -47,7 +59,10 @@ class DesktopProfileStore(
     fun load(): DesktopState {
         if (!stateFile.isFile) return DesktopState()
         return runCatching {
-            gson.fromJson(stateFile.readText(StandardCharsets.UTF_8), DesktopState::class.java) ?: DesktopState()
+            val loaded = gson.fromJson(stateFile.readText(StandardCharsets.UTF_8), DesktopState::class.java) ?: DesktopState()
+            loaded.copy(
+                excludedProcesses = if (loaded.excludedProcesses.isEmpty()) WindowsRuPolicy.DEFAULT_RU_PROCESSES else loaded.excludedProcesses,
+            )
         }.getOrDefault(DesktopState())
     }
 
@@ -76,19 +91,50 @@ class DesktopProfileStore(
 
         fun defaultStateFile(): File = File(defaultDataDir(), "desktop-state.json")
 
-        fun parseLinkOrJson(rawInput: String): List<DesktopProfile> {
+        fun fetchSubscription(url: String): Pair<String, List<DesktopProfile>> {
+            val conn = (URI(url.trim()).toURL().openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                setRequestProperty("User-Agent", "TunXBox-Desktop/1.7.1")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code from subscription")
+            }
+            val titleHeader = conn.getHeaderField("profile-title")
+                ?.removePrefix("base64:")
+                ?.let { raw -> runCatching { decodeBase64Flexible(raw) }.getOrDefault(urlDecode(raw)) }
+                ?.takeIf { it.isNotBlank() }
+                ?: URI(url).host
+                ?: "Subscription"
+            val body = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            val profiles = parseSubscriptionBody(body, group = titleHeader)
+            return titleHeader to profiles
+        }
+
+        fun parseSubscriptionBody(body: String, group: String = "Subscription"): List<DesktopProfile> {
+            val trimmed = body.trim()
+            if (trimmed.isEmpty()) return emptyList()
+            val direct = parseLinkOrJson(trimmed, group)
+            if (direct.isNotEmpty()) return direct
+            val decoded = runCatching { decodeBase64Flexible(trimmed.replace("\r", "").replace("\n", "")) }.getOrDefault("")
+            if (decoded.isBlank()) return emptyList()
+            return parseLinkOrJson(decoded, group)
+        }
+
+        fun parseLinkOrJson(rawInput: String, group: String = "Manual"): List<DesktopProfile> {
             val text = rawInput.trim()
             if (text.isEmpty()) return emptyList()
             if (text.startsWith("{") || text.startsWith("[")) {
-                return parseSingBoxJson(text)
+                return parseSingBoxJson(text, group)
             }
             return text.lines()
                 .map { it.trim() }
                 .filter { it.isNotEmpty() && !it.startsWith("#") }
-                .mapNotNull { parseSingleUri(it) }
+                .mapNotNull { parseSingleUri(it, group) }
         }
 
-        private fun parseSingBoxJson(text: String): List<DesktopProfile> {
+        private fun parseSingBoxJson(text: String, group: String): List<DesktopProfile> {
             val el = JsonParser.parseString(text)
             val candidates = mutableListOf<JsonObject>()
             if (el.isJsonObject) {
@@ -110,6 +156,7 @@ class DesktopProfileStore(
                 val name = obj.get("tag")?.asString?.takeIf { it.isNotBlank() } ?: "$type ($server:$port)"
                 DesktopProfile(
                     name = name,
+                    group = group,
                     type = type,
                     server = server,
                     serverPort = port,
@@ -118,20 +165,24 @@ class DesktopProfileStore(
             }
         }
 
-        private fun parseSingleUri(line: String): DesktopProfile? {
+        private fun parseSingleUri(line: String, group: String): DesktopProfile? {
             return when {
-                line.startsWith("ss://", ignoreCase = true) -> parseShadowsocks(line)
-                line.startsWith("vless://", ignoreCase = true) -> parseVless(line)
-                line.startsWith("trojan://", ignoreCase = true) -> parseTrojan(line)
+                line.startsWith("ss://", ignoreCase = true) -> parseShadowsocks(line, group)
+                line.startsWith("vless://", ignoreCase = true) -> parseVless(line, group)
+                line.startsWith("trojan://", ignoreCase = true) -> parseTrojan(line, group)
+                line.startsWith("hy2://", ignoreCase = true) ||
+                    line.startsWith("hysteria2://", ignoreCase = true) -> parseHysteria2(line, group)
+                line.startsWith("tuic://", ignoreCase = true) -> parseTuic(line, group)
+                line.startsWith("ssh://", ignoreCase = true) -> parseSsh(line, group)
                 line.startsWith("socks://", ignoreCase = true) ||
-                    line.startsWith("socks5://", ignoreCase = true) -> parseSocksOrHttp(line, "socks")
+                    line.startsWith("socks5://", ignoreCase = true) -> parseSocksOrHttp(line, "socks", group)
                 line.startsWith("http://", ignoreCase = true) ||
-                    line.startsWith("https://", ignoreCase = true) -> parseSocksOrHttp(line, "http")
+                    line.startsWith("https://", ignoreCase = true) -> parseSocksOrHttp(line, "http", group)
                 else -> null
             }
         }
 
-        private fun parseShadowsocks(uri: String): DesktopProfile? {
+        private fun parseShadowsocks(uri: String, group: String): DesktopProfile? {
             val withoutScheme = uri.substring(5)
             val hashIdx = withoutScheme.indexOf('#')
             val remark = if (hashIdx >= 0) urlDecode(withoutScheme.substring(hashIdx + 1)) else ""
@@ -165,6 +216,7 @@ class DesktopProfileStore(
             }
             return DesktopProfile(
                 name = remark.ifBlank { "SS $host:$port" },
+                group = group,
                 type = "shadowsocks",
                 server = host,
                 serverPort = port,
@@ -173,7 +225,7 @@ class DesktopProfileStore(
             )
         }
 
-        private fun parseVless(rawUri: String): DesktopProfile? {
+        private fun parseVless(rawUri: String, group: String): DesktopProfile? {
             val uri = URI(rawUri)
             val uuid = uri.userInfo ?: return null
             val host = uri.host ?: return null
@@ -226,6 +278,7 @@ class DesktopProfileStore(
             }
             return DesktopProfile(
                 name = remark.ifBlank { "VLESS $host:$port" },
+                group = group,
                 type = "vless",
                 server = host,
                 serverPort = port,
@@ -234,7 +287,7 @@ class DesktopProfileStore(
             )
         }
 
-        private fun parseTrojan(rawUri: String): DesktopProfile? {
+        private fun parseTrojan(rawUri: String, group: String): DesktopProfile? {
             val uri = URI(rawUri)
             val password = uri.userInfo ?: return null
             val host = uri.host ?: return null
@@ -254,6 +307,7 @@ class DesktopProfileStore(
             }
             return DesktopProfile(
                 name = remark.ifBlank { "Trojan $host:$port" },
+                group = group,
                 type = "trojan",
                 server = host,
                 serverPort = port,
@@ -262,7 +316,95 @@ class DesktopProfileStore(
             )
         }
 
-        private fun parseSocksOrHttp(rawUri: String, type: String): DesktopProfile? {
+        private fun parseHysteria2(rawUri: String, group: String): DesktopProfile? {
+            val normalized = rawUri.replaceFirst("hy2://", "hysteria2://", ignoreCase = true)
+            val uri = URI(normalized)
+            val password = uri.userInfo ?: return null
+            val host = uri.host ?: return null
+            val port = if (uri.port > 0) uri.port else 443
+            val params = parseQuery(uri.rawQuery)
+            val remark = uri.fragment?.let(::urlDecode).orEmpty()
+            val obj = JsonObject().apply {
+                addProperty("type", "hysteria2")
+                addProperty("server", host)
+                addProperty("server_port", port)
+                addProperty("password", password)
+                add("tls", JsonObject().apply {
+                    addProperty("enabled", true)
+                    (params["sni"] ?: host).takeIf { it.isNotBlank() }?.let { addProperty("server_name", it) }
+                    if (params["insecure"] == "1" || params["allowInsecure"] == "1") addProperty("insecure", true)
+                })
+            }
+            return DesktopProfile(
+                name = remark.ifBlank { "Hysteria2 $host:$port" },
+                group = group,
+                type = "hysteria2",
+                server = host,
+                serverPort = port,
+                rawUri = rawUri,
+                outboundJson = obj.toString(),
+            )
+        }
+
+        private fun parseTuic(rawUri: String, group: String): DesktopProfile? {
+            val uri = URI(rawUri)
+            val userInfo = uri.userInfo ?: return null
+            val creds = userInfo.split(':', limit = 2)
+            val uuid = creds.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return null
+            val password = creds.getOrNull(1).orEmpty()
+            val host = uri.host ?: return null
+            val port = if (uri.port > 0) uri.port else 443
+            val params = parseQuery(uri.rawQuery)
+            val remark = uri.fragment?.let(::urlDecode).orEmpty()
+            val obj = JsonObject().apply {
+                addProperty("type", "tuic")
+                addProperty("server", host)
+                addProperty("server_port", port)
+                addProperty("uuid", uuid)
+                if (password.isNotBlank()) addProperty("password", password)
+                params["congestion_control"]?.let { addProperty("congestion_control", it) }
+                add("tls", JsonObject().apply {
+                    addProperty("enabled", true)
+                    (params["sni"] ?: host).takeIf { it.isNotBlank() }?.let { addProperty("server_name", it) }
+                    if (params["allow_insecure"] == "1" || params["insecure"] == "1") addProperty("insecure", true)
+                })
+            }
+            return DesktopProfile(
+                name = remark.ifBlank { "TUIC $host:$port" },
+                group = group,
+                type = "tuic",
+                server = host,
+                serverPort = port,
+                rawUri = rawUri,
+                outboundJson = obj.toString(),
+            )
+        }
+
+        private fun parseSsh(rawUri: String, group: String): DesktopProfile? {
+            val uri = URI(rawUri)
+            val host = uri.host ?: return null
+            val port = if (uri.port > 0) uri.port else 22
+            val creds = uri.userInfo.orEmpty().split(':', limit = 2)
+            val remark = uri.fragment?.let(::urlDecode).orEmpty()
+            val obj = JsonObject().apply {
+                addProperty("type", "ssh")
+                addProperty("server", host)
+                addProperty("server_port", port)
+                creds.getOrNull(0)?.takeIf { it.isNotBlank() }?.let { addProperty("user", it) }
+                creds.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { addProperty("password", it) }
+            }
+            return DesktopProfile(
+                name = remark.ifBlank { "SSH $host:$port" },
+                group = group,
+                type = "ssh",
+                server = host,
+                serverPort = port,
+                rawUri = rawUri,
+                outboundJson = obj.toString(),
+            )
+        }
+
+        private fun parseSocksOrHttp(rawUri: String, type: String, group: String): DesktopProfile? {
             val uri = URI(rawUri)
             val host = uri.host ?: return null
             val port = if (uri.port > 0) uri.port else if (type == "http") 80 else 1080
@@ -280,6 +422,7 @@ class DesktopProfileStore(
             }
             return DesktopProfile(
                 name = remark.ifBlank { "${type.uppercase()} $host:$port" },
+                group = group,
                 type = type,
                 server = host,
                 serverPort = port,

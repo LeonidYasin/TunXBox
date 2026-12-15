@@ -4,11 +4,27 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	box "github.com/sagernet/sing-box"
+	sblog "github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/service"
 )
+
+type desktopLogWriter struct{}
+
+func (w *desktopLogWriter) DisableColors() bool { return true }
+
+func (w *desktopLogWriter) WriteMessage(level uint8, message string) {
+	if !strings.HasSuffix(message, "\n") {
+		message += "\n"
+	}
+	recordCoreLogLine(level, message)
+	_, _ = os.Stderr.WriteString(message)
+}
+
+var desktopPlatformLogWriter sblog.PlatformWriter = &desktopLogWriter{}
 
 // NewDesktopContext creates a standard sing-box context with TunXBox registries
 // (including resilient HTTPS DNS transport and desktop local DNS) without
@@ -48,7 +64,7 @@ func CheckDesktopConfig(config string) error {
 }
 
 // NewDesktopBoxInstance builds a BoxInstance using native OS networking (e.g. Wintun on Windows)
-// and standard stderr/stdout logging when InitCore is not used.
+// and in-memory log/connection tracking via diagnosticTracker.
 func NewDesktopBoxInstance(config string) (*BoxInstance, error) {
 	ctx, cancel := NewDesktopContext()
 	var options option.Options
@@ -57,18 +73,23 @@ func NewDesktopBoxInstance(config string) (*BoxInstance, error) {
 		return nil, fmt.Errorf("decode config: %w", err)
 	}
 	instance, err := box.New(box.Options{
-		Options: options,
-		Context: ctx,
+		Options:           options,
+		Context:           ctx,
+		PlatformLogWriter: desktopPlatformLogWriter,
 	})
 	if err != nil {
 		cancel()
 		return nil, fmt.Errorf("create desktop service: %w", err)
 	}
-	return &BoxInstance{
+	b := &BoxInstance{
 		Box:         instance,
 		cancel:      cancel,
 		diagTracker: newDiagnosticTracker(),
-	}, nil
+	}
+	if b.Box.Router() != nil {
+		b.Box.Router().AppendTracker(b.diagTracker)
+	}
+	return b, nil
 }
 
 // ReadConfigFile reads a JSON configuration file from disk for tunxbox-core.

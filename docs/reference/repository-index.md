@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **1016**.
+Всего tracked файлов: **1024**.
 
 | Раздел | Файлов |
 |---|---|
@@ -225,12 +225,12 @@
 | `app/src/test` | 50 |
 | `buildScript` | 58 |
 | `buildSrc` | 2 |
-| `desktop` | 12 |
+| `desktop` | 16 |
 | `docs` | 55 |
 | `fastlane` | 8 |
 | `fdroid` | 3 |
 | `gradle` | 2 |
-| `libcore` | 54 |
+| `libcore` | 58 |
 | `scripts` | 2 |
 | `website` | 50 |
 | `Корень` | 21 |
@@ -1687,15 +1687,19 @@
 
 - [`desktop/build.gradle.kts`](../../desktop/build.gradle.kts)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopController.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopController.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopLeakAuditor.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopLeakAuditor.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopProfileStore.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopProfileStore.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopWebServer.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/DesktopWebServer.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/TunXBoxDesktopMain.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/TunXBoxDesktopMain.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsCoreProcess.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsCoreProcess.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicy.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicy.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsServiceClient.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsServiceClient.kt)
+- [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemNetwork.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemNetwork.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemProxy.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemProxy.kt)
 - [`desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsTrayController.kt`](../../desktop/src/main/kotlin/io/nekohasekai/sagernet/desktop/WindowsTrayController.kt)
 - [`desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/DesktopProfileStoreTest.kt`](../../desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/DesktopProfileStoreTest.kt)
 - [`desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicyTest.kt`](../../desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsRuPolicyTest.kt)
+- [`desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemNetworkTest.kt`](../../desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemNetworkTest.kt)
 - [`desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemProxyTest.kt`](../../desktop/src/test/kotlin/io/nekohasekai/sagernet/desktop/WindowsSystemProxyTest.kt)
 
 ## docs
@@ -1789,7 +1793,11 @@
 - [`libcore/box_include.go`](../../libcore/box_include.go)
 - [`libcore/build.sh`](../../libcore/build.sh)
 - [`libcore/certs.go`](../../libcore/certs.go)
+- [`libcore/cmd/tunxbox-core/daemon.go`](../../libcore/cmd/tunxbox-core/daemon.go)
+- [`libcore/cmd/tunxbox-core/daemon_test.go`](../../libcore/cmd/tunxbox-core/daemon_test.go)
 - [`libcore/cmd/tunxbox-core/main.go`](../../libcore/cmd/tunxbox-core/main.go)
+- [`libcore/cmd/tunxbox-core/service_other.go`](../../libcore/cmd/tunxbox-core/service_other.go)
+- [`libcore/cmd/tunxbox-core/service_windows.go`](../../libcore/cmd/tunxbox-core/service_windows.go)
 - [`libcore/crypto.go`](../../libcore/crypto.go)
 - [`libcore/desktop_box.go`](../../libcore/desktop_box.go)
 - [`libcore/desktop_box_test.go`](../../libcore/desktop_box_test.go)

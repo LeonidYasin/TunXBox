@@ -7,7 +7,7 @@ import java.util.Collections
 import java.util.concurrent.TimeUnit
 
 /**
- * Supervises native tunxbox-core (.exe) and optional ciadpi (.exe) child processes with bounded log capture.
+ * Supervises native tunxbox-core (.exe) (daemon or run mode) and ciadpi (.exe) child processes.
  */
 class WindowsCoreProcess(
     private val executablePath: String = resolveBundledExecutable(defaultExecutableName()),
@@ -26,7 +26,11 @@ class WindowsCoreProcess(
 
     fun coreExecutablePath(): String = executablePath
 
-    fun recentLogs(limit: Int = 80): List<String> = synchronized(logLines) {
+    fun byeDpiExecutablePath(): String = byeDpiPath
+
+    fun isByeDpiAvailable(): Boolean = File(byeDpiPath).isFile
+
+    fun recentLogs(limit: Int = 100): List<String> = synchronized(logLines) {
         if (logLines.size <= limit) logLines.toList() else logLines.takeLast(limit)
     }
 
@@ -52,15 +56,30 @@ class WindowsCoreProcess(
         return proc.exitValue() to output.trim()
     }
 
-    fun start(configFile: File, startByeDpi: Boolean = false, byeDpiPort: Int = 10809, byeDpiArgs: String = "-Ku -a1 -An -o1 -s5 -r1+s -d1") {
-        stop()
-        if (startByeDpi && File(byeDpiPath).exists()) {
+    fun startByeDpiIfRequested(startByeDpi: Boolean, byeDpiPort: Int, byeDpiArgs: String) {
+        stopByeDpi()
+        if (startByeDpi && File(byeDpiPath).isFile) {
             val args = mutableListOf(byeDpiPath, "--ip", "127.0.0.1", "--port", byeDpiPort.toString())
             byeDpiArgs.split(Regex("\\s+")).filterTo(args) { it.isNotBlank() }
             val dp = ProcessBuilder(args).redirectErrorStream(true).start()
             byeDpiProcess = dp
             drainAsync("ciadpi", dp)
         }
+    }
+
+    fun startDaemon(listenAddr: String, tokenFile: File, startByeDpi: Boolean = false, byeDpiPort: Int = 10809, byeDpiArgs: String = "-Ku -a1 -An -o1 -s5 -r1+s -d1") {
+        stop()
+        startByeDpiIfRequested(startByeDpi, byeDpiPort, byeDpiArgs)
+        val proc = ProcessBuilder(executablePath, "daemon", "--listen", listenAddr, "--token-file", tokenFile.absolutePath)
+            .redirectErrorStream(true)
+            .start()
+        process = proc
+        drainAsync("core", proc)
+    }
+
+    fun start(configFile: File, startByeDpi: Boolean = false, byeDpiPort: Int = 10809, byeDpiArgs: String = "-Ku -a1 -An -o1 -s5 -r1+s -d1") {
+        stop()
+        startByeDpiIfRequested(startByeDpi, byeDpiPort, byeDpiArgs)
         val proc = ProcessBuilder(executablePath, "run", "-c", configFile.absolutePath)
             .redirectErrorStream(true)
             .start()
@@ -81,6 +100,15 @@ class WindowsCoreProcess(
         }
     }
 
+    fun stopByeDpi() {
+        val b = byeDpiProcess
+        byeDpiProcess = null
+        if (b != null) {
+            b.destroy()
+            if (!b.waitFor(3, TimeUnit.SECONDS)) b.destroyForcibly()
+        }
+    }
+
     fun stop() {
         val p = process
         process = null
@@ -88,12 +116,7 @@ class WindowsCoreProcess(
             p.destroy()
             if (!p.waitFor(5, TimeUnit.SECONDS)) p.destroyForcibly()
         }
-        val b = byeDpiProcess
-        byeDpiProcess = null
-        if (b != null) {
-            b.destroy()
-            if (!b.waitFor(3, TimeUnit.SECONDS)) b.destroyForcibly()
-        }
+        stopByeDpi()
     }
 
     companion object {
@@ -108,10 +131,17 @@ class WindowsCoreProcess(
         }
 
         fun resolveBundledExecutable(name: String): String {
-            val candidates = listOf(
+            val codeDir = runCatching {
+                File(WindowsCoreProcess::class.java.protectionDomain.codeSource.location.toURI()).parentFile
+            }.getOrNull()
+            val candidates = listOfNotNull(
                 File(name),
                 File("bin", name),
                 File("desktop/build", name),
+                File("desktop/build/install/desktop/bin", name),
+                codeDir?.let { File(it, name) },
+                codeDir?.parentFile?.let { File(it, name) },
+                codeDir?.parentFile?.let { File(it, "bin/$name") },
                 File(System.getProperty("user.dir"), name),
             )
             return candidates.firstOrNull { it.isFile }?.absolutePath ?: name

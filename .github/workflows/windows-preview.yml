@@ -60,14 +60,51 @@ jobs:
             -lws2_32 -lmswsock -o desktop/build/ciadpi.exe
           ./desktop/build/ciadpi.exe --help | head -n 5
 
+      - name: Fetch and verify official Wintun 0.14.1 driver DLL
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/build/wintun | Out-Null
+          Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile desktop/build/wintun-0.14.1.zip
+          Expand-Archive -Path desktop/build/wintun-0.14.1.zip -DestinationPath desktop/build/wintun -Force
+          $dll = "desktop/build/wintun/wintun/bin/amd64/wintun.dll"
+          $sig = Get-AuthenticodeSignature $dll
+          if ($sig.Status -ne 'Valid') { throw "Invalid wintun.dll Authenticode signature: $($sig.Status)" }
+          Copy-Item $dll desktop/build/wintun.dll -Force
+
       - name: Run Desktop JVM tests and build distribution
         run: .\gradlew.bat :desktop:test :desktop:installDist --console=plain
 
-      - name: Bundle Windows executables into distribution bin
+      - name: Bundle Windows executables and Wintun into distribution bin
         shell: bash
         run: |
           cp desktop/build/tunxbox-core.exe desktop/build/install/desktop/bin/tunxbox-core.exe
           cp desktop/build/ciadpi.exe desktop/build/install/desktop/bin/ciadpi.exe
+          cp desktop/build/wintun.dll desktop/build/install/desktop/bin/wintun.dll
+
+      - name: Package self-contained TunXBox.exe app-image (jpackage)
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/build/jpackage-out | Out-Null
+          jpackage `
+            --type app-image `
+            --name TunXBox `
+            --app-version 1.7.1 `
+            --vendor "TunXBox" `
+            --input desktop/build/install/desktop/lib `
+            --main-jar desktop.jar `
+            --main-class io.nekohasekai.sagernet.desktop.TunXBoxDesktopMainKt `
+            --arguments "--ui" `
+            --dest desktop/build/jpackage-out
+          $appRoot = "desktop/build/jpackage-out/TunXBox"
+          Copy-Item desktop/build/tunxbox-core.exe "$appRoot/tunxbox-core.exe" -Force
+          Copy-Item desktop/build/ciadpi.exe "$appRoot/ciadpi.exe" -Force
+          Copy-Item desktop/build/wintun.dll "$appRoot/wintun.dll" -Force
+          @"
+          @echo off
+          "%~dp0tunxbox-core.exe" service install
+          pause
+          "@ | Set-Content -Encoding ASCII "$appRoot/TunXBox-Install-Wintun-Service.bat"
+          Compress-Archive -Path "$appRoot/*" -DestinationPath desktop/build/TunXBox-1.7.1-windows-x64-portable.zip -Force
 
       - name: Smoke-test generated sing-box config with tunxbox-core.exe
         shell: bash
@@ -76,11 +113,12 @@ jobs:
           ./desktop/build/install/desktop/bin/desktop.bat --print-sample-config > sample-windows.json
           ./desktop/build/install/desktop/bin/tunxbox-core.exe check -c sample-windows.json
 
-      - name: Upload Windows preview bundle
+      - name: Upload Windows portable bundle
         uses: actions/upload-artifact@v4
         with:
-          name: tunxbox-windows-preview-x64
+          name: tunxbox-windows-x64-portable
           path: |
+            desktop/build/TunXBox-1.7.1-windows-x64-portable.zip
             desktop/build/tunxbox-core.exe
             desktop/build/ciadpi.exe
-            desktop/build/install/desktop/
+            desktop/build/wintun.dll

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"libcore"
@@ -10,7 +11,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage: tunxbox-core <version|check|run> [-c config.json]")
+	fmt.Fprintln(os.Stderr, "Usage: tunxbox-core <version|check|run|daemon|service> [flags]")
 }
 
 func main() {
@@ -61,6 +62,38 @@ func main() {
 		<-sigCh
 		fmt.Fprintln(os.Stderr, "tunxbox-core stopping")
 		_ = box.Close()
+	case "daemon":
+		fs := flag.NewFlagSet("daemon", flag.ExitOnError)
+		listenAddr := fs.String("listen", "127.0.0.1:8769", "daemon HTTP listen address")
+		tokenFile := fs.String("token-file", defaultServiceTokenPath(), "path to bearer token file")
+		_ = fs.Parse(os.Args[2:])
+		token, err := loadOrCreateToken(*tokenFile)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "token init failed: %v\n", err)
+			os.Exit(1)
+		}
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		d := newCoreDaemon(token)
+		fmt.Fprintf(os.Stderr, "tunxbox-core daemon listening on %s\n", *listenAddr)
+		if err := d.serve(ctx, *listenAddr); err != nil {
+			fmt.Fprintf(os.Stderr, "daemon error: %v\n", err)
+			os.Exit(1)
+		}
+	case "service":
+		fs := flag.NewFlagSet("service", flag.ExitOnError)
+		listenAddr := fs.String("listen", "127.0.0.1:8769", "daemon HTTP listen address")
+		tokenFile := fs.String("token-file", defaultServiceTokenPath(), "path to bearer token file")
+		var subArgs []string
+		if len(os.Args) > 2 {
+			subArgs = append(subArgs, os.Args[2])
+			_ = fs.Parse(os.Args[3:])
+		}
+		if err := handleServiceCommand(subArgs, *listenAddr, *tokenFile); err != nil {
+			fmt.Fprintf(os.Stderr, "service command failed: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println("OK")
 	default:
 		usage()
 		os.Exit(2)

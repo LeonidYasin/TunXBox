@@ -14,12 +14,15 @@ class WindowsRuPolicyTest {
             WindowsProfileOptions(
                 networkMode = WindowsNetworkMode.WINTUN,
                 ruProtection = true,
+                directDnsServer = "192.168.1.1",
                 excludedProcesses = listOf("sberbank.exe", "C:\\Program Files\\Bank\\Client.exe"),
             ),
         )
         val root = JsonParser.parseString(json).asJsonObject
         val dns = root.getAsJsonObject("dns")
         assertEquals("ipv4_only", dns.get("strategy").asString)
+        val directDns = dns.getAsJsonArray("servers").first { it.asJsonObject.get("tag").asString == "dns-direct" }.asJsonObject
+        assertEquals("192.168.1.1", directDns.get("address").asString)
 
         val inbounds = root.getAsJsonArray("inbounds").map { it.asJsonObject }
         assertTrue(inbounds.any { it.get("type").asString == "tun" && it.get("interface_name").asString == "TunXBox" })
@@ -38,12 +41,14 @@ class WindowsRuPolicyTest {
     }
 
     @Test
-    fun systemProxyAndExitVpsChainCorrectlyWithoutTunInbound() {
+    fun exitVpsIsFinalHopDetouringThroughEntryHopAndByeDpi() {
         val json = WindowsRuPolicy.buildConfigJson(
             WindowsProfileOptions(
                 networkMode = WindowsNetworkMode.SYSTEM_PROXY,
                 ruProtection = false,
-                primaryOutbound = WindowsOutboundSpec(tag = "proxy", type = "socks", server = "10.0.0.2", serverPort = 1080),
+                byeDpiEnabled = true,
+                byeDpiPort = 10809,
+                primaryOutbound = WindowsOutboundSpec(tag = "sub-1", type = "vless", server = "198.51.100.5", serverPort = 443),
                 exitVpsOutbound = WindowsOutboundSpec(tag = "exit-vps", type = "shadowsocks", server = "203.0.113.10", serverPort = 8443),
             ),
         )
@@ -53,8 +58,16 @@ class WindowsRuPolicyTest {
         assertTrue(inbounds.any { it.get("type").asString == "mixed" })
 
         val outbounds = root.getAsJsonArray("outbounds").map { it.asJsonObject }
-        val primary = outbounds.first { it.get("tag").asString == "proxy" }
-        assertEquals("exit-vps", primary.get("detour").asString)
-        assertTrue(outbounds.any { it.get("tag").asString == "exit-vps" && it.get("type").asString == "shadowsocks" })
+        val exitHop = outbounds.first { it.get("tag").asString == "proxy" }
+        assertEquals("shadowsocks", exitHop.get("type").asString)
+        assertEquals("entry-hop", exitHop.get("detour").asString)
+
+        val entryHop = outbounds.first { it.get("tag").asString == "entry-hop" }
+        assertEquals("vless", entryHop.get("type").asString)
+        assertEquals("byedpi", entryHop.get("detour").asString)
+
+        val byeDpi = outbounds.first { it.get("tag").asString == "byedpi" }
+        assertEquals("socks", byeDpi.get("type").asString)
+        assertEquals(10809, byeDpi.get("server_port").asInt)
     }
 }

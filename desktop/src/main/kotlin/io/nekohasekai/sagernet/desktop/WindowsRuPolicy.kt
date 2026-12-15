@@ -34,11 +34,17 @@ data class WindowsProfileOptions(
         serverPort = 10808,
     ),
     val exitVpsOutbound: WindowsOutboundSpec? = null,
+    val byeDpiEnabled: Boolean = false,
+    val byeDpiPort: Int = 10809,
 )
 
 /**
  * Generates sing-box JSON configurations tailored for Windows (Wintun TUN or System Proxy),
- * preserving TunXBox's RU Protection, IPv6/STUN anti-leak rules, and Global Exit VPS chaining.
+ * preserving TunXBox's RU Protection, IPv6/STUN anti-leak rules, ByeDPI TCP detour, and Global Exit VPS chaining.
+ *
+ * sing-box outbound chain direction (matching Android ConfigBuilder):
+ *   When Exit VPS is enabled: Client -> [byedpi] -> entry-hop (subscription node) -> proxy (Exit VPS) -> Internet.
+ *   Therefore: exitVps gets tag="proxy" and detour="entry-hop"; primary gets tag="entry-hop" (and detour="byedpi" if enabled).
  */
 object WindowsRuPolicy {
 
@@ -52,8 +58,11 @@ object WindowsRuPolicy {
         "vk.exe",
         "mail.exe",
         "2gis.exe",
+        "ozon.exe",
+        "wildberries.exe",
     )
 
+    private val BYEDPI_SUPPORTED_TYPES = setOf("vless", "vmess", "trojan", "shadowsocks", "shadowtls", "anytls", "http", "socks", "ssh")
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     fun buildConfigJson(options: WindowsProfileOptions): String {
@@ -73,29 +82,53 @@ object WindowsRuPolicy {
         state: DesktopState,
         selected: DesktopProfile,
         exitVps: DesktopProfile?,
+        detectedDirectDns: String = "local",
     ): String {
         val options = WindowsProfileOptions(
             networkMode = state.networkMode,
             mixedPort = state.mixedPort,
             ruProtection = state.ruProtection,
+            directDnsServer = detectedDirectDns.ifBlank { "local" },
+            excludedProcesses = state.excludedProcesses,
+            byeDpiEnabled = state.byeDpiEnabled,
+            byeDpiPort = state.byeDpiPort,
         )
         val outbounds = JsonArray()
         val hasExit = exitVps != null && exitVps.id != selected.id && exitVps.outboundJson.isNotBlank()
         val primaryObj = JsonParser.parseString(selected.outboundJson).asJsonObject.deepCopy()
-        primaryObj.addProperty("tag", "proxy")
-        if (hasExit) {
-            primaryObj.addProperty("detour", "exit-vps")
-        } else {
-            primaryObj.remove("detour")
-        }
-        outbounds.add(primaryObj)
+        val primaryType = primaryObj.get("type")?.asString.orEmpty().lowercase()
+        val useByeDpi = state.byeDpiEnabled && primaryType in BYEDPI_SUPPORTED_TYPES
 
         if (hasExit) {
             val exitObj = JsonParser.parseString(exitVps!!.outboundJson).asJsonObject.deepCopy()
-            exitObj.addProperty("tag", "exit-vps")
-            exitObj.remove("detour")
+            exitObj.addProperty("tag", "proxy")
+            exitObj.addProperty("detour", "entry-hop")
+            exitObj.remove("domain_resolver")
             outbounds.add(exitObj)
+
+            primaryObj.addProperty("tag", "entry-hop")
+            if (useByeDpi) {
+                primaryObj.addProperty("detour", "byedpi")
+            } else {
+                primaryObj.remove("detour")
+            }
+            attachDirectResolver(primaryObj)
+            outbounds.add(primaryObj)
+        } else {
+            primaryObj.addProperty("tag", "proxy")
+            if (useByeDpi) {
+                primaryObj.addProperty("detour", "byedpi")
+            } else {
+                primaryObj.remove("detour")
+            }
+            attachDirectResolver(primaryObj)
+            outbounds.add(primaryObj)
         }
+
+        if (useByeDpi) {
+            outbounds.add(buildByeDpiOutbound(state.byeDpiPort))
+        }
+
         outbounds.add(JsonObject().apply {
             addProperty("type", "direct")
             addProperty("tag", "direct")
@@ -113,12 +146,30 @@ object WindowsRuPolicy {
         return gson.toJson(root)
     }
 
+    private fun attachDirectResolver(outboundObj: JsonObject) {
+        outboundObj.add("domain_resolver", JsonObject().apply {
+            addProperty("server", "dns-direct")
+            addProperty("strategy", "ipv4_only")
+        })
+    }
+
+    private fun buildByeDpiOutbound(port: Int): JsonObject = JsonObject().apply {
+        addProperty("type", "socks")
+        addProperty("tag", "byedpi")
+        addProperty("server", "127.0.0.1")
+        addProperty("server_port", port)
+        add("domain_resolver", JsonObject().apply {
+            addProperty("server", "dns-direct")
+            addProperty("strategy", "ipv4_only")
+        })
+    }
+
     private fun buildDnsConfig(options: WindowsProfileOptions): JsonObject {
         val servers = JsonArray().apply {
             add(JsonObject().apply {
                 addProperty("tag", "dns-remote")
                 addProperty("address", options.remoteDnsServer)
-                addProperty("detour", options.primaryOutbound.tag)
+                addProperty("detour", "proxy")
             })
             add(JsonObject().apply {
                 addProperty("tag", "dns-direct")
@@ -127,13 +178,9 @@ object WindowsRuPolicy {
             })
         }
         val rules = JsonArray().apply {
-            add(JsonObject().apply {
-                addProperty("outbound", "any")
-                addProperty("server", "dns-direct")
-            })
             if (options.ruProtection) {
                 add(JsonObject().apply {
-                    add("domain_suffix", stringArray(".ru", ".xn--p1ai"))
+                    add("domain_suffix", stringArray(".ru", ".xn--p1ai", ".su"))
                     addProperty("server", "dns-direct")
                 })
             }
@@ -142,6 +189,7 @@ object WindowsRuPolicy {
             add("servers", servers)
             add("rules", rules)
             addProperty("final", "dns-remote")
+            addProperty("independent_cache", true)
             if (options.ruProtection) {
                 addProperty("strategy", "ipv4_only")
             }
@@ -176,9 +224,15 @@ object WindowsRuPolicy {
     private fun buildOutbounds(options: WindowsProfileOptions): JsonArray {
         val outbounds = JsonArray()
         val hasExitVps = options.exitVpsOutbound != null && options.exitVpsOutbound.tag != options.primaryOutbound.tag
-        outbounds.add(encodeOutbound(options.primaryOutbound, detour = if (hasExitVps) options.exitVpsOutbound!!.tag else null))
+        val useByeDpi = options.byeDpiEnabled && options.primaryOutbound.type.lowercase() in BYEDPI_SUPPORTED_TYPES
         if (hasExitVps) {
-            outbounds.add(encodeOutbound(options.exitVpsOutbound!!, detour = null))
+            outbounds.add(encodeOutbound(options.exitVpsOutbound!!.copy(tag = "proxy"), detour = "entry-hop"))
+            outbounds.add(encodeOutbound(options.primaryOutbound.copy(tag = "entry-hop"), detour = if (useByeDpi) "byedpi" else null))
+        } else {
+            outbounds.add(encodeOutbound(options.primaryOutbound.copy(tag = "proxy"), detour = if (useByeDpi) "byedpi" else null))
+        }
+        if (useByeDpi) {
+            outbounds.add(buildByeDpiOutbound(options.byeDpiPort))
         }
         outbounds.add(JsonObject().apply {
             addProperty("type", "direct")
@@ -250,18 +304,22 @@ object WindowsRuPolicy {
                     })
                 }
                 add(JsonObject().apply {
-                    add("domain_suffix", stringArray(".ru", ".xn--p1ai"))
+                    add("domain_suffix", stringArray(".ru", ".xn--p1ai", ".su"))
                     addProperty("outbound", "direct")
                 })
             }
         }
         return JsonObject().apply {
             addProperty("auto_detect_interface", true)
+            add("default_domain_resolver", JsonObject().apply {
+                addProperty("server", "dns-direct")
+                addProperty("strategy", "ipv4_only")
+            })
             if (options.networkMode == WindowsNetworkMode.WINTUN && options.ruProtection) {
                 addProperty("find_process", true)
             }
             add("rules", rules)
-            addProperty("final", options.primaryOutbound.tag)
+            addProperty("final", "proxy")
         }
     }
 
