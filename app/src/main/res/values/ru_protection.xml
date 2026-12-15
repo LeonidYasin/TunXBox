@@ -58,20 +58,25 @@
     <string name="global_exit_vps_json_copied">Example sing-box server JSON copied to clipboard</string>
     <string name="global_exit_vps_guide_body"><![CDATA[Goal: any active subscription/failover server forwards encrypted traffic to your own VPS, so destination sites always see one fixed static IP while RU direct routing stays local.
 
-1. Recommended VPS software (TCP + UDP)
+1. One-command VPS installer (recommended)
+• On Ubuntu/Debian VPS, run:
+  curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh | sudo bash
+• It installs official sing-box (Shadowsocks 2022, TCP + UDP), opens the firewall port, and prints a ready ss:// URI + QR for TunXBox (supports --port, --show, --rotate, --uninstall).
+
+2. Manual options & panels (TCP + UDP)
 • Option A (minimalist, fastest): sing-box with a Shadowsocks 2022 (2022-blake3-aes-128-gcm) or plain VLESS inbound. Since traffic is already TLS-encrypted by your first subscription node, avoid heavy double-TLS on the exit hop when possible.
 • Option B (web panel): Xray / 3x-ui — create a Shadowsocks 2022 or VLESS (TCP+UDP) inbound.
 • Option C (simplest, TCP-only): SSH (TunXBox -> Add -> SSH). No extra server install needed, but QUIC/UDP (e.g. YouTube HTTP/3 or WebRTC) will not pass through SSH; force TCP or use Option A/B.
 • Avoid plain unencrypted SOCKS5 without an encrypted wrapper.
 
-2. Firewall & VPS port
+3. Firewall & VPS port
 • Open your chosen port for BOTH TCP and UDP in ufw/iptables/cloud firewall (example port 8443):
   ufw allow 8443/tcp && ufw allow 8443/udp
 • Generate a Shadowsocks 2022 key on VPS:
   openssl rand -base64 16
 • Tap "Copy sing-box JSON" below for a ready-to-run /etc/sing-box/config.json template, then start: systemctl restart sing-box.
 
-3. Connect in TunXBox
+4. Connect in TunXBox
 • Import your VPS link (ss:// or vless://) or SSH profile into TunXBox.
 • Open "Global Exit VPS (Static IP)" -> select your VPS profile (leave RU Protection ON).
 • Verify at 2ip.io or ipinfo.io: switching subscription nodes still reports your fixed VPS IP.]]></string>

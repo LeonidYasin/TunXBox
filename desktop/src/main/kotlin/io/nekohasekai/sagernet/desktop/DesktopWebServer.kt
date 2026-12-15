@@ -351,12 +351,13 @@ class DesktopWebServer(
           </div>
           <select id="exitVpsSelect" onchange="saveSettings()" style="margin-top:8px;"></select>
           <h2 style="margin-top:16px;">Инструкция: что установить на VPS</h2>
-          <pre id="vpsGuideBox">1. Рекомендуется sing-box с inbound Shadowsocks 2022 (2022-blake3-aes-128-gcm) или VLESS TCP+UDP (или панель 3x-ui).
-2. Откройте порт для TCP и UDP (ufw allow 8443/tcp &amp;&amp; ufw allow 8443/udp).
-3. Сгенерируйте ключ: openssl rand -base64 16
-4. Импортируйте ss:// или vless:// в TunXBox и выберите этот профиль выше.
-5. Схема цепочки: ПК -&gt; [ByeDPI] -&gt; Узел подписки -&gt; Ваш Exit VPS -&gt; Сайты (постоянный IP).</pre>
-          <button class="sec" onclick="copyVpsJson()">Копировать JSON sing-box для VPS</button>
+          <pre id="vpsGuideBox">1. Установка на Ubuntu/Debian VPS в 1 команду (sing-box + Shadowsocks 2022, сразу выдаёт ссылку ss://):
+curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh | sudo bash
+2. Либо вручную: sing-box Shadowsocks 2022 (2022-blake3-aes-128-gcm) или панель 3x-ui (открыть TCP+UDP порт).
+3. Импортируйте выданную ss:// или vless:// в TunXBox и выберите этот профиль выше.
+4. Схема цепочки: ПК -&gt; [ByeDPI] -&gt; Узел подписки -&gt; Ваш Exit VPS -&gt; Сайты (постоянный IP).</pre>
+          <button class="sec" onclick="copyVpsCmd()">Копировать команду установки VPS</button>
+          <button class="sec" onclick="copyVpsJson()" style="margin-left:8px;">Копировать JSON sing-box для VPS</button>
         </div>
       </div>
     </section>
@@ -462,6 +463,10 @@ async function runLeakAudit(){
   document.getElementById('leakBox').textContent =
     'Tunnel Exit IP: ' + (res.tunnelExitIp || 'VPN выкл / недоступен') + '\n' +
     'Direct RU (yandex.ru): ' + (res.directRuOk ? 'OK ' : 'FAIL ') + (res.directRuDetails || '');
+}
+function copyVpsCmd(){
+  navigator.clipboard.writeText('curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh | sudo bash')
+    .then(() => alert('Команда установки VPS скопирована'));
 }
 function copyVpsJson(){
   navigator.clipboard.writeText(VPS_JSON).then(() => alert('sing-box JSON скопирован'));

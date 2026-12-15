@@ -18,6 +18,33 @@
 
 Для второго звена цепочки важны два требования: **поддержка TCP + UDP** (чтобы работали HTTP/3 QUIC, YouTube и DNS без лишних таймаутов) и **минимальный оверхед**, так как первый узел подписки уже шифрует трафик внутри туннеля.
 
+### Быстрая установка в 1 команду (рекомендуемый способ)
+
+На чистом Linux VPS (Ubuntu / Debian) с root-доступом выполните:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh | sudo bash
+```
+
+Скрипт [`scripts/install-exit-vps.sh`](../scripts/install-exit-vps.sh) сам:
+- поставит официальный бинарник `sing-box` (если не установлен),
+- сгенерирует криптостойкий ключ **Shadowsocks 2022** (`2022-blake3-aes-128-gcm`),
+- создаст отдельный сервис `tunxbox-exit.service` (`/etc/tunxbox-exit/config.json`, без конфликта с существующим `/etc/sing-box`),
+- откроет выбранный порт **TCP + UDP** в `ufw` (по умолчанию `8443`),
+- сразу выведет готовую ссылку **`ss://...#TunXBox-Exit-VPS`** (и QR-код при наличии `qrencode`), которую достаточно импортировать в TunXBox.
+
+Дополнительные опции установщика:
+
+```bash
+# Другой порт или свой домен/IP:
+curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh | sudo bash -s -- --port 9443 --host vps.example.com
+
+# Показать текущую ссылку ss://, сменить ключ или полностью удалить сервис:
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh)" -- --show
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh)" -- --rotate
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh)" -- --uninstall
+```
+
 | Вариант на VPS | Плюсы | Минусы / ограничения | Рекомендация |
 |---|---|---|---|
 | **A. `sing-box` + Shadowsocks 2022** | Лёгкое AEAD-шифрование без двойного TLS, минимальная задержка, полный TCP + UDP | Нужен базовый SSH-доступ и редактирование JSON | **Рекомендуемый вариант** |

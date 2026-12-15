@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **1024**.
+Всего tracked файлов: **1026**.
 
 | Раздел | Файлов |
 |---|---|
@@ -223,7 +223,7 @@
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
 | `app/src/test` | 50 |
-| `buildScript` | 58 |
+| `buildScript` | 59 |
 | `buildSrc` | 2 |
 | `desktop` | 16 |
 | `docs` | 55 |
@@ -231,7 +231,7 @@
 | `fdroid` | 3 |
 | `gradle` | 2 |
 | `libcore` | 58 |
-| `scripts` | 2 |
+| `scripts` | 3 |
 | `website` | 50 |
 | `Корень` | 21 |
 
@@ -1663,6 +1663,7 @@
 - [`buildScript/test_assets.py`](../../buildScript/test_assets.py)
 - [`buildScript/test_emulator_results.py`](../../buildScript/test_emulator_results.py)
 - [`buildScript/test_github_mcp_cli.py`](../../buildScript/test_github_mcp_cli.py)
+- [`buildScript/test_install_exit_vps.py`](../../buildScript/test_install_exit_vps.py)
 - [`buildScript/test_native_alignment.py`](../../buildScript/test_native_alignment.py)
 - [`buildScript/test_package_preview_apks.py`](../../buildScript/test_package_preview_apks.py)
 - [`buildScript/test_project_site.py`](../../buildScript/test_project_site.py)
@@ -1846,6 +1847,7 @@
 ## scripts
 
 - [`scripts/github_mcp_cli.py`](../../scripts/github_mcp_cli.py)
+- [`scripts/install-exit-vps.sh`](../../scripts/install-exit-vps.sh)
 - [`scripts/tunxbox-cli`](../../scripts/tunxbox-cli)
 
 ## website
