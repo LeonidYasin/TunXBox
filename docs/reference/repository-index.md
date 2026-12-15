@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **968**.
+Всего tracked файлов: **971**.
 
 | Раздел | Файлов |
 |---|---|
@@ -213,15 +213,15 @@
 | `app/src/main/res/values-zh-rTW` | 1 |
 | `app/src/main/res/xml` | 25 |
 | `app/src/test` | 45 |
-| `buildScript` | 58 |
+| `buildScript` | 59 |
 | `buildSrc` | 2 |
-| `docs` | 52 |
+| `docs` | 53 |
 | `fastlane` | 8 |
 | `fdroid` | 3 |
 | `gradle` | 2 |
 | `libcore` | 45 |
 | `screenshots` | 2 |
-| `scripts` | 2 |
+| `scripts` | 3 |
 | `website` | 50 |
 | `Корень` | 21 |
 
@@ -1597,6 +1597,7 @@
 - [`buildScript/test_assets.py`](../../buildScript/test_assets.py)
 - [`buildScript/test_emulator_results.py`](../../buildScript/test_emulator_results.py)
 - [`buildScript/test_github_mcp_cli.py`](../../buildScript/test_github_mcp_cli.py)
+- [`buildScript/test_install_exit_vps.py`](../../buildScript/test_install_exit_vps.py)
 - [`buildScript/test_native_alignment.py`](../../buildScript/test_native_alignment.py)
 - [`buildScript/test_package_preview_apks.py`](../../buildScript/test_package_preview_apks.py)
 - [`buildScript/test_project_site.py`](../../buildScript/test_project_site.py)
@@ -1635,6 +1636,7 @@
 - [`docs/emulator-testing.md`](../../docs/emulator-testing.md)
 - [`docs/features.md`](../../docs/features.md)
 - [`docs/github-pages.md`](../../docs/github-pages.md)
+- [`docs/global-exit-vps.md`](../../docs/global-exit-vps.md)
 - [`docs/hysteria-health.md`](../../docs/hysteria-health.md)
 - [`docs/images/tunxbox-showcase.jpg`](../../docs/images/tunxbox-showcase.jpg)
 - [`docs/images/tv-cli-console.png`](../../docs/images/tv-cli-console.png)
@@ -1750,6 +1752,7 @@
 ## scripts
 
 - [`scripts/github_mcp_cli.py`](../../scripts/github_mcp_cli.py)
+- [`scripts/install-exit-vps.sh`](../../scripts/install-exit-vps.sh)
 - [`scripts/tunxbox-cli`](../../scripts/tunxbox-cli)
 
 ## website
