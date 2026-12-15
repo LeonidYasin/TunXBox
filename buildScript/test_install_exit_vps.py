@@ -100,6 +100,71 @@ class InstallExitVpsTests(unittest.TestCase):
         )
         self.assertNotEqual(res.returncode, 0)
 
+    def test_auto_picks_free_port_when_busy(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            cfg_dir = Path(td) / "exit-vps"
+            res = subprocess.run(
+                [
+                    "bash",
+                    str(SCRIPT),
+                    "--dry-run",
+                    "--host",
+                    "203.0.113.10",
+                    "--port",
+                    "8443",
+                    "--busy-ports",
+                    "8443,8444",
+                    "--config-dir",
+                    str(cfg_dir),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            cfg = json.loads((cfg_dir / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(cfg["inbounds"][0]["listen_port"], 8445)
+            self.assertIn("@203.0.113.10:8445#TunXBox-Exit-VPS", res.stdout)
+
+    def test_strict_port_fails_when_busy(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            res = subprocess.run(
+                [
+                    "bash",
+                    str(SCRIPT),
+                    "--dry-run",
+                    "--port",
+                    "8443",
+                    "--strict-port",
+                    "--busy-ports",
+                    "8443",
+                    "--config-dir",
+                    str(Path(td) / "exit-vps"),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("8443", res.stderr)
+
+    def test_ipv6_host_brackets_in_uri(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            cfg_dir = Path(td) / "exit-vps"
+            res = subprocess.run(
+                [
+                    "bash",
+                    str(SCRIPT),
+                    "--dry-run",
+                    "--host",
+                    "2001:db8::1",
+                    "--config-dir",
+                    str(cfg_dir),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            self.assertIn("@[2001:db8::1]:8443#TunXBox-Exit-VPS", res.stdout)
+
     def test_docs_and_guides_reference_installer_url(self) -> None:
         required = [ROOT / "docs" / "global-exit-vps.md"]
         in_app = [

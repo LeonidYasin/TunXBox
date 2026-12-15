@@ -27,11 +27,13 @@ curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/
 ```
 
 Скрипт [`scripts/install-exit-vps.sh`](../scripts/install-exit-vps.sh) сам:
+- доустановит недостающие системные пакеты (`curl`, `tar`, `openssl`, `iproute2`/`ss`, `ca-certificates` и `qrencode` при наличии через `apt` / `dnf` / `yum` / `pacman` / `apk` / `zypper`),
 - поставит официальный бинарник `sing-box` (если не установлен),
+- проверит занятость порта по **TCP и UDP** (IPv4 + IPv6) и автоматически подберёт следующий свободный порт, если `8443` (или указанный `--port`) уже занят другим сервисом (для жёсткой фиксации порта есть `--strict-port`),
 - сгенерирует криптостойкий ключ **Shadowsocks 2022** (`2022-blake3-aes-128-gcm`),
-- создаст отдельный сервис `tunxbox-exit.service` (`/etc/tunxbox-exit/config.json`, без конфликта с существующим `/etc/sing-box`),
-- откроет выбранный порт **TCP + UDP** в `ufw` (по умолчанию `8443`),
-- сразу выведет готовую ссылку **`ss://...#TunXBox-Exit-VPS`** (и QR-код при наличии `qrencode`), которую достаточно импортировать в TunXBox.
+- создаст отдельный сервис `tunxbox-exit.service` (`/etc/tunxbox-exit/config.json`, без конфликта с существующим `/etc/sing-box`), при доступности включит BBR,
+- откроет выбранный порт **TCP + UDP** в `ufw` / `firewalld` (правила также очищаются при `--uninstall`),
+- сразу выведет готовую ссылку **`ss://...#TunXBox-Exit-VPS`** (с корректной обработкой IPv4 и `[IPv6]`) и QR-код.
 
 Дополнительные опции установщика:
 
