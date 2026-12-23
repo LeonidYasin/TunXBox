@@ -8,7 +8,7 @@
 
 Для обновления: `python3 buildScript/check_project_docs.py --update-index`. Для source archive можно явно передать JSON-массив путей через `--inventory`.
 
-Всего tracked файлов: **1026**.
+Всего tracked файлов: **1028**.
 
 | Раздел | Файлов |
 |---|---|
@@ -231,6 +231,7 @@
 | `fdroid` | 3 |
 | `gradle` | 2 |
 | `libcore` | 58 |
+| `screenshots` | 2 |
 | `scripts` | 3 |
 | `website` | 50 |
 | `Корень` | 21 |
@@ -1843,6 +1844,11 @@
 - [`libcore/stun/response.go`](../../libcore/stun/response.go)
 - [`libcore/stun/tests.go`](../../libcore/stun/tests.go)
 - [`libcore/stun/utils.go`](../../libcore/stun/utils.go)
+
+## screenshots
+
+- [`screenshots/01-tunxbox-showcase.jpg`](../../screenshots/01-tunxbox-showcase.jpg)
+- [`screenshots/02-tv-cli-console.png`](../../screenshots/02-tv-cli-console.png)
 
 ## scripts
 
