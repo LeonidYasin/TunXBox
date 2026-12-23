@@ -265,6 +265,12 @@
             android:label="@string/remote_diag_cli_title"
             android:launchMode="singleTop"
             android:parentActivityName="io.nekohasekai.sagernet.ui.MainActivity" />
+        <activity
+            android:name="io.nekohasekai.sagernet.ui.AppMonitorActivity"
+            android:configChanges="uiMode|orientation|screenSize"
+            android:label="@string/app_monitor_title"
+            android:launchMode="singleTop"
+            android:parentActivityName="io.nekohasekai.sagernet.ui.MainActivity" />
 
         <activity
             android:name="io.nekohasekai.sagernet.ui.SwitchActivity"

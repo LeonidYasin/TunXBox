@@ -27,8 +27,10 @@
       <button onclick="load('/api/v1/connections')">Active Connections</button>
       <button onclick="load('/api/v1/logs?lines=120')">Logs</button>
       <button onclick="load('/api/v1/profiles')">Profiles</button>
+      <button onclick="load('/api/v1/telemetry')">App Telemetry</button>
       <button onclick="post('/api/v1/actions/test', {})">Run URL Test</button>
       <button onclick="post('/api/v1/actions/extended', {})">Extended Check</button>
+      <button onclick="post('/api/v1/actions/sandbox', {action:'ip_leak_check'})">IP Leak Check</button>
     </div>
   </div>
   <div class="card">

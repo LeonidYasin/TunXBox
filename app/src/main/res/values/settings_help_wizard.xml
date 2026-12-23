@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_setup_wizard">Setup Wizard</string>
+    <string name="setup_wizard_category_title">Quick Setup &amp; Detailed Help</string>
+    <string name="setup_wizard_pref_title">Setup Wizard (Ready Presets)</string>
+    <string name="setup_wizard_pref_summary">Choose a ready profile for Russia, Android TV, AI services, Static Exit VPS, or Full Tunnel in seconds</string>
+    <string name="settings_help_catalog_title">Detailed Settings Reference [?]</string>
+    <string name="settings_help_catalog_summary">Tap to read how each setting works and why to enable or avoid it. Tip: long-press any setting below for its card</string>
+    <string name="settings_help_toolbar_btn">Help [?]</string>
+    <string name="settings_help_longpress_hint">Long-press any setting card (or hold OK on TV) for detailed explanation</string>
+    <string name="help_tab_settings_ref">Settings [?]</string>
+
+    <string name="bypass_lan_summary">Route local Wi-Fi/LAN subnets (192.168.x.x, router, NAS, DLNA, LAN MCP :8766) directly without entering the VPN tunnel</string>
+    <string name="bypass_lan_in_core_summary">Additional core-level bypass rule for private LAN CIDRs inside sing-box (normally redundant when Android Bypass LAN or RU Protection is on)</string>
+    <string name="app_monitor_auto_promote_summary">When a non-browser app probes RU telemetry, STUN, or RU domains repeatedly, automatically exclude it from VPN in RU mode</string>
+    <string name="global_allow_insecure_summary">Allow self-signed or mismatched TLS certificates across all profiles (reduces transport security; keep off unless required)</string>
+
+    <string name="wizard_subtitle">Pick a ready-made configuration preset or answer 4 simple questions to build the safest setup for your device.</string>
+    <string name="wizard_section_presets">1-Click Useful Presets</string>
+    <string name="wizard_section_guided">Guided Setup (4 Questions)</string>
+    <string name="wizard_start_guided_btn">Answer 4 Questions (Custom Wizard)</string>
+    <string name="wizard_apply_btn">Apply Configuration</string>
+    <string name="wizard_applied_toast">Configuration applied: %1$s</string>
+    <string name="wizard_applied_with_ai_toast">Configuration applied; starting real AI probe on your profiles…</string>
+    <string name="wizard_exit_vps_prompt_title">Select Exit VPS Profile</string>
+    <string name="wizard_exit_vps_prompt_none">No Exit VPS profile selected yet. Add your VPS profile first, then choose it in Settings → Exit VPS.</string>
+    <string name="wizard_preview_title">Will Apply: %1$s</string>
+
+    <string name="wizard_preset_ru_optimal_title">🇷🇺 Russia — Optimal (Default)</string>
+    <string name="wizard_preset_ru_optimal_desc">Best everyday balance for phones &amp; TV in Russia: direct RU banks/services &amp; .ru domains, local ISP Direct DNS, LAN bypass, anti-leak shields (STUN/WebRTC/3rd-party DoH/IPv6 off), app telemetry auto-exclusion, and smart failover.</string>
+    <string name="wizard_preset_tv_title">📺 Android TV / YouTube 4K</string>
+    <string name="wizard_preset_tv_desc">Everything in Russia Optimal plus gVisor TUN stability, reset connections on TV wake-up (prevents frozen YouTube sockets), and 30-minute background speed + ping checks.</string>
+    <string name="wizard_preset_ai_title">🤖 AI &amp; Strict Web Apps (Gemini, ChatGPT, Claude)</string>
+    <string name="wizard_preset_ai_desc">Keeps RU apps direct, disables FakeDNS to prevent stale browser/app IP caches, enables sniffing, and optionally runs live HTTP checks across your profiles to keep only verified AI-compatible servers.</string>
+    <string name="wizard_preset_vps_title">🔐 Static External IP (Exit VPS)</string>
+    <string name="wizard_preset_vps_desc">Keeps Russia Optimal protection while chaining every tunnel connection through your own personal Exit VPS so external sites always see one fixed IP address even when proxies failover.</string>
+    <string name="wizard_preset_full_title">⚡ Full Tunnel (All Traffic via VPN)</string>
+    <string name="wizard_preset_full_desc">Routes all apps and Russian sites through the VPN tunnel (disables RU Protection, keeps local Wi-Fi/LAN direct, uses encrypted Remote/Direct DNS and FakeDNS).</string>
+
+    <string name="wizard_q1_title">1. Where &amp; how do you use TunXBox?</string>
+    <string name="wizard_q1_ru">In Russia — RU banks, Gosuslugi &amp; .ru direct + anti-leak (Recommended)</string>
+    <string name="wizard_q1_full">Full Tunnel — send absolutely everything through VPN</string>
+    <string name="wizard_q2_title">2. Primary device type?</string>
+    <string name="wizard_q2_tv">Android TV / TV Box (gVisor, wake reset, 30m quality checks)</string>
+    <string name="wizard_q2_phone">Phone / Tablet (60m checks, Wi-Fi ↔ LTE network reset)</string>
+    <string name="wizard_q3_title">3. Share VPN proxy to other devices on Wi-Fi / LAN?</string>
+    <string name="wizard_q3_local">No, only this device (Recommended)</string>
+    <string name="wizard_q3_lan">Yes, open LAN proxy port (for PC, console, or second phone)</string>
+    <string name="wizard_q4_title">4. Auto-failover backup server policy (if profiles exist)?</string>
+    <string name="wizard_q4_best">Enable Smart Failover with Best Fast servers (Recommended)</string>
+    <string name="wizard_q4_all">Enable Failover with All Working servers</string>
+    <string name="wizard_q4_ai">Probe &amp; enable only AI-Verified servers (Gemini/ChatGPT/Claude)</string>
+    <string name="wizard_q4_keep">Keep current failover settings unchanged</string>
+
+    <string name="wizard_summary_ru">• RU Protection &amp; Anti-Leak: %1$s (direct RU IPs/domains + auto-exclude RU apps)</string>
+    <string name="wizard_summary_dns">• DNS: Direct = %1$s | Remote = %2$s | FakeDNS = %3$s</string>
+    <string name="wizard_summary_lan">• LAN: Bypass LAN = %1$s | Share proxy on LAN = %2$s</string>
+    <string name="wizard_summary_stability">• Core: TUN = %1$s | Wake reset = %2$s | Quality check = %3$s</string>
+    <string name="wizard_summary_failover">• Auto-Failover: %1$s</string>
+    <string name="wizard_state_on">ON</string>
+    <string name="wizard_state_off">OFF</string>
+
+    <string name="help_sec_how">How it works</string>
+    <string name="help_sec_why">Why you need it &amp; when to change</string>
+    <string name="help_sec_ru">Recommendation for Russia</string>
+    <string name="help_current_val">Current value: %1$s</string>
+    <string name="help_open_wizard_btn">Open Setup Wizard</string>
+
+    <string name="help_cat_general">General &amp; Core Engine</string>
+    <string name="help_cat_route">Routing &amp; RU Protection</string>
+    <string name="help_cat_dns">DNS &amp; Name Resolution</string>
+    <string name="help_cat_inbound">Local Proxy &amp; LAN</string>
+    <string name="help_cat_reliability">Stability, Security &amp; Diagnostics</string>
+
+    <string name="help_autoconnect_what">Starts the VPN/proxy automatically after Android boots using the last selected profile.</string>
+    <string name="help_autoconnect_why">Useful for Android TV boxes that stay plugged in or always-on devices so YouTube works right after reboot.</string>
+    <string name="help_autoconnect_ru">Optional: turn ON for dedicated TV boxes; usually OFF on phones if you toggle VPN manually.</string>
+
+    <string name="help_servicemode_what">VPN mode creates an Android TUN network interface capturing device traffic. Proxy mode opens only local SOCKS5/HTTP ports without an Android VPN icon.</string>
+    <string name="help_servicemode_why">Switch to Proxy mode only when running another VPN app alongside TunXBox or forwarding selected browsers/LAN clients explicitly.</string>
+    <string name="help_servicemode_ru">Keep VPN mode for almost all phone and TV setups.</string>
+
+    <string name="help_tun_what">Chooses how sing-box handles TCP/UDP packets from TUN: gVisor (userspace stack), System (OS network stack), or Mixed.</string>
+    <string name="help_tun_why">gVisor avoids Android OEM kernel bugs and root issues; System can lower CPU overhead on strong hardware if stable.</string>
+    <string name="help_tun_ru">Use gVisor (default) — highest compatibility on Android TV boxes and phones.</string>
+
+    <string name="help_mtu_what">Maximum Transmission Unit (packet size) for the virtual TUN interface (typically 9000 internally or 1500/1280).</string>
+    <string name="help_mtu_why">9000 improves local TUN throughput by reducing syscall overhead; lowering to 1400–1500 only helps rare broken mobile carriers.</string>
+    <string name="help_mtu_ru">Keep 9000 unless you diagnose fragmentation issues on a specific LTE carrier.</string>
+
+    <string name="help_ru_prot_what">Enables a multi-layer Russia shield: excludes Russian banks/Gosuslugi/marketplaces from Android VPN, routes .ru/.рф/geoip:ru directly, sets Direct DNS to local ISP DNS, disables FakeDNS and IPv6, blocks WebRTC/STUN IP probes, and blocks third-party DoH leaks.</string>
+    <string name="help_ru_prot_why">Without it, Russian banks, marketplace apps, and operator portals detect VPN tunnels, fail anti-fraud, or lose local CDN speed.</string>
+    <string name="help_ru_prot_ru">Strongly recommended ON for everyday life in Russia. Turn OFF only for "Full Tunnel" scenarios.</string>
+
+    <string name="help_exit_vps_what">Appends your personal Exit VPS as the final hop after ANY selected proxy profile (Proxy Chain → Exit VPS). Best server setup on VPS: sing-box or 3x-ui/Xray with Shadowsocks 2022 or VLESS (TCP+UDP); SSH also works (TCP-only).</string>
+    <string name="help_exit_vps_why">When subscriptions rotate nodes or auto-failover switches countries, your external IP stays 100% constant for banks, exchanges, or remote SSH.</string>
+    <string name="help_exit_vps_ru">Keep OFF for max streaming speed; turn ON with your personal VPS when a fixed IP matters (open "VPS Setup Guide" inside the Exit VPS dialog for exact server steps).</string>
+
+    <string name="help_app_monitor_what">Logs network telemetry events from apps (STUN probes, DoH bypass attempts, LAN scans, IP checkers, RU domains) and optionally auto-excludes non-browser RU apps.</string>
+    <string name="help_app_monitor_why">Reveals which installed apps try to detect VPN or fingerprint your real/tunnel IP so they can be isolated automatically.</string>
+    <string name="help_app_monitor_ru">Keep both App Monitor and Auto-exclude ON while RU Protection is active.</string>
+
+    <string name="help_proxy_apps_what">Per-app VPN split tunneling managed by Android VpnService (either Bypass list or Proxy-only Allowlist).</string>
+    <string name="help_proxy_apps_why">Automatically populated by RU Protection in Bypass mode while keeping your manual overrides intact.</string>
+    <string name="help_proxy_apps_ru">Leave managed by RU Protection unless you want strict manual per-app allowlisting.</string>
+
+    <string name="help_bypass_lan_what">Excludes private LAN address ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) at Android VpnService routing level before traffic enters TUN.</string>
+    <string name="help_bypass_lan_why">Ensures router admin pages, NAS, printers, Chromecast/DLNA, and LAN MCP diagnostics (:8766) work directly over local Wi-Fi.</string>
+    <string name="help_bypass_lan_ru">Keep ON everywhere (enabled by default in Russia preset).</string>
+
+    <string name="help_bypass_lan_core_what">Adds an extra ip_is_private → direct rule inside sing-box core in addition to OS-level Bypass LAN.</string>
+    <string name="help_bypass_lan_core_why">Useful only in Proxy-only mode or if Android Bypass LAN is turned off; redundant in normal VPN mode.</string>
+    <string name="help_bypass_lan_core_ru">Keep OFF in VPN mode (already handled cleanly by Bypass LAN and RU Protection).</string>
+
+    <string name="help_sniffing_what">Inspects TLS SNI and HTTP Host headers inside connections so sing-box knows the real domain name even when apps connect by raw IP.</string>
+    <string name="help_sniffing_why">Required for domain routing rules (.ru direct, ad block, GeoSite) and RU telemetry attribution to work accurately.</string>
+    <string name="help_sniffing_ru">Keep ON ("Sniff for routing" = 1). Use "Override" (2) only for special setups.</string>
+
+    <string name="help_resolve_dest_what">Resolves domain targets to IP addresses before passing them to outbounds according to IPv6 mode.</string>
+    <string name="help_resolve_dest_why">Usually breaks remote DNS privacy and conflicts with FakeDNS or proxy-side DNS resolution.</string>
+    <string name="help_resolve_dest_ru">Keep OFF unless a very specific custom config explicitly asks for local pre-resolution.</string>
+
+    <string name="help_ipv6_what">Controls whether IPv6 DNS records and routes are Disabled, Enabled, Preferred, or IPv6-only.</string>
+    <string name="help_ipv6_why">Most VPN servers and Russian mobile/home ISPs have partial or leaky IPv6 stacks that cause stalls or IP leaks.</string>
+    <string name="help_ipv6_ru">Keep Disabled (0) — RU Protection enforces IPv6 Disabled automatically.</string>
+
+    <string name="help_rules_provider_what">Selects the source repository for downloadable GeoIP and GeoSite routing databases.</string>
+    <string name="help_rules_provider_why">Official SagerNet rules match default geosite:ru/geoip:ru; Antizapret/Loyalsoldier provide alternative category sets.</string>
+    <string name="help_rules_provider_ru">Keep Official (default) or L11R/Antizapret if your custom rules depend on Antizapret lists.</string>
+
+    <string name="help_remote_dns_what">Encrypted DoH/UDP resolver used for domains routed through the proxy tunnel.</string>
+    <string name="help_remote_dns_why">Resolves blocked or global domains through the VPN server so your ISP never sees or tampers with DNS answers.</string>
+    <string name="help_remote_dns_ru">Keep https://dns.google/dns-query (or 1.1.1.1 inside tunnel).</string>
+
+    <string name="help_direct_dns_what">DNS resolver used for direct/bypass domains (local sites, .ru domains, and proxy server hostnames).</string>
+    <string name="help_direct_dns_why">A foreign or Chinese DNS (like 223.5.5.5) slows down local Russian CDNs or fails completely. System "local" queries your router/ISP directly.</string>
+    <string name="help_direct_dns_ru">Keep "local" (now default). RU Protection also locks Direct DNS to local automatically.</string>
+
+    <string name="help_dns_strategy_what">IPv4/IPv6 address preference when resolving Remote, Direct, or Proxy Server domains.</string>
+    <string name="help_dns_strategy_why">"auto" adapts to your IPv6 mode cleanly; forcing ipv6_only on IPv4-only Wi-Fi breaks connections.</string>
+    <string name="help_dns_strategy_ru">Keep "auto" for all three strategies.</string>
+
+    <string name="help_dns_routing_what">Splits DNS queries so bypassed domains use Direct DNS while proxied domains use Remote DNS.</string>
+    <string name="help_dns_routing_why">Prevents Russian CDN domains from resolving to distant European IPs while keeping foreign DNS inside the tunnel.</string>
+    <string name="help_dns_routing_ru">Always keep ON.</string>
+
+    <string name="help_fakedns_what">Assigns instant virtual 198.18.0.x IPs in TUN instead of waiting for remote DNS round-trips.</string>
+    <string name="help_fakedns_why">Speeds up proxy connections in Full Tunnel mode, but can confuse local apps if VPN stops abruptly or during some web/AI checks.</string>
+    <string name="help_fakedns_ru">Safe to leave ON in settings (RU Protection disables FakeDNS dynamically while active). Turn OFF manually in AI/strict browser preset.</string>
+
+    <string name="help_mixed_port_what">Local TCP port (default 2080) offering combined SOCKS5 + HTTP proxy when enabled.</string>
+    <string name="help_mixed_port_why">Used by external LAN clients, Android HTTP proxy forwarding, or local tools on the device.</string>
+    <string name="help_mixed_port_ru">Keep 2080 (avoid 45157/45158 or 8766).</string>
+
+    <string name="help_append_http_what">Registers the local Mixed HTTP proxy inside Android VpnService.Builder.setHttpProxy so apps respecting system HTTP proxy connect directly.</string>
+    <string name="help_append_http_why">Rarely needed; exposes local proxy port to apps even when TUN already captures traffic, which can let apps detect a proxy setting.</string>
+    <string name="help_append_http_ru">Keep OFF (improves anti-detection under RU Protection).</string>
+
+    <string name="help_allow_access_what">Binds Mixed Port to 0.0.0.0 instead of 127.0.0.1 so other phones, PCs, or consoles on your Wi-Fi can route via this device.</string>
+    <string name="help_allow_access_why">Great for turning an Android TV box or rooted/unrooted phone into a Wi-Fi VPN gateway without touching system settings on other devices.</string>
+    <string name="help_allow_access_ru">Keep OFF for solo use; turn ON only on trusted home Wi-Fi when sharing proxy on LAN.</string>
+
+    <string name="help_test_url_what">Lightweight HTTP endpoint used by URL Test, Auto-Failover health checks, and background quality ranking.</string>
+    <string name="help_test_url_why">Must be a reliable global 204/tiny-body endpoint outside Russia so the test genuinely verifies tunnel internet exit without leaking VPN IP to RU servers.</string>
+    <string name="help_test_url_ru">Keep http://cp.cloudflare.com/ — never set a .ru URL here!</string>
+
+    <string name="help_clash_api_what">Starts the local Clash REST API and yacd web dashboard on 127.0.0.1:9090.</string>
+    <string name="help_clash_api_why">For power users inspecting live Clash connections/rules via yacd UI; adds background overhead otherwise.</string>
+    <string name="help_clash_api_ru">Keep OFF unless you specifically use yacd (use built-in LAN &amp; MCP Diagnostics on :8766 instead).</string>
+
+    <string name="help_net_reset_what">Closes active outbound sockets immediately when Android switches between Wi-Fi, Ethernet, and mobile LTE/5G.</string>
+    <string name="help_net_reset_why">Prevents "connected but no internet" dead sockets for 30–60s after switching networks.</string>
+    <string name="help_net_reset_ru">Keep ON.</string>
+
+    <string name="help_wake_reset_what">Drops stale outbound sockets when the device screen wakes from deep doze/sleep.</string>
+    <string name="help_wake_reset_why">Very helpful on Android TV boxes where YouTube buffers endlessly after standby, though it briefly resets active transfers on wake.</string>
+    <string name="help_wake_reset_ru">Recommended ON for TV boxes; optional on phones.</string>
+
+    <string name="help_allow_insecure_what">Skips TLS certificate verification globally (or on URL test requests).</string>
+    <string name="help_allow_insecure_why">Breaks MITM protection! Only enable temporarily if you own a self-signed test node and cannot install its cert.</string>
+    <string name="help_allow_insecure_ru">Always keep OFF.</string>
+
+    <string name="help_tls_ver_what">Minimum TLS protocol version (1.0–1.3) used by client-side subscription/update HTTP requests.</string>
+    <string name="help_tls_ver_why">1.2 offers maximum compatibility with subscription panels while remaining secure.</string>
+    <string name="help_tls_ver_ru">Keep 1.2.</string>
+
+    <string name="help_log_level_what">Controls sing-box verbosity (none, warn, info, debug, trace). Long-press the setting in Settings list to adjust log buffer KB.</string>
+    <string name="help_log_level_why">"none" minimizes memory/disk overhead; switch to "warn" or "info" only while troubleshooting a failing node.</string>
+    <string name="help_log_level_ru">Keep "none" normally, or "warn" during diagnostics.</string>
+
+    <string name="help_wakelock_what">Holds a partial CPU wake-lock while VPN is running so Android aggressive battery savers do not freeze the tunnel with screen off.</string>
+    <string name="help_wakelock_why">Fixes disconnects on Xiaomi/Huawei/Samsung with screen locked, at the cost of slightly higher battery drain.</string>
+    <string name="help_wakelock_ru">Turn ON if your phone kills VPN in background; usually unneeded on plugged-in TV boxes.</string>
+
+    <string name="help_metered_what">Marks the Android VPN interface as metered (tells Android &amp; apps to save mobile data over VPN).</string>
+    <string name="help_metered_why">Can prevent heavy background OS updates on cellular tethering, but may block auto-sync on Wi-Fi.</string>
+    <string name="help_metered_ru">Keep OFF unless sharing over capped mobile data.</string>
+
+    <string name="help_speed_stats_what">Controls notification &amp; per-profile speed/traffic polling interval (or disables polling to save battery).</string>
+    <string name="help_speed_stats_why">Needed for real-time speed badges, Auto-Failover throughput protection (not switching mid-stream), and quality ranking.</string>
+    <string name="help_speed_stats_ru">Keep 1000ms and Profile Traffic Statistics ON so Auto-Failover sees real playback throughput.</string>
+</resources>

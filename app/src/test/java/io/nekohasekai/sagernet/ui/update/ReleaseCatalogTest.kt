@@ -28,4 +28,23 @@ class ReleaseCatalogTest {
     @Test fun refusesUnsupportedCpuAndPackage() { assertTrue(runCatching { read(abis=listOf("riscv64")) }.isFailure);assertTrue(runCatching { read(manifest().put("applicationId","moe.nb4a")) }.isFailure) }
     @Test fun missingOrDifferentSignaturesNeverAuthorizeInstall() { assertNotNull(SignatureReport(emptySet(),setOf("a")).failure);assertNotNull(SignatureReport(setOf("a")).failure);assertNotNull(SignatureReport(setOf("a"),setOf("b")).failure);assertNull(SignatureReport(setOf("a"),setOf("a")).failure) }
     @Test fun installerUsesContentReadGrantClipDataWithoutNewTask() { val uri=Uri.parse("content://com.tunxbox.app.update-files/verified-updates/test.apk");for(action in listOf(Intent.ACTION_INSTALL_PACKAGE,Intent.ACTION_VIEW)) { val intent=ApkInstallIntents.create(uri,action);assertEquals(uri,intent.data);assertEquals(uri,intent.clipData!!.getItemAt(0).uri);assertEquals("application/vnd.android.package-archive",intent.type);assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0);assertEquals(0,intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) };assertTrue(runCatching { ApkInstallIntents.create(Uri.parse("file:///tmp/test.apk"),Intent.ACTION_VIEW) }.isFailure) }
+    @Test fun cachedOfferMetadataRoundTripsAndRejectsUntrustedOrDowngrade() {
+        val build = read()
+        val encoded = UpdateOfferCachePolicy.encode(build, 1_700_000_000_000L).toString()
+        assertEquals(build, UpdateOfferCachePolicy.decode(encoded, code))
+        assertNull(UpdateOfferCachePolicy.decode(encoded, code + 1))
+        val badUrl = JSONObject(encoded).put("apkUrl", "https://evil.example/releases/download/v1.6.0-rc/TunXBox-fixture-arm64-v8a.apk").toString()
+        assertNull(UpdateOfferCachePolicy.decode(badUrl, code))
+        val badHash = JSONObject(encoded).put("sha256", "bad").toString()
+        assertNull(UpdateOfferCachePolicy.decode(badHash, code))
+    }
+    @Test fun allowOlderPermitsVerifiedDowngradeWhileKeepingSignerChecks() {
+        val m = manifest()
+        val rel = release(m)
+        assertTrue(runCatching { ReleaseCatalog.readBuild(rel, m, UpdateChannel.TEST, listOf("arm64-v8a"), code + 1, ReleaseCatalog.PIN, allowOlder = false) }.isFailure)
+        val older = ReleaseCatalog.readBuild(rel, m, UpdateChannel.TEST, listOf("arm64-v8a"), code + 1, ReleaseCatalog.PIN, allowOlder = true)
+        assertEquals(code, older.versionCode)
+        assertTrue(runCatching { ReleaseCatalog.readBuild(rel, m, UpdateChannel.TEST, listOf("arm64-v8a"), code + 1, "c".repeat(64), allowOlder = true) }.isFailure)
+        assertEquals(older, UpdateOfferCachePolicy.decode(UpdateOfferCachePolicy.encode(older).toString(), code + 1, minVersionCode = 1L))
+    }
 }

@@ -4,6 +4,7 @@
     <string name="update_channel_stable">Стабильный (по умолчанию)</string>
     <string name="update_channel_test">Тестовый / release candidate</string>
     <string name="update_check_action">Проверить последнюю версию</string>
+    <string name="update_versions_action">Предыдущие версии / откат (даунгрейд)</string>
     <string name="update_download_action">Скачать / продолжить и проверить APK</string>
     <string name="update_pause_action">Приостановить загрузку</string>
     <string name="update_install_action">Установить проверенный APK</string>
@@ -28,6 +29,10 @@
     <string name="update_open_app">Открыть TunXBox</string>
     <string name="update_status_title">Статус и сведения об обновлении</string>
     <string name="update_details_action">Показать сведения целиком</string>
+    <string name="update_cached_ready">Найден уже скачанный и проверенный APK (установка работает без интернета). Нажмите «Установить».\nУстановлена: %1$s\nГотова: %2$s / code %3$d\nAPK: %4$s (%5$d байт)\nФайл: %6$s</string>
+    <string name="update_cached_partial">Найдена ранее начатая загрузка (повторно проверять GitHub не нужно).\nУстановлена: %1$s\nЦель: %2$s / code %3$d\nAPK: %4$s\nСохранено: %5$d / %6$d байт — нажмите «Скачать / продолжить».</string>
+    <string name="update_check_failed_cached_ready">Не удалось проверить GitHub (%1$s), но ранее проверенный APK уже готов к установке офлайн:\n%2$s (code %3$d) — нажмите «Установить».</string>
+    <string name="update_download_failed_resumable">Загрузка прервана: %1$s\nСохранено %2$d / %3$d байт. Нажмите «Скачать / продолжить».</string>
     <string name="tv_update_ready_title">Обновить до %1$s</string>
     <string name="tv_update_ready_subtitle">Скачано (%1$s) · ОК — установить</string>
     <string name="tv_update_downloading_title">Загрузка %1$s</string>
@@ -45,4 +50,20 @@
     <string name="tv_update_check_now">Проверить и скачать</string>
     <string name="tv_update_status_dialog_body">Установлена: %1$s (code %2$d)\nКанал: %3$s\nСостояние: %4$s</string>
     <string name="tv_update_check_started">Запущена фоновая проверка обновления…</string>
+    <string name="update_versions_loading">Загрузка списка версий с GitHub…</string>
+    <string name="update_versions_dialog_title">Выберите версию (%1$s)</string>
+    <string name="update_version_badge_current">установлена</string>
+    <string name="update_version_badge_downgrade">откат</string>
+    <string name="update_version_badge_upgrade">обновление</string>
+    <string name="update_version_badge_cached">в кэше</string>
+    <string name="update_versions_empty">В этом канале не найдено совместимых проверенных сборок.</string>
+    <string name="update_downgrade_notice">Выбрана предыдущая версия (%1$s → %2$s). Android запрещает прямой откат поверх более новой версии: сохраните проверенный APK в Загрузки и удалите текущую сборку перед установкой (или используйте adb install -r -d).</string>
+    <string name="update_downgrade_dialog_title">Откат до %1$s</string>
+    <string name="update_downgrade_dialog_body">Android не разрешает ставить более низкий versionCode (%1$d &lt; %2$d) напрямую поверх установленного приложения.\n\n1. Сохраните проверенный APK в Загрузки, чтобы файл не удалился вместе с приложением (при необходимости заранее сделайте резервную копию профилей).\n2. Удалите текущую версию TunXBox, затем откройте сохранённый APK из «Загрузок» (либо установите через adb install -r -d).</string>
+    <string name="update_downgrade_export_and_uninstall">Сохранить APK и удалить текущую</string>
+    <string name="update_downgrade_export_only">Сохранить APK в Загрузки</string>
+    <string name="update_downgrade_try_install">Попробовать установить напрямую</string>
+    <string name="update_downgrade_copy_adb">Скопировать команду adb -d</string>
+    <string name="update_downgrade_exported">Проверенный APK сохранён: %1$s</string>
+    <string name="update_downgrade_adb_copied">Скопировано: %1$s</string>
 </resources>

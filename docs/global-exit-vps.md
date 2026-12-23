@@ -10,7 +10,7 @@
    └─► Внешний трафик ─► [Активный профиль подписки / Auto-Failover] ─► [Ваш Выходной VPS] ─► Интернет (постоянный IP VPS)
 ```
 
-Реализация цепочки находится в [`ConfigBuilder.kt`](../app/src/main/java/io/nekohasekai/sagernet/fmt/ConfigBuilder.kt), UI-выбор и встроенная справка в приложении поставляются с релизом `v1.7.1-rc+`.
+Реализация цепочки находится в [`ConfigBuilder.kt`](../app/src/main/java/io/nekohasekai/sagernet/fmt/ConfigBuilder.kt), UI-выбор и встроенная справка — в [`RuExitAndMonitorUiHelper.kt`](../app/src/main/java/io/nekohasekai/sagernet/ui/RuExitAndMonitorUiHelper.kt).
 
 ---
 

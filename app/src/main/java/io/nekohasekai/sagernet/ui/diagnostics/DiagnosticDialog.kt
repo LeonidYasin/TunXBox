@@ -19,10 +19,10 @@ import java.net.Inet4Address
 /** Fixed action bar, independently scrollable report, safe-close initial focus. */
 class DiagnosticDialog: DialogFragment() {
     companion object {
-        fun open(manager: FragmentManager,report: String,repeat: Boolean=false,extended: Boolean=false,offlineReport: String?=null) {
+        fun open(manager: FragmentManager,report: String,repeat: Boolean=false,extended: Boolean=false,offlineReport: String?=null,probeTargets: Boolean=false) {
             if(manager.isStateSaved||manager.findFragmentByTag("connection_report")!=null)return
             require(report.toByteArray().size<=32*1024)
-            DiagnosticDialog().apply {arguments=Bundle().apply {putString("report",report);putBoolean("repeat",repeat);putBoolean("extended",extended);putString("offline",offlineReport)}}.show(manager,"connection_report")
+            DiagnosticDialog().apply {arguments=Bundle().apply {putString("report",report);putBoolean("repeat",repeat);putBoolean("extended",extended);putBoolean("probeTargets",probeTargets);putString("offline",offlineReport)}}.show(manager,"connection_report")
         }
     }
     override fun onCreateDialog(savedInstanceState: Bundle?): android.app.Dialog {
@@ -36,6 +36,10 @@ class DiagnosticDialog: DialogFragment() {
             if(arguments?.getBoolean("extended")==true)addView(Button(context).apply {
                 id=R.id.diagnostic_extended_button;setText(R.string.diagnostic_extended)
                 setOnClickListener {parentFragmentManager.setFragmentResult("diagnostic_extended",Bundle());dismiss()}
+            })
+            if(arguments?.getBoolean("probeTargets")==true)addView(Button(context).apply {
+                setText(R.string.diagnostic_probe_targets_btn)
+                setOnClickListener {parentFragmentManager.setFragmentResult("diagnostic_probe_targets",Bundle());dismiss()}
             })
         }
         builder.setTitle(R.string.diagnostic_title).setView(body)
@@ -139,10 +143,13 @@ class DiagnosticShareDialog: DialogFragment() {
         image.post {
             if(!isAdded||!offline||dialog?.isShowing!=true)return@post
             try {
-                val qr=QRCodeWriter().encode(report,BarcodeFormat.QR_CODE,512,512,
-                    mapOf(com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8"))
-                val bitmap=android.graphics.Bitmap.createBitmap(512,512,android.graphics.Bitmap.Config.ARGB_8888).apply {
-                    setPixels(IntArray(512*512){i->if(qr[i%512,i/512])android.graphics.Color.BLACK else android.graphics.Color.WHITE},0,512,0,0,512,512)
+                val qr=QRCodeWriter().encode(report,BarcodeFormat.QR_CODE,640,640,
+                    mapOf(
+                        com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8",
+                        com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M,
+                    ))
+                val bitmap=android.graphics.Bitmap.createBitmap(640,640,android.graphics.Bitmap.Config.ARGB_8888).apply {
+                    setPixels(IntArray(640*640){i->if(qr[i%640,i/640])android.graphics.Color.BLACK else android.graphics.Color.WHITE},0,640,0,0,640,640)
                 }
                 image.setImageBitmap(bitmap);image.contentDescription=getString(R.string.diagnostic_offline_button)
                 status.text=getString(R.string.diagnostic_offline_help)+"\n\n"+report

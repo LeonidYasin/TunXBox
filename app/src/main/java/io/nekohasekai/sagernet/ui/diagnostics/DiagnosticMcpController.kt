@@ -18,6 +18,7 @@ import io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProfileManager
+import io.nekohasekai.sagernet.database.RuleEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.fmt.buildConfig
@@ -52,7 +53,7 @@ import org.json.JSONObject
  */
 object DiagnosticMcpController {
     private val lock = Any()
-    private val probeLock = Any()
+    private val probeLock = DiagnosticSandboxRunner.sharedProbeLock
     private var server: DiagnosticMcpServer? = null
     private var discovery: LanDiscoveryService? = null
     private var connection: SagerConnection? = null
@@ -193,6 +194,11 @@ object DiagnosticMcpController {
                     put("autoFailoverOrder", JSONArray(TvAutoFailoverPreferences.fallbackOrder))
                     put("tvOverlayMode", TvOverlayPreferences.mode.id)
                     put("tvOverlayDurationSeconds", TvOverlayPreferences.durationSeconds)
+                    put("ruProtection", DataStore.ruProtection)
+                    put("globalExitProxyEnabled", DataStore.globalExitProxyEnabled)
+                    put("globalExitProxyId", DataStore.globalExitProxy)
+                    put("appMonitorEnabled", DataStore.appMonitorEnabled)
+                    put("appMonitorAutoExcludeRu", DataStore.appMonitorAutoExcludeRu)
                     put("canRequestPackageInstalls", io.nekohasekai.sagernet.ui.update.GitHubUpdater(SagerNet.application).canInstall())
                     put("mcpPort", currentPort() ?: -1)
                     put("mcpRemoteControl", DiagnosticMcpPreferences.allowRemoteControl)
@@ -227,6 +233,16 @@ object DiagnosticMcpController {
             val out = JSONArray()
             val normalized = source.trim().lowercase()
             val includeAll = normalized.isBlank() || normalized == "all"
+            if (includeAll || normalized == "crash" || normalized == "crashes") {
+                val crashLines = runCatching {
+                    io.nekohasekai.sagernet.utils.CrashHandler.readCrashLines(maxLines)
+                }.getOrDefault(emptyList())
+                crashLines.forEach { line ->
+                    out.put(JSONObject()
+                        .put("source", "crash")
+                        .put("message", DiagnosticLogRedactor.redactLine(line)))
+                }
+            }
             if (includeAll || normalized == "core") {
                 val svc = service()
                 val coreArr = runCatching { svc?.getRecentCoreLogsJson(maxLines)?.let { JSONArray(it) } }.getOrNull()
@@ -751,8 +767,19 @@ object DiagnosticMcpController {
             enabled?.let { TvAutoFailoverPreferences.enabled = it }
             smartRanking?.let { TvAutoFailoverPreferences.smartRankingEnabled = it }
             if (useRecommendedOrder) {
-                val all = SagerDatabase.proxyDao.getAll()
-                val recommended = ProfileQualityStore.sortEntities(all).map { it.id }
+                val eligible = SagerDatabase.proxyDao.getAll().filter {
+                    io.nekohasekai.sagernet.ui.tv.ProfileCatalogPolicy.isEligibleFailoverProfile(
+                        io.nekohasekai.sagernet.ui.tv.FailoverCandidateInfo(
+                            id = it.id,
+                            name = it.displayName().orEmpty(),
+                            serverAddress = runCatching { it.requireBean().serverAddress }.getOrDefault(""),
+                            pingMs = it.ping,
+                            status = it.status,
+                            groupId = it.groupId,
+                        ),
+                    )
+                }
+                val recommended = ProfileQualityStore.sortEntities(eligible).map { it.id }
                 TvAutoFailoverPreferences.fallbackOrder = recommended
             } else if (profileIds != null) {
                 TvAutoFailoverPreferences.fallbackOrder = profileIds
@@ -812,6 +839,26 @@ object DiagnosticMcpController {
             if (settings.has("enable_dns_routing")) {
                 DataStore.enableDnsRouting = settings.getBoolean("enable_dns_routing")
             }
+            if (settings.has("ru_protection")) {
+                val ctx = appContext ?: SagerNet.application
+                io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                    settings.getBoolean("ru_protection"),
+                    ctx,
+                    reloadIfRunning = false,
+                )
+            }
+            if (settings.has("global_exit_proxy_id")) {
+                DataStore.globalExitProxy = settings.getLong("global_exit_proxy_id")
+            }
+            if (settings.has("global_exit_proxy_enabled")) {
+                DataStore.globalExitProxyEnabled = settings.getBoolean("global_exit_proxy_enabled")
+            }
+            if (settings.has("app_monitor_enabled")) {
+                DataStore.appMonitorEnabled = settings.getBoolean("app_monitor_enabled")
+            }
+            if (settings.has("app_monitor_auto_exclude_ru")) {
+                DataStore.appMonitorAutoExcludeRu = settings.getBoolean("app_monitor_auto_exclude_ru")
+            }
             val reload = settings.optBoolean("reload", false) && DataStore.serviceState.started
             if (reload) {
                 SagerNet.reloadService()
@@ -825,6 +872,11 @@ object DiagnosticMcpController {
                 .put("mtu", DataStore.mtu)
                 .put("ipv6Mode", DataStore.ipv6Mode)
                 .put("enableDnsRouting", DataStore.enableDnsRouting)
+                .put("ruProtection", DataStore.ruProtection)
+                .put("globalExitProxyEnabled", DataStore.globalExitProxyEnabled)
+                .put("globalExitProxyId", DataStore.globalExitProxy)
+                .put("appMonitorEnabled", DataStore.appMonitorEnabled)
+                .put("appMonitorAutoExcludeRu", DataStore.appMonitorAutoExcludeRu)
                 .put("reloaded", reload)
         }
 
@@ -939,6 +991,308 @@ object DiagnosticMcpController {
 
         override fun runCli(args: JSONObject): JSONObject {
             return DiagnosticCliEngine.execute(this, args)
+        }
+
+        override fun appTelemetry(action: String, args: JSONObject): JSONObject {
+            val ctx = appContext ?: SagerNet.application
+            return when (action.lowercase()) {
+                "clear" -> {
+                    io.nekohasekai.sagernet.bg.AppTelemetryJournal.clear(ctx)
+                    JSONObject().put("cleared", true)
+                }
+                "exclude" -> {
+                    val pkg = args.optString("package", "").trim()
+                    require(pkg.isNotEmpty()) { "package is required" }
+                    io.nekohasekai.sagernet.bg.RuProtectionManager.setAppExcludedManually(pkg, true, ctx, reloadIfRunning = true)
+                    JSONObject().put("package", pkg).put("excluded", true)
+                }
+                "include" -> {
+                    val pkg = args.optString("package", "").trim()
+                    require(pkg.isNotEmpty()) { "package is required" }
+                    io.nekohasekai.sagernet.bg.RuProtectionManager.setAppExcludedManually(pkg, false, ctx, reloadIfRunning = true)
+                    JSONObject().put("package", pkg).put("excluded", false)
+                }
+                else -> io.nekohasekai.sagernet.bg.AppTelemetryJournal.toJson(
+                    io.nekohasekai.sagernet.bg.AppTelemetryJournal.readSnapshot(ctx)
+                )
+            }
+        }
+
+        override fun configureRuProtection(args: JSONObject): JSONObject {
+            val ctx = appContext ?: SagerNet.application
+            if (args.has("enabled")) {
+                io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                    args.getBoolean("enabled"),
+                    ctx,
+                    reloadIfRunning = false,
+                )
+            }
+            if (args.has("monitor_enabled")) {
+                DataStore.appMonitorEnabled = args.getBoolean("monitor_enabled")
+            }
+            if (args.has("auto_exclude_ru")) {
+                DataStore.appMonitorAutoExcludeRu = args.getBoolean("auto_exclude_ru")
+            }
+            if (args.has("global_exit_proxy_id")) {
+                DataStore.globalExitProxy = args.getLong("global_exit_proxy_id")
+            }
+            if (args.has("global_exit_proxy_enabled")) {
+                DataStore.globalExitProxyEnabled = args.getBoolean("global_exit_proxy_enabled")
+            }
+            args.optJSONArray("exclude_packages")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val pkg = arr.optString(i, "").trim()
+                    if (pkg.isNotEmpty()) {
+                        io.nekohasekai.sagernet.bg.RuProtectionManager.setAppExcludedManually(
+                            pkg,
+                            excluded = true,
+                            context = ctx,
+                            reloadIfRunning = false,
+                        )
+                    }
+                }
+            }
+            args.optJSONArray("include_packages")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val pkg = arr.optString(i, "").trim()
+                    if (pkg.isNotEmpty()) {
+                        io.nekohasekai.sagernet.bg.RuProtectionManager.setAppExcludedManually(
+                            pkg,
+                            excluded = false,
+                            context = ctx,
+                            reloadIfRunning = false,
+                        )
+                    }
+                }
+            }
+            if (args.optBoolean("rescan_catalog", false)) {
+                io.nekohasekai.sagernet.utils.PackageCache.awaitLoadSync()
+                io.nekohasekai.sagernet.bg.RuProtectionManager.syncFromPackageCache(
+                    io.nekohasekai.sagernet.utils.PackageCache.safeInstalledPackageKeys(),
+                    notifyReload = false,
+                    context = ctx,
+                )
+            }
+            if (args.optBoolean("clear_telemetry", false)) {
+                io.nekohasekai.sagernet.bg.AppTelemetryJournal.clear(ctx)
+            }
+            val shouldReload = args.optBoolean("reload", true) && DataStore.serviceState.started
+            if (shouldReload) {
+                SagerNet.reloadService()
+            }
+            io.nekohasekai.sagernet.utils.PackageCache.awaitLoadSync()
+            val installedKeys = io.nekohasekai.sagernet.utils.PackageCache.safeInstalledPackageKeys()
+            val individualSet = io.nekohasekai.sagernet.bg.RuProtectionPolicy.parsePackageList(DataStore.individual)
+            val activeRu = if (DataStore.ruProtection) {
+                io.nekohasekai.sagernet.bg.RuProtectionManager.activeExclusions(installedKeys, ctx)
+            } else {
+                emptySet()
+            }
+            val proxyAppsMode = when {
+                !DataStore.proxyApps -> "all"
+                DataStore.bypass -> "bypass"
+                else -> "allowlist"
+            }
+            val excludedApps = installedKeys
+                .asSequence()
+                .filter { pkg ->
+                    pkg != io.nekohasekai.sagernet.BuildConfig.APPLICATION_ID &&
+                        io.nekohasekai.sagernet.bg.RuProtectionPolicy.isAppExcludedFromVpn(
+                            packageName = pkg,
+                            proxyApps = DataStore.proxyApps,
+                            bypassMode = DataStore.bypass,
+                            individual = individualSet,
+                            ruProtectionEnabled = DataStore.ruProtection,
+                            activeRuExclusions = activeRu,
+                        )
+                }
+                .sorted()
+                .toList()
+            val promotedApps = io.nekohasekai.sagernet.bg.RuProtectionManager.telemetryPromotedPackages().sorted()
+            return JSONObject()
+                .put("ruProtection", DataStore.ruProtection)
+                .put("monitorEnabled", DataStore.appMonitorEnabled)
+                .put("autoExcludeRu", DataStore.appMonitorAutoExcludeRu)
+                .put("proxyAppsMode", proxyAppsMode)
+                .put("globalExitProxyEnabled", DataStore.globalExitProxyEnabled)
+                .put("globalExitProxyId", DataStore.globalExitProxy)
+                .put("excludedCount", excludedApps.size)
+                .put("excludedApps", JSONArray(excludedApps))
+                .apply {
+                    if (proxyAppsMode == "allowlist") {
+                        put("allowlistedCount", individualSet.size)
+                        put("allowlistedApps", JSONArray(individualSet.sorted()))
+                    }
+                }
+                .put("telemetryPromotedApps", JSONArray(promotedApps))
+                .put("reloaded", shouldReload)
+        }
+
+        override fun configureDirectDomains(args: JSONObject): JSONObject {
+            val ctx = appContext ?: SagerNet.application
+            val action = args.optString("action", "list").trim().lowercase().ifBlank { "list" }
+            require(action in setOf("list", "add", "remove", "set", "clear")) { "Unsupported action: $action" }
+
+            fun normalizeDomain(raw: String): String? {
+                var s = raw.trim().lowercase()
+                if (s.isEmpty()) return null
+                for (prefix in listOf("geosite:", "full:", "domain:", "regexp:", "keyword:")) {
+                    if (s.startsWith(prefix)) return s
+                }
+                if (s.contains("://")) {
+                    s = runCatching { java.net.URI(s).host }.getOrNull().orEmpty()
+                } else {
+                    s = s.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
+                }
+                s = s.trim('.').removePrefix("www.")
+                if (s.isEmpty() || s == "localhost" || !s.contains('.')) return null
+                if (!s.matches(Regex("[a-z0-9.-]{3,253}"))) return null
+                return s
+            }
+
+            val incoming = mutableListOf<String>()
+            args.optJSONArray("domains")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    normalizeDomain(arr.optString(i, ""))?.let { if (it !in incoming) incoming += it }
+                }
+            }
+            val singleDomain = args.optString("domain", "")
+            if (singleDomain.isNotBlank()) {
+                normalizeDomain(singleDomain)?.let { if (it !in incoming) incoming += it }
+            }
+
+            val rawRuleName = args.optString("rule_name", "").trim()
+            val ruleName = if (rawRuleName.isNotEmpty() && rawRuleName.length <= 64 &&
+                rawRuleName.matches(Regex("[A-Za-z0-9 ._\\-()]+"))
+            ) {
+                rawRuleName
+            } else {
+                "TubePilot Direct Bypass"
+            }
+            val hasPackagesArg = args.has("packages")
+            val incomingPackages = mutableListOf<String>()
+            args.optJSONArray("packages")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val pkg = arr.optString(i, "").trim()
+                    if (pkg.matches(Regex("[A-Za-z0-9._]{3,128}")) && pkg !in incomingPackages) {
+                        incomingPackages += pkg
+                    }
+                }
+            }
+            var changed = false
+            var ruleId = -1L
+            var resultPackages = emptyList<String>()
+            val resultDomains = runBlocking(Dispatchers.IO) {
+                val existing = SagerDatabase.rulesDao.allRules().firstOrNull { it.name == ruleName }
+                val currentList = existing?.domains.orEmpty()
+                    .lineSequence()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toMutableList()
+                val currentPackages = existing?.packages.orEmpty()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+                val nextPackages = if (hasPackagesArg) incomingPackages.toSet() else currentPackages
+
+                val updated = when (action) {
+                    "list" -> currentList
+                    "clear" -> {
+                        if (existing != null) {
+                            ProfileManager.deleteRule(existing.id)
+                            changed = true
+                        }
+                        mutableListOf()
+                    }
+                    "set" -> {
+                        val next = incoming.toMutableList()
+                        if (next != currentList || nextPackages != currentPackages || existing == null || !existing.enabled || existing.outbound != -1L) {
+                            changed = true
+                        }
+                        next
+                    }
+                    "add" -> {
+                        val next = currentList.toMutableList()
+                        incoming.forEach { d ->
+                            if (d !in next) {
+                                next += d
+                                changed = true
+                            }
+                        }
+                        if (existing == null && next.isNotEmpty()) changed = true
+                        if (existing != null && (!existing.enabled || existing.outbound != -1L || nextPackages != currentPackages)) {
+                            changed = true
+                        }
+                        next
+                    }
+                    "remove" -> {
+                        val removeSet = incoming.toSet()
+                        val next = currentList.filterNot { it in removeSet }.toMutableList()
+                        if (next.size != currentList.size) changed = true
+                        next
+                    }
+                    else -> currentList
+                }
+
+                if (action != "list" && action != "clear") {
+                    if (updated.isEmpty()) {
+                        if (existing != null) {
+                            ProfileManager.deleteRule(existing.id)
+                            changed = true
+                        }
+                        resultPackages = emptyList()
+                    } else if (existing == null) {
+                        val created = ProfileManager.createRule(
+                            RuleEntity(
+                                name = ruleName,
+                                enabled = true,
+                                domains = updated.joinToString("\n"),
+                                packages = nextPackages,
+                                outbound = -1L,
+                            )
+                        )
+                        ruleId = created.id
+                        resultPackages = nextPackages.sorted()
+                    } else {
+                        existing.enabled = true
+                        existing.outbound = -1L
+                        existing.domains = updated.joinToString("\n")
+                        existing.packages = nextPackages
+                        ProfileManager.updateRule(existing)
+                        ruleId = existing.id
+                        resultPackages = nextPackages.sorted()
+                    }
+                } else {
+                    ruleId = existing?.id ?: -1L
+                    resultPackages = if (action == "clear") emptyList() else currentPackages.sorted()
+                }
+                updated
+            }
+
+            if (args.has("enable_ru_protection") && args.getBoolean("enable_ru_protection") && !DataStore.ruProtection) {
+                io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                    true,
+                    ctx,
+                    reloadIfRunning = false,
+                )
+                changed = true
+            }
+
+            val shouldReload = changed && args.optBoolean("reload", true) && DataStore.serviceState.started
+            if (shouldReload) {
+                SagerNet.reloadService()
+            }
+
+            return JSONObject()
+                .put("ok", true)
+                .put("action", action)
+                .put("ruleName", ruleName)
+                .put("domains", JSONArray(resultDomains))
+                .put("packages", JSONArray(resultPackages))
+                .put("count", resultDomains.size)
+                .put("ruProtection", DataStore.ruProtection)
+                .put("reloaded", shouldReload)
+                .put("ruleId", ruleId)
         }
 
         private fun sanitizedProfile(entity: io.nekohasekai.sagernet.database.ProxyEntity): JSONObject {

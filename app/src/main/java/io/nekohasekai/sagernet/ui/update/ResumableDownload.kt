@@ -19,8 +19,8 @@ data class DownloadProgress(val bytes: Long, val total: Long, val bytesPerSecond
 
 class ResumableDownload(
     private val open: (String, Long) -> HttpURLConnection,
-    private val maxAttempts: Int = 5,
-    private val backoffMs: Long = 2000,
+    private val maxAttempts: Int = 10,
+    private val backoffMs: Long = 1500,
 ) {
     companion object {
         private val locks = ConcurrentHashMap<String, Mutex>()
@@ -29,7 +29,7 @@ class ResumableDownload(
     suspend fun download(url: String, size: Long, sha256: String, partial: File,
                          progress: (DownloadProgress) -> Unit): File {
         require(size in 1..MAX_BYTES && Regex("[0-9a-f]{64}").matches(sha256))
-        require(maxAttempts in 1..10)
+        require(maxAttempts in 1..12)
         val lock = locks.getOrPut(partial.canonicalPath) { Mutex() }
         return lock.withLock {
             check(partial.parentFile!!.mkdirs() || partial.parentFile!!.isDirectory)
@@ -99,7 +99,7 @@ class ResumableDownload(
                     currentCoroutineContext().ensureActive()
                     if (attempt >= maxAttempts) throw IOException("Download paused after $maxAttempts attempts. Saved ${partial.length()} / $size bytes; press Resume download. ${failure.javaClass.simpleName}", failure)
                     progress(DownloadProgress(partial.length(), size, attempt = attempt, status = "Connection interrupted; automatic retry",phase=DownloadPhase.RETRYING))
-                    delay((backoffMs * (1L shl (attempt - 1))).coerceAtMost(30_000))
+                    delay((backoffMs * (1L shl (attempt - 1).coerceAtMost(4))).coerceAtMost(15_000))
                 }
             }
             progress(DownloadProgress(size, size, attempt = attempt.coerceAtLeast(1), status = "Verifying complete APK",phase=DownloadPhase.VERIFYING))

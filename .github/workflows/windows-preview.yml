@@ -1,0 +1,149 @@
+name: Windows Desktop Preview Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: 'Optional rolling pre-release tag to attach TunXBox-1.7.1-windows-x64-portable.zip (e.g. v1.7.1-rc)'
+        required: false
+        default: ''
+  push:
+    paths:
+      - 'desktop/**'
+      - 'libcore/**'
+      - 'settings.gradle.kts'
+      - '.github/workflows/windows-preview.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'libcore/**'
+      - 'settings.gradle.kts'
+      - '.github/workflows/windows-preview.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-scaffold:
+    runs-on: windows-latest
+    steps:
+      - name: Disable Windows CRLF conversion before checkout
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - name: Checkout TunXBox
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.8'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare pinned sing-box and libneko with TunXBox patches
+        shell: bash
+        run: |
+          bash buildScript/lib/core/init.sh
+          python3 buildScript/lib/core/apply_reality_hybrid.py ../sing-box
+          python3 buildScript/lib/core/apply_xhttp_transport.py ../sing-box
+          python3 buildScript/lib/core/apply_socks_domain_resolver.py ../sing-box
+
+      - name: Run libcore tests and build tunxbox-core.exe
+        working-directory: libcore
+        shell: bash
+        run: |
+          go test ./...
+          go build -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api' -o ../desktop/build/tunxbox-core.exe ./cmd/tunxbox-core
+
+      - name: Fetch and build pinned ciadpi.exe (ByeDPI)
+        shell: bash
+        run: |
+          SRC_DIR=$(python3 buildScript/sources/fetch.py component byedpi)
+          gcc -std=c99 -O2 -I"$SRC_DIR" "$SRC_DIR"/*.c \
+            -lws2_32 -lmswsock -o desktop/build/ciadpi.exe
+          ./desktop/build/ciadpi.exe --help | head -n 5
+
+      - name: Fetch and verify official Wintun 0.14.1 driver DLL
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/build/wintun | Out-Null
+          Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile desktop/build/wintun-0.14.1.zip
+          Expand-Archive -Path desktop/build/wintun-0.14.1.zip -DestinationPath desktop/build/wintun -Force
+          $dll = "desktop/build/wintun/wintun/bin/amd64/wintun.dll"
+          $sig = Get-AuthenticodeSignature $dll
+          if ($sig.Status -ne 'Valid') { throw "Invalid wintun.dll Authenticode signature: $($sig.Status)" }
+          Copy-Item $dll desktop/build/wintun.dll -Force
+
+      - name: Run Desktop JVM tests and build distribution
+        run: .\gradlew.bat :desktop:test :desktop:installDist --console=plain
+
+      - name: Bundle Windows executables and Wintun into distribution bin
+        shell: bash
+        run: |
+          cp desktop/build/tunxbox-core.exe desktop/build/install/desktop/bin/tunxbox-core.exe
+          cp desktop/build/ciadpi.exe desktop/build/install/desktop/bin/ciadpi.exe
+          cp desktop/build/wintun.dll desktop/build/install/desktop/bin/wintun.dll
+
+      - name: Package self-contained TunXBox.exe app-image (jpackage)
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/build/jpackage-out | Out-Null
+          jpackage `
+            --type app-image `
+            --name TunXBox `
+            --app-version 1.7.1 `
+            --vendor "TunXBox" `
+            --input desktop/build/install/desktop/lib `
+            --main-jar desktop.jar `
+            --main-class io.nekohasekai.sagernet.desktop.TunXBoxDesktopMainKt `
+            --arguments "--ui" `
+            --dest desktop/build/jpackage-out
+          $appRoot = "desktop/build/jpackage-out/TunXBox"
+          Copy-Item desktop/build/tunxbox-core.exe "$appRoot/tunxbox-core.exe" -Force
+          Copy-Item desktop/build/ciadpi.exe "$appRoot/ciadpi.exe" -Force
+          Copy-Item desktop/build/wintun.dll "$appRoot/wintun.dll" -Force
+          @"
+          @echo off
+          "%~dp0tunxbox-core.exe" service install
+          pause
+          "@ | Set-Content -Encoding ASCII "$appRoot/TunXBox-Install-Wintun-Service.bat"
+          Compress-Archive -Path "$appRoot/*" -DestinationPath desktop/build/TunXBox-1.7.1-windows-x64-portable.zip -Force
+
+      - name: Smoke-test generated sing-box config with tunxbox-core.exe
+        shell: bash
+        run: |
+          ./desktop/build/install/desktop/bin/tunxbox-core.exe version
+          ./desktop/build/install/desktop/bin/desktop.bat --print-sample-config > sample-windows.json
+          ./desktop/build/install/desktop/bin/tunxbox-core.exe check -c sample-windows.json
+
+      - name: Upload Windows portable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tunxbox-windows-x64-portable
+          path: |
+            desktop/build/TunXBox-1.7.1-windows-x64-portable.zip
+            desktop/build/tunxbox-core.exe
+            desktop/build/ciadpi.exe
+            desktop/build/wintun.dll
+
+      - name: Attach Windows portable bundle to rolling pre-release
+        if: (github.event_name == 'workflow_dispatch' && github.event.inputs.publish_tag != '') || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'publish-rc'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_TAG: ${{ github.event.inputs.publish_tag != '' && github.event.inputs.publish_tag || 'v1.7.1-rc' }}
+        shell: bash
+        run: |
+          ZIP="desktop/build/TunXBox-1.7.1-windows-x64-portable.zip"
+          SHA=$(sha256sum "$ZIP" | awk '{print $1}')
+          SIZE=$(wc -c < "$ZIP")
+          if gh release view "$PUBLISH_TAG" >/dev/null 2>&1; then
+            gh release upload "$PUBLISH_TAG" "$ZIP" --clobber
+            echo "Uploaded $ZIP ($SIZE bytes, sha256=$SHA) to $PUBLISH_TAG"
+          else
+            echo "Release $PUBLISH_TAG does not exist yet; skipping attach."
+          fi

@@ -295,4 +295,47 @@ class TvAutoFailoverPolicyTest {
         }
         assertTrue(rejectedPublicHttp)
     }
+
+    @Test fun failoverReloadTriggersWhenSameRunningProxySwitchedToDifferentTarget() {
+        assertTrue(
+            TvAutoFailoverPolicy.shouldReloadAfterSwitch(
+                isConnected = true,
+                sameRunningProxy = true,
+                chosenId = 128L,
+                currentRunningId = 215L,
+            )
+        )
+        assertFalse(
+            TvAutoFailoverPolicy.shouldReloadAfterSwitch(
+                isConnected = true,
+                sameRunningProxy = false,
+                chosenId = 128L,
+                currentRunningId = 215L,
+            )
+        )
+        assertFalse(
+            TvAutoFailoverPolicy.shouldReloadAfterSwitch(
+                isConnected = false,
+                sameRunningProxy = true,
+                chosenId = 128L,
+                currentRunningId = 215L,
+            )
+        )
+        assertFalse(
+            TvAutoFailoverPolicy.shouldReloadAfterSwitch(
+                isConnected = true,
+                sameRunningProxy = true,
+                chosenId = 215L,
+                currentRunningId = 215L,
+            )
+        )
+        assertFalse(
+            TvAutoFailoverPolicy.shouldReloadAfterSwitch(
+                isConnected = true,
+                sameRunningProxy = true,
+                chosenId = null,
+                currentRunningId = 215L,
+            )
+        )
+    }
 }

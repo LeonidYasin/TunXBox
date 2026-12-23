@@ -138,6 +138,18 @@ object TvAutoFailoverPolicy {
             switchesThisSession = state.switchesThisSession + 1,
             triedIds = (state.triedIds + candidateId).distinct(),
         )
+
+    /**
+     * Auto-failover must still reload `:bg` after [DataStore.selectedProxy] and UI selector
+     * callbacks have been notified of [chosenId]; only skip reload if VPN disconnected or a newer
+     * manual/service reload has already replaced the captured proxy instance.
+     */
+    fun shouldReloadAfterSwitch(
+        isConnected: Boolean,
+        sameRunningProxy: Boolean,
+        chosenId: Long?,
+        currentRunningId: Long,
+    ): Boolean = isConnected && sameRunningProxy && chosenId != null && chosenId > 0L && chosenId != currentRunningId
 }
 
 data class TvFailoverHealthEvaluation(

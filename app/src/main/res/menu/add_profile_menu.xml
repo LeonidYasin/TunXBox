@@ -116,6 +116,16 @@
                 android:id="@+id/action_tv_overlay"
                 android:title="@string/tv_overlay_tile_title" />
             <item
+                android:id="@+id/action_ru_protection"
+                android:checkable="true"
+                android:title="@string/ru_protection_menu_item" />
+            <item
+                android:id="@+id/action_exit_vps"
+                android:title="@string/global_exit_vps_title" />
+            <item
+                android:id="@+id/action_app_monitor"
+                android:title="@string/app_monitor_title" />
+            <item
                 android:id="@+id/action_connection_tcp_ping"
                 android:title="@string/connection_test_tcp_ping" />
             <item

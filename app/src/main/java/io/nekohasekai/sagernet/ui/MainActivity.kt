@@ -49,6 +49,7 @@ import io.nekohasekai.sagernet.fmt.PluginEntry
 import io.nekohasekai.sagernet.group.GroupInterfaceAdapter
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.alert
+import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.ktx.isPlay
 import io.nekohasekai.sagernet.ktx.isPreview
 import io.nekohasekai.sagernet.ktx.launchCustomTab
@@ -229,7 +230,10 @@ class MainActivity : ThemedActivity(),
         val url = uri.getQueryParameter("url")
         if (!url.isNullOrBlank()) {
             group = ProxyGroup(type = GroupType.SUBSCRIPTION)
-            val subscription = SubscriptionBean()
+            val subscription = SubscriptionBean().applyDefaultValues().apply {
+                autoUpdate = true
+                autoUpdateDelay = 720
+            }
             group.subscription = subscription
 
             // cleartext format
@@ -434,6 +438,7 @@ class MainActivity : ThemedActivity(),
             R.id.nav_group -> displayFragment(GroupFragment())
             R.id.nav_route -> displayFragment(RouteFragment())
             R.id.nav_settings -> displayFragment(SettingsFragment())
+            R.id.nav_setup_wizard -> displayFragment(SetupWizardFragment())
             R.id.nav_traffic -> displayFragment(WebviewFragment())
             R.id.nav_lan_discovery -> {
                 val quick = intent.getBooleanExtra("gateway_quick", false)
@@ -533,7 +538,6 @@ class MainActivity : ThemedActivity(),
     override fun cbSelectorUpdate(id: Long) {
         val old = DataStore.selectedProxy
         DataStore.selectedProxy = id
-        DataStore.currentProfile = id
         runOnDefaultDispatcher {
             ProfileManager.postUpdate(old, true)
             ProfileManager.postUpdate(id, true)

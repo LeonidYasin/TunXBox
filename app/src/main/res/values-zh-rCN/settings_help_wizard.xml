@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_setup_wizard">配置向导</string>
+    <string name="setup_wizard_category_title">快速配置向导与详尽帮助</string>
+    <string name="setup_wizard_pref_title">配置向导（预设方案）</string>
+    <string name="setup_wizard_pref_summary">数秒内为俄罗斯直连、Android TV、AI 服务（Gemini/ChatGPT）、固定出口 VPS 或全局隧道套用最佳配置</string>
+    <string name="settings_help_catalog_title">全部设置详尽说明 [?]</string>
+    <string name="settings_help_catalog_summary">点击查看每个复杂开关的原理、作用与推荐值。提示：长按下方任意设置即可查看说明卡片</string>
+    <string name="settings_help_toolbar_btn">帮助 [?]</string>
+    <string name="settings_help_longpress_hint">长按任意设置项（或在电视遥控器上长按 OK）即可查看该设置的详细说明</string>
+    <string name="help_tab_settings_ref">设置说明 [?]</string>
+
+    <string name="bypass_lan_summary">在系统层面直连局域网网段（192.168.x.x、路由器、NAS、DLNA、局域网 MCP :8766），不进入隧道</string>
+    <string name="bypass_lan_in_core_summary">在 sing-box 内核层额外添加私有网段直连规则（在 Android 绕过局域网或 RU 保护开启时通常无需开启）</string>
+    <string name="app_monitor_auto_promote_summary">当非浏览器应用频繁发起 RU 遥测、STUN 探测或访问 RU 域名时，在 RU 模式下自动排除出 VPN</string>
+    <string name="global_allow_insecure_summary">全局允许跳过 TLS 证书校验（会降低安全性，除非调试否则请关闭）</string>
+
+    <string name="wizard_subtitle">一键选择推荐配置方案，或回答 4 个简单问题生成最适合当前设备的参数。</string>
+    <string name="wizard_section_presets">一键常用配置预设</string>
+    <string name="wizard_section_guided">分步向导（4 个问题）</string>
+    <string name="wizard_start_guided_btn">回答 4 个问题（定制配置）</string>
+    <string name="wizard_apply_btn">应用配置</string>
+    <string name="wizard_applied_toast">已应用配置：%1$s</string>
+    <string name="wizard_applied_with_ai_toast">配置已应用；正在对节点执行真实 AI 支持探测…</string>
+    <string name="wizard_exit_vps_prompt_title">选择出口 VPS 节点</string>
+    <string name="wizard_exit_vps_prompt_none">尚未选择出口 VPS。请先添加您的个人 VPS 节点，然后在“设置 → 出口 VPS”中选择。</string>
+    <string name="wizard_preview_title">即将应用：%1$s</string>
+
+    <string name="wizard_preset_ru_optimal_title">🇷🇺 俄罗斯 — 最佳默认方案</string>
+    <string name="wizard_preset_ru_optimal_desc">适合俄罗斯手机与电视的均衡方案：RU 银行与 .ru 域名直连、本地 Direct DNS（替代 223.5.5.5）、绕过局域网、防泄漏保护（拦截 STUN/WebRTC/第三方 DoH、关闭 IPv6）、自动排除 RU 应用与智能故障切换。</string>
+    <string name="wizard_preset_tv_title">📺 Android TV / YouTube 4K</string>
+    <string name="wizard_preset_tv_desc">包含俄罗斯最佳方案全部功能，外加稳定的 gVisor TUN、设备唤醒重置连接（解决电视休眠后 YouTube 卡加载）以及每 30 分钟一次的后台速度与延迟检测。</string>
+    <string name="wizard_preset_ai_title">🤖 AI 与严格 Web 服务（Gemini、ChatGPT、Claude）</string>
+    <string name="wizard_preset_ai_desc">保留 RU 应用直连，关闭 FakeDNS 以防浏览器/AI 缓存错误 IP，保留域名嗅探，并可选立即用真实请求检测并筛选可用 AI 节点。</string>
+    <string name="wizard_preset_vps_title">🔐 固定出口 IP（经由个人 VPS）</string>
+    <string name="wizard_preset_vps_desc">在俄罗斯最佳方案基础上，将任意代理链的最终出口固定到您的个人 VPS，即使节点切换，外部看到的出口 IP 始终一致。</string>
+    <string name="wizard_preset_full_title">⚡ 全局隧道（全部流量走 VPN）</string>
+    <string name="wizard_preset_full_desc">关闭 RU 保护，将所有应用与网站（含 RU 资源）均通过 VPN 转发；仍保留局域网直连，并使用加密 Remote/FakeDNS。</string>
+
+    <string name="wizard_q1_title">1. 您当前的使用地区与分流方式？</string>
+    <string name="wizard_q1_ru">在俄罗斯 — RU 银行与 .ru 直连 + 防泄漏护盾（推荐）</string>
+    <string name="wizard_q1_full">全局隧道 — 所有流量全部经过 VPN</string>
+    <string name="wizard_q2_title">2. 主要使用设备类型？</string>
+    <string name="wizard_q2_tv">Android TV / 电视盒子（gVisor、唤醒重置连接、30 分钟测速）</string>
+    <string name="wizard_q2_phone">手机 / 平板（60 分钟检测、Wi-Fi ↔ 移动网络切换自动重置）</string>
+    <string name="wizard_q3_title">3. 是否向同一 Wi-Fi / 局域网下的其他设备共享代理？</string>
+    <string name="wizard_q3_local">否，仅本机使用（推荐）</string>
+    <string name="wizard_q3_lan">是，开放局域网代理端口（供电脑、主机或另一部手机使用）</string>
+    <string name="wizard_q4_title">4. 自动故障切换策略（若已有节点）？</string>
+    <string name="wizard_q4_best">开启智能故障切换并仅选最快可用节点（推荐）</string>
+    <string name="wizard_q4_all">开启并包含当前分组全部可用节点</string>
+    <string name="wizard_q4_ai">实测并仅启用支持 Gemini/ChatGPT/Claude 的 AI 节点</string>
+    <string name="wizard_q4_keep">保持当前故障切换设置不变</string>
+
+    <string name="wizard_summary_ru">• RU 保护与防泄漏：%1$s（RU IP/域名直连 + 自动排除 RU 应用）</string>
+    <string name="wizard_summary_dns">• DNS：直连 = %1$s | 远程 = %2$s | FakeDNS = %3$s</string>
+    <string name="wizard_summary_lan">• 局域网：绕过局域网 = %1$s | 共享局域网代理 = %2$s</string>
+    <string name="wizard_summary_stability">• 内核：TUN = %1$s | 唤醒重置 = %2$s | 质量检测 = %3$s</string>
+    <string name="wizard_summary_failover">• 自动切换：%1$s</string>
+    <string name="wizard_state_on">开启</string>
+    <string name="wizard_state_off">关闭</string>
+
+    <string name="help_sec_how">工作原理</string>
+    <string name="help_sec_why">作用与调整时机</string>
+    <string name="help_sec_ru">俄罗斯场景建议</string>
+    <string name="help_current_val">当前值：%1$s</string>
+    <string name="help_open_wizard_btn">打开配置向导</string>
+
+    <string name="help_cat_general">常规与核心引擎</string>
+    <string name="help_cat_route">路由与 RU 防泄漏</string>
+    <string name="help_cat_dns">DNS 与域名解析</string>
+    <string name="help_cat_inbound">本地代理与局域网</string>
+    <string name="help_cat_reliability">稳定性、安全与诊断</string>
+
+    <string name="help_autoconnect_what">Android 开机后自动连接上一次选定的 VPN 配置。</string>
+    <string name="help_autoconnect_why">适合常驻开机的电视盒子，断电重启后无需遥控器即可直接看视频。</string>
+    <string name="help_autoconnect_ru">电视盒子建议开启；手机通常按需关闭。</string>
+
+    <string name="help_servicemode_what">VPN 模式建立系统 TUN 虚拟网卡接管全机流量；仅代理模式只启动本地 SOCKS5/HTTP 端口。</string>
+    <string name="help_servicemode_why">仅在与其他 VPN 并行或只在支持手填代理的局域网设备中使用“仅代理”。</string>
+    <string name="help_servicemode_ru">绝大多数情况请保持 VPN 模式。</string>
+
+    <string name="help_tun_what">选择 sing-box 处理 TUN 数据包的协议栈：gVisor（用户态）、System（系统内核）或 Mixed。</string>
+    <string name="help_tun_why">gVisor 在各类电视盒子和手机 ROM 上兼容性最好、不易触发内核异常。</string>
+    <string name="help_tun_ru">保持默认 gVisor。</string>
+
+    <string name="help_mtu_what">TUN 虚拟网卡的最大传输单元（默认 9000 可降低本机系统调用开销）。</string>
+    <string name="help_mtu_why">仅在极少数移动运营商网络分片丢包时才需要尝试改为 1400–1500。</string>
+    <string name="help_mtu_ru">保持 9000 即可。</string>
+
+    <string name="help_ru_prot_what">开启俄罗斯多维防护：将本地银行/政务/电商应用排除出 VPN，直连 .ru/.рф/geoip:ru，直连 DNS 强制 local，关闭 IPv6/FakeDNS，并拦截 WebRTC/STUN 探测与第三方 DoH。</string>
+    <string name="help_ru_prot_why">避免本地软件风控误判或因绕行海外节点导致慢速与无法登录。</string>
+    <string name="help_ru_prot_ru">日常强烈建议保持开启；仅纯全局代理需求时关闭。</string>
+
+    <string name="help_exit_vps_what">在任意所选节点之后再串联您的个人出口 VPS（链式出口）。VPS 端推荐部署 sing-box 或 3x-ui/Xray（Shadowsocks 2022 或 VLESS TCP+UDP），亦可使用仅 TCP 的 SSH。</string>
+    <string name="help_exit_vps_why">订阅节点切换或故障切换时，目标网站看到的外部 IP 始终保持绝对固定。</string>
+    <string name="help_exit_vps_ru">日常看视频关闭即可；需要固定 IP 时开启并绑定个人 VPS（弹窗内附“VPS 配置教程”与服务端 JSON 示例）。</string>
+
+    <string name="help_app_monitor_what">审计应用的 STUN 探测、DoH 绕过、局域网扫描、IP 查询及 RU 域名请求，并可自动排除非浏览器 RU 应用。</string>
+    <string name="help_app_monitor_why">直观排查哪些应用在尝试探测网络，并在安装新应用后自动完善直连名单。</string>
+    <string name="help_app_monitor_ru">建议与 RU 保护一起保持开启。</string>
+
+    <string name="help_proxy_apps_what">Android VpnService 按应用分流开关（黑名单排除或白名单仅代理）。</string>
+    <string name="help_proxy_apps_why">开启 RU 保护时会自动同步需要排除的 RU 应用列表并保留您的手动微调。</string>
+    <string name="help_proxy_apps_ru">使用 RU 保护时无需手动改动。</string>
+
+    <string name="help_bypass_lan_what">在 Android VPN 路由层直接绕过局域网私有 IP 段（192.168.x.x、10.x.x.x、172.16.x.x）。</string>
+    <string name="help_bypass_lan_why">确保路由器管理页、NAS/SMB、投屏/DLNA 与局域网 MCP 诊断 (:8766) 正常直连。</string>
+    <string name="help_bypass_lan_ru">务必保持开启（默认已开启）。</string>
+
+    <string name="help_bypass_lan_core_what">在 sing-box 内核路由表额外添加 ip_is_private 直连规则。</string>
+    <string name="help_bypass_lan_core_why">仅在“仅代理”模式或关闭了系统绕过局域网时才有意义。</string>
+    <string name="help_bypass_lan_core_ru">VPN 模式下保持关闭即可。</string>
+
+    <string name="help_sniffing_what">嗅探 TLS SNI 与 HTTP Host 域名，让直接按 IP 发起的连接也能命中域名规则。</string>
+    <string name="help_sniffing_why">保证 .ru 域名直连、广告拦截和应用监控分类准确生效。</string>
+    <string name="help_sniffing_ru">保持开启（1 — 嗅探用于路由）。</string>
+
+    <string name="help_resolve_dest_what">在本地先解析目标域名为 IP 再交给出口策略。</string>
+    <string name="help_resolve_dest_why">容易破坏远程 DNS 与 FakeDNS 的正常工作。</string>
+    <string name="help_resolve_dest_ru">请保持关闭。</string>
+
+    <string name="help_ipv6_what">控制 TUN 与 DNS 的 IPv6 策略：禁用、启用、优先或仅 IPv6。</string>
+    <string name="help_ipv6_why">不完整的运营商/代理 IPv6 易引起超时或 IP 泄漏。</string>
+    <string name="help_ipv6_ru">保持禁用（RU 保护开启时会自动强制禁用 IPv6）。</string>
+
+    <string name="help_rules_provider_what">选择可下载更新的 GeoIP / GeoSite 规则数据库来源。</string>
+    <string name="help_rules_provider_why">默认官方源与内建 geosite:ru/geoip:ru 完全兼容。</string>
+    <string name="help_rules_provider_ru">保持官方默认（0）或按需选用 Antizapret。</string>
+
+    <string name="help_remote_dns_what">用于代理流量域名解析的加密 DoH/DNS 地址。</string>
+    <string name="help_remote_dns_why">查询经过加密隧道，防止本地 DNS 污染与监听。</string>
+    <string name="help_remote_dns_ru">保持 https://dns.google/dns-query。</string>
+
+    <string name="help_direct_dns_what">用于直连域名（本地/.ru 域名及代理服务器自身域名）的 DNS。</string>
+    <string name="help_direct_dns_why">原来的 223.5.5.5 位于中国，在俄罗斯响应较慢；local 直接走本地路由器/运营商 DNS。</string>
+    <string name="help_direct_dns_ru">保持 local（已设为默认）。</string>
+
+    <string name="help_dns_strategy_what">分别控制远程、直连与服务器域名解析时的 IPv4/IPv6 偏好。</string>
+    <string name="help_dns_strategy_why">auto 会随全局 IPv6 策略自动匹配。</string>
+    <string name="help_dns_strategy_ru">三项均保持 auto。</string>
+
+    <string name="help_dns_routing_what">按路由规则拆分 DNS 查询（直连走 Direct DNS，代理走 Remote DNS）。</string>
+    <string name="help_dns_routing_why">既保证本地站点命中就近 CDN，又避免海外域名泄露。</string>
+    <string name="help_dns_routing_ru">始终保持开启。</string>
+
+    <string name="help_fakedns_what">在 TUN 内即时返回 198.18.0.x 虚拟 IP 以消除首包等待。</string>
+    <string name="help_fakedns_why">全局隧道下更快，但部分浏览器与 AI 服务在切换节点时可能因缓存假 IP 出错。</string>
+    <string name="help_fakedns_ru">启用 RU 保护时内核会自动安全关闭 FakeDNS；AI 预设也会显式关闭它。</string>
+
+    <string name="help_mixed_port_what">本地混合 SOCKS5 + HTTP 代理监听端口（默认 2080）。</string>
+    <string name="help_mixed_port_why">供本机工具或局域网共享代理连接使用。</string>
+    <string name="help_mixed_port_ru">保持 2080（避开 8766 和 45157/45158）。</string>
+
+    <string name="help_append_http_what">向 Android VpnService 注入系统 HTTP 代理属性。</string>
+    <string name="help_append_http_why">大多数应用直接走 TUN 即可；暴露系统 HTTP 代理属性反而易被检测。</string>
+    <string name="help_append_http_ru">保持关闭。</string>
+
+    <string name="help_allow_access_what">将本地代理端口绑定到 0.0.0.0，允许同一局域网下的其他设备连接。</string>
+    <string name="help_allow_access_why">可将手机或电视盒子用作家庭局域网代理网关，其他设备只需填入 IP:2080。</string>
+    <string name="help_allow_access_ru">单机使用请关闭；仅在受信任家庭 Wi-Fi 共享时开启。</string>
+
+    <string name="help_test_url_what">用于 URL 连通性测速、故障切换和质量评分的轻量测试网址。</string>
+    <string name="help_test_url_why">必须使用非俄罗斯境内的轻量接口，避免测速失败或向 RU 服务器暴露出口 IP。</string>
+    <string name="help_test_url_ru">保持 http://cp.cloudflare.com/（切勿设为 .ru 地址）。</string>
+
+    <string name="help_clash_api_what">在 127.0.0.1:9090 启动本地 Clash REST API 与 yacd 控制台。</string>
+    <string name="help_clash_api_why">仅高级调试使用，日常自带的应用监控与 MCP 诊断已足够。</string>
+    <string name="help_clash_api_ru">保持关闭以节省内存。</string>
+
+    <string name="help_net_reset_what">在 Wi-Fi 与移动网络切换时立刻重置活动连接。</string>
+    <string name="help_net_reset_why">避免切网后旧连接卡死数十秒无法上网。</string>
+    <string name="help_net_reset_ru">保持开启。</string>
+
+    <string name="help_wake_reset_what">设备从休眠唤醒时主动清理旧连接。</string>
+    <string name="help_wake_reset_why">可解决电视盒子待机唤醒后 YouTube 一直转圈的问题；手机端则会打断亮屏时的后台下载。</string>
+    <string name="help_wake_reset_ru">电视盒子建议开启，手机按需关闭。</string>
+
+    <string name="help_allow_insecure_what">全局或测速时跳过 TLS 证书校验。</string>
+    <string name="help_allow_insecure_why">会降低防中间人攻击能力，仅临时调试自签节点时使用。</string>
+    <string name="help_allow_insecure_ru">始终保持关闭。</string>
+
+    <string name="help_tls_ver_what">应用内订阅拉取与更新请求的最低 TLS 版本。</string>
+    <string name="help_tls_ver_why">1.2 兼顾兼容性与安全性。</string>
+    <string name="help_tls_ver_ru">保持 1.2。</string>
+
+    <string name="help_log_level_what">核心日志级别（none/warn/info/debug/trace）；在设置列表中长按可修改日志缓冲区大小。</string>
+    <string name="help_log_level_why">日常选 none 省资源；排查连接故障时再调为 warn 或 info。</string>
+    <string name="help_log_level_ru">日常保持 none，排查时选 warn。</string>
+
+    <string name="help_wakelock_what">VPN 运行期间持有 CPU 唤醒锁，防止系统省电策略冻结隧道。</string>
+    <string name="help_wakelock_why">若国产 ROM 息屏后断流可开启，但会略微增加耗电。</string>
+    <string name="help_wakelock_ru">息屏断连的手机可开启；插电电视盒子一般无需。</string>
+
+    <string name="help_metered_what">将 VPN 接口标记为按流量计费网络。</string>
+    <string name="help_metered_why">可抑制系统后台更新，但可能影响 Wi-Fi 下的部分云同步。</string>
+    <string name="help_metered_ru">非流量敏感场景保持关闭。</string>
+
+    <string name="help_speed_stats_what">控制状态栏网速刷新频率与单节点流量统计收集。</string>
+    <string name="help_speed_stats_why">自动切换需要依据实时流量判断您是否正在看视频，并据此评估节点吞吐量。</string>
+    <string name="help_speed_stats_ru">保持 1000ms 与单节点流量统计开启。</string>
+</resources>

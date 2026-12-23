@@ -282,6 +282,11 @@ Rc.143 прошла 245 JVM и по 15 Android/API35/4KB и API36/16KB тест�
 - **Документированный MCP / REST SDK и скрипты (`.txb`):** готовые шаблоны скриптов автоматизации (ночной бенчмарк канала, мониторинг стабильности туннеля, CI-алерты).
 - **Стабилизация 1.7.0:** полный цикл физической приёмки (проводной роутер + мобильный hotspot + Android 9..16) и выпуск immutable тега **v1.7.0**.
 
+### R21 — Портирование TunXBox на Windows с минимальным переписыванием (W0–W5)
+- Подробная архитектура, адаптация Защиты РФ (`process_name`/`process_path`, `wintun.dll`, Direct DNS без петли TUN), Global Exit VPS и этапы `W0–W5`: [windows-port.md](windows-port.md).
+- **W0–W1 (завершены):** изоляция Unix/Android-вызовов в `libcore` (`!windows`/`windows`), CLI-ядро `libcore/cmd/tunxbox-core`, чистый JVM-модуль `:desktop`, `WindowsSystemProxy` WinINet с автооткатом, локальный Web UI (`DesktopWebServer`), системный трей (`WindowsTrayController`), сборка `ciadpi.exe`.
+- **W2–W4 (реализованы):** служба Windows `TunXBoxService` + daemon API (`127.0.0.1:8769`), `wintun.dll` с проверкой подписи, подписки и протоколы `hy2://`/`tuic://`/`ssh://`, мониторинг `.exe` (`ProcessPath`), аудит утечек и упаковка `jpackage` (`TunXBox-1.7.1-windows-x64-portable.zip` со встроенной JRE).
+
 ### R22 — Дистрибуция, каталоги, SEO и индексация
 - **Сделано (GitHub SEO & каталоги):**
   - Создан Profile README [`LeonidYasin/LeonidYasin`](https://github.com/LeonidYasin/LeonidYasin) и обновлена ветка `master` ([PR #47](https://github.com/LeonidYasin/TunXBox/pull/47)): верхние shields.io-бейджи, корневая папка `screenshots/`, ссылки на `v1.7.0`, превью `v1.7.1-rc` и GitHub Pages (`robots.txt` + `sitemap.xml`, `noindex=0`).

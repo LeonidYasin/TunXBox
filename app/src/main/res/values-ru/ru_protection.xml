@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ru_protection_title">Защита РФ и прямой маршрут</string>
+    <string name="ru_protection_summary">Прямой маршрут для RU-IP и доменов, локальный DNS, защита от утечек (STUN/DoH/IPv6/порт 2080) и автоисключение банков, Госуслуг и RU-сервисов</string>
+    <string name="ru_protection_menu_item">Защита РФ</string>
+    <string name="ru_protection_tv_tile_title">Защита РФ</string>
+    <string name="ru_protection_tv_status_on">Вкл · прямой RU-IP + анти-утечка (%1$d прил.)</string>
+    <string name="ru_protection_tv_status_off">Выкл · нажмите OK для включения</string>
+    <string name="ru_protection_enabled_toast">Защита РФ включена (исключено приложений: %1$d)</string>
+    <string name="ru_protection_disabled_toast">Защита РФ отключена</string>
+    <string name="ru_protection_exclude_apps_action">Исключить RU-приложения</string>
+    <string name="ru_protection_apps_excluded_snack">Исключено российских приложений: %1$d</string>
+
+    <string name="global_exit_vps_title">Выходной VPS (постоянный IP)</string>
+    <string name="global_exit_vps_summary">Весь туннельный трафик после любого выбранного профиля выходит через ваш VPS — внешний IP всегда постоянный</string>
+    <string name="global_exit_vps_select_title">Профиль выходного VPS</string>
+    <string name="global_exit_vps_off">Выкл (используется IP выбранного профиля)</string>
+    <string name="global_exit_vps_not_selected">Вкл, но VPS-профиль не выбран</string>
+    <string name="global_exit_vps_missing">Выбранный профиль выходного VPS удалён или не найден</string>
+    <string name="global_exit_vps_active_fmt">Вкл · %1$s (%2$s)</string>
+    <string name="global_exit_vps_set_action">Назначить как выходной VPS (пост. IP)</string>
+    <string name="global_exit_vps_unset_action">Снять с роли выходного VPS</string>
+    <string name="global_exit_vps_disable_item">Отключить выходной VPS</string>
+    <string name="global_exit_vps_no_profiles">Нет доступных профилей. Сначала добавьте свой VPS.</string>
+    <string name="global_exit_vps_applied">Выходной VPS: %1$s</string>
+
+    <string name="app_monitor_title">Монитор приложений</string>
+    <string name="app_monitor_summary">Аудит подключений, зондов STUN/DoH/LAN, IP-чекеров и RU-телеметрии; автообновление RU-исключений</string>
+    <string name="app_monitor_tile_hint">Кто, куда и чем стучится + авто-список РФ</string>
+    <string name="app_monitor_collect_switch">Собирать аудит соединений и проб</string>
+    <string name="app_monitor_auto_promote_switch">Автодобавлять RU-приложения (кроме браузеров)</string>
+    <string name="app_monitor_tab_apps">По приложениям (%1$d)</string>
+    <string name="app_monitor_tab_events">События (%1$d)</string>
+    <string name="app_monitor_refresh">Обновить</string>
+    <string name="app_monitor_clear">Очистить</string>
+    <string name="app_monitor_empty">Пока нет записей. Подключите VPN и откройте приложения для сбора статистики.</string>
+    <string name="app_monitor_exclude_btn">Исключить из VPN (скрыть VPN)</string>
+    <string name="app_monitor_include_btn">Вернуть в туннель VPN</string>
+    <string name="app_monitor_excluded_done">Приложение %1$s исключено из VPN</string>
+    <string name="app_monitor_included_done">Приложение %1$s возвращено в VPN</string>
+    <string name="app_monitor_badge_excluded">Исключено</string>
+    <string name="app_monitor_badge_auto_ru">Авто по телеметрии</string>
+    <string name="app_monitor_badge_protected">Браузер / глобальное (остаётся в VPN)</string>
+    <string name="app_monitor_app_stats_fmt">Всего: %1$d · Блок: %2$d (STUN %3$d, DoH %4$d, LAN %5$d) · IP-чек: %6$d · RU: %7$d</string>
+    <string name="app_monitor_cat_stun">Зонд IP (STUN / WebRTC)</string>
+    <string name="app_monitor_cat_doh">Обход DNS (сторонний DoH)</string>
+    <string name="app_monitor_cat_mcast">Скан локальной сети / Multicast</string>
+    <string name="app_monitor_cat_ipcheck">Проверка внешнего IP</string>
+    <string name="app_monitor_cat_rutel">RU-телеметрия / антифрод</string>
+    <string name="app_monitor_cat_rudirect">RU-ресурс / домен</string>
+    <string name="app_monitor_cat_tunnel">Соединение в туннеле</string>
+    <string name="app_monitor_act_blocked">ЗАБЛОКИРОВАНО</string>
+    <string name="app_monitor_act_direct">НАПРЯМУЮ РФ</string>
+    <string name="app_monitor_act_tunnel">ТУННЕЛЬ</string>
+    <string name="global_exit_vps_guide_btn">Инструкция для VPS</string>
+    <string name="global_exit_vps_guide_title">Как настроить свой Выходной VPS</string>
+    <string name="global_exit_vps_copy_json_btn">Копировать JSON sing-box</string>
+    <string name="global_exit_vps_json_copied">Пример server JSON для sing-box скопирован в буфер</string>
+    <string name="global_exit_vps_guide_body"><![CDATA[Зачем это нужно: любой выбранный узел подписки (или автопереключения) выпускает трафик наружу через ваш личный VPS — сайты, банки и биржи всегда видят один постоянный IP, а RU-ресурсы продолжают идти напрямую.
+
+1. Быстрая установка на VPS в 1 команду (рекомендуется)
+• На чистом Ubuntu/Debian VPS выполните:
+  curl -fsSL https://raw.githubusercontent.com/LeonidYasin/TunXBox/master/scripts/install-exit-vps.sh | sudo bash
+• Скрипт сам ставит официальный sing-box (Shadowsocks 2022, TCP + UDP), открывает порт и сразу выдаёт готовую ссылку ss:// (и QR) для TunXBox. Поддерживает --port, --show, --rotate, --uninstall.
+
+2. Ручная установка и панели (нужны TCP и UDP)
+• Вариант А (лучший и самый быстрый): sing-box с inbound Shadowsocks 2022 (2022-blake3-aes-128-gcm) или VLESS. Поскольку первый узел подписки уже шифрует канал, лёгкий Shadowsocks 2022 не создаёт лишнего двойного TLS-оверхеда и полноценно пропускает UDP.
+• Вариант Б (веб-панель): 3x-ui / Xray — создайте inbound Shadowsocks 2022 или VLESS (с включённым TCP+UDP).
+• Вариант В (самый простой, но только TCP): SSH (добавить профиль SSH в TunXBox с IP/ключом VPS). На сервере ничего ставить не нужно, но UDP/QUIC не поддерживается.
+• Не используйте открытый незашифрованный SOCKS5 без шифрования.
+
+3. Порт, пароль и конфиг на VPS
+• Откройте порт для TCP и UDP в ufw и панели хостера (пример: 8443):
+  ufw allow 8443/tcp && ufw allow 8443/udp
+• Сгенерируйте ключ Shadowsocks 2022 на сервере:
+  openssl rand -base64 16
+• Нажмите кнопку «Копировать JSON sing-box» ниже, вставьте ключ в /etc/sing-box/config.json и выполните: systemctl restart sing-box.
+
+4. Подключение в TunXBox
+• Импортируйте ссылку вашего VPS (ss:// или vless://) или добавьте SSH-профиль.
+• Откройте «Выходной VPS (постоянный IP)» -> выберите этот профиль (Защита РФ может оставаться ВКЛ).
+• Проверьте на 2ip.io или ipinfo.io: при смене профилей подписки внешний IP остаётся IP вашего VPS.]]></string>
+</resources>

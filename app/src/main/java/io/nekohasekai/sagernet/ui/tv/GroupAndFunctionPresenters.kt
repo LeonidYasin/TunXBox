@@ -29,6 +29,7 @@ class FunctionCardPresenter: Presenter() {
    R.id.nav_group -> R.drawable.ic_baseline_view_list_24
    R.id.nav_route -> R.drawable.ic_maps_directions
    R.id.nav_settings -> R.drawable.ic_action_settings
+   R.id.nav_setup_wizard -> R.drawable.baseline_construction_24
    R.id.nav_logcat -> R.drawable.ic_baseline_bug_report_24
    R.id.nav_traffic -> R.drawable.ic_baseline_transform_24
    R.id.nav_lan_discovery -> R.drawable.ic_device_data_usage

@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_setup_wizard">Мастер настройки</string>
+    <string name="setup_wizard_category_title">Быстрая настройка и подробная справка</string>
+    <string name="setup_wizard_pref_title">Мастер быстрой настройки (готовые профили)</string>
+    <string name="setup_wizard_pref_summary">За 10 секунд выставит лучшую конфигурацию для РФ, ТВ-приставки, ИИ (Gemini/ChatGPT), постоянного IP или полного туннеля</string>
+    <string name="settings_help_catalog_title">Подробный справочник по настройкам [?]</string>
+    <string name="settings_help_catalog_summary">Откройте, чтобы прочитать про каждый переключатель: как работает, зачем нужен и что лучше выбрать. Совет: долгое нажатие на любой пункт открывает карточку помощи</string>
+    <string name="settings_help_toolbar_btn">Справка [?]</string>
+    <string name="settings_help_longpress_hint">Долгое нажатие на любую настройку (или удержание OK на пульте) показывает её развёрнутое описание</string>
+    <string name="help_tab_settings_ref">Настройки [?]</string>
+
+    <string name="bypass_lan_summary">Пускать домашнюю сеть (192.168.x.x, роутер, NAS, DLNA, LAN MCP :8766) напрямую в обход VPN-туннеля</string>
+    <string name="bypass_lan_in_core_summary">Дополнительный обход локальных подсетей внутри ядра sing-box (обычно не нужен, если включён «Обход LAN» или «Защита РФ»)</string>
+    <string name="app_monitor_auto_promote_summary">Если не-браузерное приложение регулярно шлёт RU-телеметрию, STUN-зонды или ходит на RU-домены, оно автоматически исключается из VPN</string>
+    <string name="global_allow_insecure_summary">Разрешить самоподписанные или невалидные TLS-сертификаты для всех профилей (снижает безопасность — держите выкл.)</string>
+
+    <string name="wizard_subtitle">Выберите готовую конфигурацию в 1 клик или ответьте на 4 простых вопроса — мастер сам выставит оптимальные параметры.</string>
+    <string name="wizard_section_presets">Полезные конфигурации в 1 клик</string>
+    <string name="wizard_section_guided">Пошаговый мастер (4 вопроса)</string>
+    <string name="wizard_start_guided_btn">Пройти пошаговый мастер (4 вопроса)</string>
+    <string name="wizard_apply_btn">Применить конфигурацию</string>
+    <string name="wizard_applied_toast">Конфигурация применена: %1$s</string>
+    <string name="wizard_applied_with_ai_toast">Конфигурация применена; запускаю проверку профилей на реальную поддержку ИИ…</string>
+    <string name="wizard_exit_vps_prompt_title">Выберите профиль выходного VPS</string>
+    <string name="wizard_exit_vps_prompt_none">Выходной VPS ещё не выбран. Сначала добавьте свой VPS-профиль и выберите его в «Настройки → Выходной VPS».</string>
+    <string name="wizard_preview_title">Будет применено: %1$s</string>
+
+    <string name="wizard_preset_ru_optimal_title">🇷🇺 Россия — Оптимальный (По умолчанию)</string>
+    <string name="wizard_preset_ru_optimal_desc">Лучший баланс для телефона и ТВ в РФ: банки, Госуслуги и .ru-домены напрямую, локальный Direct DNS (вместо 223.5.5.5), обход LAN, анти-утечка IP (STUN/WebRTC/сторонний DoH/IPv6 выкл), автоисключение RU-приложений и умный failover.</string>
+    <string name="wizard_preset_tv_title">📺 ТВ-приставка / YouTube 4K</string>
+    <string name="wizard_preset_tv_desc">Всё из режима «Россия — Оптимальный», плюс стабильный gVisor TUN, автосброс зависших сокетов при выходе приставки из сна (чтобы YouTube не крутил загрузку бесконечно) и фоновая проверка скорости каждые 30 минут.</string>
+    <string name="wizard_preset_ai_title">🤖 ИИ и строгие сервисы (Gemini, ChatGPT, Claude)</string>
+    <string name="wizard_preset_ai_desc">Сохраняет Защиту РФ, отключает FakeDNS во избежание кэш-конфликтов у браузеров и нейросетей, оставляет sniffing и сразу проверяет ваши профили реальными запросами к Gemini, OpenAI и Anthropic.</string>
+    <string name="wizard_preset_vps_title">🔐 Постоянный внешний IP (Выходной VPS)</string>
+    <string name="wizard_preset_vps_desc">Сохраняет настройки «Россия — Оптимальный» и направляет выходной трафик любого выбранного прокси через ваш личный VPS — внешний IP остаётся постоянным даже при сбое и автопереключении серверов.</string>
+    <string name="wizard_preset_full_title">⚡ Весь трафик через VPN (без исключений РФ)</string>
+    <string name="wizard_preset_full_desc">Отключает Защиту РФ и пускает через VPN абсолютно все приложения и сайты (оставляя прямым только локальный Wi-Fi/LAN; DNS переводится на шифрованный Remote/FakeDNS).</string>
+
+    <string name="wizard_q1_title">1. Где и как вы используете TunXBox?</string>
+    <string name="wizard_q1_ru">В России — RU-банки, Госуслуги и .ru напрямую + анти-утечка (Рекомендуется)</string>
+    <string name="wizard_q1_full">Полный туннель — пускать весь трафик без исключений в VPN</string>
+    <string name="wizard_q2_title">2. Основное устройство?</string>
+    <string name="wizard_q2_tv">ТВ-приставка / Smart TV (gVisor, сброс при пробуждении, тест каждые 30 мин)</string>
+    <string name="wizard_q2_phone">Смартфон / Планшет (тест 60 мин, быстрый сброс при переходе Wi-Fi ↔ LTE)</string>
+    <string name="wizard_q3_title">3. Раздавать VPN-прокси другим устройствам по домашнему Wi-Fi?</string>
+    <string name="wizard_q3_local">Нет, только на этом устройстве (Рекомендуется)</string>
+    <string name="wizard_q3_lan">Да, открыть LAN-прокси для ПК, консоли или второго телефона</string>
+    <string name="wizard_q4_title">4. Настроить умное автопереключение при сбое серверов?</string>
+    <string name="wizard_q4_best">Да: лучшие быстрые серверы (Рекомендуется)</string>
+    <string name="wizard_q4_all">Да: все рабочие серверы группы</string>
+    <string name="wizard_q4_ai">Да: проверить и выбрать только серверы с поддержкой ИИ (Gemini/ChatGPT/Claude)</string>
+    <string name="wizard_q4_keep">Оставить текущее состояние автопереключения</string>
+
+    <string name="wizard_summary_ru">• Защита РФ и анти-утечка: %1$s (RU-IP/домены напрямую + автоисключение приложений)</string>
+    <string name="wizard_summary_dns">• DNS: Прямой = %1$s | Удалённый = %2$s | FakeDNS = %3$s</string>
+    <string name="wizard_summary_lan">• Локальная сеть: Обход LAN = %1$s | Раздача прокси в LAN = %2$s</string>
+    <string name="wizard_summary_stability">• Ядро: TUN = %1$s | Сброс после сна = %2$s | Автопроверка = %3$s</string>
+    <string name="wizard_summary_failover">• Автопереключение: %1$s</string>
+    <string name="wizard_state_on">ВКЛ</string>
+    <string name="wizard_state_off">ВЫКЛ</string>
+
+    <string name="help_sec_how">Как работает</string>
+    <string name="help_sec_why">Зачем нужно и когда менять</string>
+    <string name="help_sec_ru">Рекомендация для РФ</string>
+    <string name="help_current_val">Текущее значение: %1$s</string>
+    <string name="help_open_wizard_btn">Открыть мастер настройки</string>
+
+    <string name="help_cat_general">Общие настройки и ядро</string>
+    <string name="help_cat_route">Маршрутизация и Защита РФ</string>
+    <string name="help_cat_dns">DNS и определение имён</string>
+    <string name="help_cat_inbound">Локальный прокси и LAN</string>
+    <string name="help_cat_reliability">Надёжность, безопасность и отладка</string>
+
+    <string name="help_autoconnect_what">Автоматически поднимает последний выбранный профиль VPN сразу после запуска/перезагрузки Android.</string>
+    <string name="help_autoconnect_why">Удобно для ТВ-приставок у телевизора, чтобы после выключения света или перезагрузки YouTube и сервисы сразу работали.</string>
+    <string name="help_autoconnect_ru">По желанию: ВКЛ для домашней ТВ-приставки, на телефоне обычно оставляют ВЫКЛ.</string>
+
+    <string name="help_servicemode_what">Режим VPN создаёт системный TUN-интерфейс для перехвата всего трафика. Режим Proxy поднимает только локальный SOCKS5/HTTP порт без системного VPN.</string>
+    <string name="help_servicemode_why">Режим Proxy нужен только если на устройстве запущен другой VPN или прокси вручную прописан в отдельном браузере/программе.</string>
+    <string name="help_servicemode_ru">Практически всегда используйте режим VPN.</string>
+
+    <string name="help_tun_what">Способ обработки TCP/UDP-пакетов внутри ядра sing-box: gVisor (пользовательский стек), System (стек ядра Android) или Mixed.</string>
+    <string name="help_tun_why">gVisor работает стабильно на всех прошивках ТВ-приставок и смартфонов без сбоев ядра Linux; System иногда чуть экономичнее по CPU, но капризен на Android TV.</string>
+    <string name="help_tun_ru">Держите gVisor (по умолчанию) — максимальная стабильность.</string>
+
+    <string name="help_mtu_what">Максимальный размер пакета (MTU) на виртуальном интерфейсе TUN (9000 внутри Android или классические 1500/1280).</string>
+    <string name="help_mtu_why">9000 снижает накладные расходы между Android и sing-box на локальной шине; 1400–1500 выставляют лишь при редких проблемах фрагментации у сотового оператора.</string>
+    <string name="help_mtu_ru">Оставьте 9000.</string>
+
+    <string name="help_ru_prot_what">Комплексный щит для России: исключает из VPN банки, Госуслуги и RU-маркетплейсы, пускает .ru/.рф/geoip:ru напрямую, переводит Direct DNS на системный local, отключает FakeDNS и IPv6, блокирует утечку реального/VPN IP через WebRTC/STUN и сторонний DoH в браузерах.</string>
+    <string name="help_ru_prot_why">Без этого российские банки и приложения видят VPN, ругаются антифродом или тормозят из-за кружного маршрута через зарубежный сервер.</string>
+    <string name="help_ru_prot_ru">Рекомендуется держать ВКЛ постоянно. Выключайте только если нужен 100% полный туннель для всех без исключения программ.</string>
+
+    <string name="help_exit_vps_what">Добавляет ваш личный Выходной VPS конечным звеном (цепочкой) поверх любого выбранного профиля или узла подписки. Оптимально на VPS: sing-box или 3x-ui/Xray с Shadowsocks 2022 либо VLESS (TCP+UDP); возможен и SSH (только TCP).</string>
+    <string name="help_exit_vps_why">Даже когда автопереключение прыгает между разными странами подписки, целевые сайты видят всегда один и тот же постоянный IP вашего VPS.</string>
+    <string name="help_exit_vps_ru">Держите ВЫКЛ для максимальной скорости видео, либо ВКЛ со своим VPS для бирж, банков и удалёнки с привязкой к IP (внутри диалога Выходного VPS есть кнопка «Инструкция для VPS» и шаблон JSON).</string>
+
+    <string name="help_app_monitor_what">Фиксирует попытки приложений обходить DNS (сторонний DoH), слать STUN-зонды, сканировать LAN или проверять внешний IP; умеет автоматически добавлять RU-приложения (кроме браузеров) в исключения.</string>
+    <string name="help_app_monitor_why">Наглядно показывает, какая программа пытается «вычислить» VPN или телеметрирует в РФ, и сама защищает вас при будущих обновлениях приложений.</string>
+    <string name="help_app_monitor_ru">Рекомендуется держать оба переключателя ВКЛ вместе с Защитой РФ.</string>
+
+    <string name="help_proxy_apps_what">Системный фильтр приложений Android VpnService (режим исключений либо «только выбранные»).</string>
+    <string name="help_proxy_apps_why">При включённой Защите РФ список исключений формируется автоматически (при этом ваши ручные правки сохраняются).</string>
+    <string name="help_proxy_apps_ru">Не нужно настраивать вручную, если включена Защита РФ — достаточно точечно поправлять отдельные приложения.</string>
+
+    <string name="help_bypass_lan_what">На уровне маршрутизации Android не отправляет адреса вашей локальной сети (192.168.x.x, 10.x.x.x, 172.16.x.x) в VPN-интерфейс.</string>
+    <string name="help_bypass_lan_why">Без него перестают открываться настройки роутера, сетевые диски (NAS/SMB), локальные принтеры, DLNA и LAN-диагностика TunXBox (:8766).</string>
+    <string name="help_bypass_lan_ru">Обязательно ВКЛ (теперь включён по умолчанию).</string>
+
+    <string name="help_bypass_lan_core_what">Дублирует правило ip_is_private → direct уже внутри самого ядра sing-box (когда пакет всё же попал в TUN).</string>
+    <string name="help_bypass_lan_core_why">Полезно только в режиме Proxy или при выключенном «Обходе LAN» Android. При обычном VPN лишнее дублирование.</string>
+    <string name="help_bypass_lan_core_ru">Оставьте ВЫКЛ — достаточно «Обхода LAN» + Защиты РФ.</string>
+
+    <string name="help_sniffing_what">Анализирует заголовок TLS SNI / HTTP Host у исходящих соединений, чтобы ядро знало точный домен, даже если программа соединяется по IP-адресу.</string>
+    <string name="help_sniffing_why">Критически важно для правил по доменам (.ru напрямую, блокировка рекламы и т.д.) и точной статистики Монитора приложений.</string>
+    <string name="help_sniffing_ru">Держите ВКЛ (значение 1 — «Анализ для маршрутизации»).</string>
+
+    <string name="help_resolve_dest_what">Перед отправкой запроса в туннель предварительно резолвит домен на локальном устройстве и подставляет IP.</string>
+    <string name="help_resolve_dest_why">Нарушает удалённое разрешение имён и конфликтует с FakeDNS и нормальной работой прокси-маршрутизации.</string>
+    <string name="help_resolve_dest_ru">Всегда держите ВЫКЛ.</string>
+
+    <string name="help_ipv6_what">Управляет использованием IPv6: Отключён, Включён, Предпочитать или Только IPv6.</string>
+    <string name="help_ipv6_why">У многих зарубежных прокси и российских провайдеров IPv6 настроен неполно или протекает мимо туннеля, вызывая подвисания и утечку адреса.</string>
+    <string name="help_ipv6_ru">Держите «Отключить» (Защита РФ дополнительно принудительно отключает IPv6).</string>
+
+    <string name="help_rules_provider_what">Выбирает источник обновляемых баз GeoIP и GeoSite (какие домены и подсети относятся к странам и рекламе).</string>
+    <string name="help_rules_provider_why">Стандартный источник совместим со всеми правилами; Antizapret/Loyalsoldier нужны лишь при ручных правилах под их теги.</string>
+    <string name="help_rules_provider_ru">Оставьте стандартный источник (0).</string>
+
+    <string name="help_remote_dns_what">Зашифрованный DoH/DNS-сервер для всех зарубежных доменов, идущих через прокси.</string>
+    <string name="help_remote_dns_why">Запрос идёт внутри туннеля — провайдер не может подменить IP-адрес нужного сайта или увидеть, куда вы заходите.</string>
+    <string name="help_remote_dns_ru">Оставьте https://dns.google/dns-query (или 1.1.1.1).</string>
+
+    <string name="help_direct_dns_what">DNS-сервер для прямых маршрутов (домашняя сеть, .ru-домены и адреса самих VPN-серверов).</string>
+    <string name="help_direct_dns_why">Китайский 223.5.5.5, стоявший в базовом NekoBox, тормозит в РФ. Значение «local» использует быстрый DNS вашего роутера/провайдера.</string>
+    <string name="help_direct_dns_ru">Держите «local» (теперь это значение по умолчанию для РФ).</string>
+
+    <string name="help_dns_strategy_what">Выбор IPv4/IPv6 для удалённого, прямого и серверного DNS.</string>
+    <string name="help_dns_strategy_why">«auto» автоматически подстраивается под ваш режим IPv6; жёсткий ipv6_only без рабочего IPv6 всё сломает.</string>
+    <string name="help_dns_strategy_ru">Оставьте «auto» везде.</string>
+
+    <string name="help_dns_routing_what">Разделяет DNS: прямые домены идут в Direct DNS, а проксируемые — в Remote DNS.</string>
+    <string name="help_dns_routing_why">Чтобы российские сайты открывались через ближайшие CDN в РФ, а зарубежные не подвергались DNS-спуфингу.</string>
+    <string name="help_dns_routing_ru">Всегда держите ВКЛ.</string>
+
+    <string name="help_fakedns_what">Выдаёт приложениям виртуальные локальные IP (198.18.0.x) мгновенно без ожидания внешнего DNS-ответа.</string>
+    <string name="help_fakedns_why">Ускоряет старт соединений в режиме «Весь трафик через VPN», но иногда мешает браузерам/нейросетям при смене сервера (кэшируется фиктивный IP).</string>
+    <string name="help_fakedns_ru">Когда Защита РФ включена, ядро само безопасно отключает FakeDNS. При настройке чисто под ИИ лучше выключить и явно.</string>
+
+    <string name="help_mixed_port_what">Локальный порт (по умолчанию 2080), на котором доступен комбинированный SOCKS5 + HTTP прокси.</string>
+    <string name="help_mixed_port_why">Через него подключаются устройства из локальной сети (при включении «Разрешить доступ по LAN») или внешние утилиты.</string>
+    <string name="help_mixed_port_ru">Оставьте 2080 (не пересекается с портом 8766 диагностики).</string>
+
+    <string name="help_append_http_what">Прописывает системный HTTP-прокси в свойствах Android VPN для приложений, которые его запрашивают.</string>
+    <string name="help_append_http_why">Большинству программ не нужно (весь трафик и так идёт в TUN), а лишний флаг системного прокси проще детектируется антифродом.</string>
+    <string name="help_append_http_ru">Держите ВЫКЛ.</string>
+
+    <string name="help_allow_access_what">Слушает порт прокси 2080 на 0.0.0.0 вместо 127.0.0.1, открывая его другим устройствам в вашей Wi-Fi / Ethernet сети.</string>
+    <string name="help_allow_access_why">Позволяет использовать ТВ-приставку или смартфон как шлюз: на ПК или консоли достаточно прописать IP:2080 без установки программ.</string>
+    <string name="help_allow_access_ru">ВЫКЛ при личном использовании; ВКЛ только в доверенной домашней сети, когда раздаёте доступ другим устройствам.</string>
+
+    <string name="help_test_url_what">Лёгкий URL для проверки живости туннеля (URL-тест, фоновый мониторинг и автопереключение).</string>
+    <string name="help_test_url_why">Должен отвечать быстро за пределами РФ — иначе серверы ошибочно помечаются мёртвыми или реальный VPN IP «светится» на российских чекерах.</string>
+    <string name="help_test_url_ru">Оставьте http://cp.cloudflare.com/ — ни в коем случае не ставьте сюда .ru сайт!</string>
+
+    <string name="help_clash_api_what">Поднимает локальный веб-интерфейс yacd и Clash API на 127.0.0.1:9090.</string>
+    <string name="help_clash_api_why">Нужен только если вы вручную открываете веб-панель yacd. В обычной работе хватает встроенного Монитора и LAN/MCP-диагностики.</string>
+    <string name="help_clash_api_ru">Держите ВЫКЛ для экономии памяти.</string>
+
+    <string name="help_net_reset_what">Сразу закрывает зависшие соединения при переходе с Wi-Fi на мобильный интернет (LTE/5G) или обратно.</string>
+    <string name="help_net_reset_why">Убирает ситуацию, когда значок VPN горит, а интернет в приложениях «висит» ещё минуту после смены сети.</string>
+    <string name="help_net_reset_ru">Держите ВКЛ.</string>
+
+    <string name="help_wake_reset_what">Сбрасывает старые соединения при выходе экрана/приставки из режима сна.</string>
+    <string name="help_wake_reset_why">Спасает от бесконечного «кружочка загрузки» в YouTube на Android TV после сна. На телефоне может рвать фоновую загрузку при включении экрана.</string>
+    <string name="help_wake_reset_ru">Рекомендуется ВКЛ на ТВ-приставке, по желанию (обычно ВЫКЛ) на смартфоне.</string>
+
+    <string name="help_allow_insecure_what">Отключает проверку подлинности TLS-сертификата сервера глобально или при тестах.</string>
+    <string name="help_allow_insecure_why">Делает туннель уязвимым к подмене (MITM). Включайте только временно для отладки собственного самоподписанного сервера.</string>
+    <string name="help_allow_insecure_ru">Всегда держите ВЫКЛ.</string>
+
+    <string name="help_tls_ver_what">Минимальная версия TLS для встроенных запросов приложения (подписки и проверки обновлений).</string>
+    <string name="help_tls_ver_why">1.2 совместим со всеми серверами и остаётся защищённым.</string>
+    <string name="help_tls_ver_ru">Оставьте 1.2.</string>
+
+    <string name="help_log_level_what">Подробность системного журнала ядра (none, warn, info, debug, trace). Долгое нажатие в списке настроек меняет размер буфера (КБ).</string>
+    <string name="help_log_level_why">В режиме «none» минимум нагрузки; включайте «warn» или «info», когда нужно посмотреть причины обрыва или ошибки подписки.</string>
+    <string name="help_log_level_ru">Обычно «none» или «warn» на время отладки.</string>
+
+    <string name="help_wakelock_what">Удерживает WakeLock процессора при активном VPN, чтобы энергосбережение прошивки не усыпляло туннель.</string>
+    <string name="help_wakelock_why">Помогает на смартфонах Xiaomi/Huawei/Samsung, если VPN обрывается через 5 минут после блокировки экрана (чуть повышает расход батареи).</string>
+    <string name="help_wakelock_ru">ВКЛ, если прошивка телефона рвёт VPN в фоне; на ТВ-приставке от розетки не обязателен.</string>
+
+    <string name="help_metered_what">Помечает VPN-подключение как лимитное для Android и сторонних приложений.</string>
+    <string name="help_metered_why">Ограничивает фоновое автообновление Play Market и ОС через туннель, но на домашнем Wi-Fi может мешать синхронизации.</string>
+    <string name="help_metered_ru">Держите ВЫКЛ, если не экономите мобильный трафик.</string>
+
+    <string name="help_speed_stats_what">Настраивает частоту опроса скорости и сбор статистики трафика по каждому профилю.</string>
+    <string name="help_speed_stats_why">Без статистики и скорости автопереключение не узнает, что сейчас идёт видеопоток, и хуже оценит реальную скорость узлов.</string>
+    <string name="help_speed_stats_ru">Оставьте интервал 1000 мс и статистику профилей ВКЛ.</string>
+</resources>

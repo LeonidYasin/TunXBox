@@ -37,6 +37,9 @@ flowchart LR
     GROUP_DELETE["Подтверждение удаления группы"]
     LAN_PROXY["Адрес прокси в локальной сети"]
     BYEDPI_STANDALONE["Автономный ByeDPI (TCP-совместимость без VPN)"]
+    RU_PROTECTION["Защита РФ (прямой RU-IP, анти-утечки и исключения)"]
+    EXIT_VPS["Глобальный выходной VPS (постоянный IP)"]
+    APP_MONITOR["Монитор приложений и телеметрии"]
     CLI_CONSOLE["CLI-терминал и скрипты"]
     TV -->|"TOGGLE / OK 1"| CONNECT
     CONNECT -->|"автоматически / OK 0"| CONNECTED
@@ -55,6 +58,9 @@ flowchart LR
     TV -->|"PHONE_MODE / OK 1"| PHONE
     TV -->|"HOME / OK 1"| HOME
     TV -->|"BYEDPI_STANDALONE / OK 1"| BYEDPI_STANDALONE
+    TV -->|"RU_PROTECTION / OK 1"| RU_PROTECTION
+    TV -->|"EXIT_VPS / OK 1"| EXIT_VPS
+    TV -->|"APP_MONITOR / OK 1"| APP_MONITOR
     TV -->|"RESTART_APP / OK 1"| RESTART
     TV -->|"CLOSE_APP / OK 1"| CLOSE
     ALL_TOOLS -->|"nav_app_updates / OK 1"| UPDATER

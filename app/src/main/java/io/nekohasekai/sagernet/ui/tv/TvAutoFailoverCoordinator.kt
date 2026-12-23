@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui.tv
 
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 
@@ -17,17 +18,23 @@ object TvAutoFailoverCoordinator {
         if (current.isEmpty()) return emptyList()
         if (!forceSort && !TvAutoFailoverPreferences.smartRankingEnabled) return current
 
-        val checkedSet = current.toSet()
         val all = SagerDatabase.proxyDao.getAll()
         val byId = all.associateBy { it.id }
-        val checkedEntities = current.mapNotNull { byId[it] }
-        if (checkedEntities.isEmpty()) return emptyList()
+        val checkedEntities = current
+            .mapNotNull { byId[it] }
+            .filter { ProfileCatalogPolicy.isEligibleFailoverProfile(it.toFailoverCandidateInfo()) }
+        val cleanedIds = checkedEntities.map { it.id }
+        if (cleanedIds.isEmpty()) {
+            TvAutoFailoverPreferences.fallbackOrder = emptyList()
+            return emptyList()
+        }
 
         val sortedIds = ProfileQualityStore.sortEntities(checkedEntities, nowMs = nowMs).map { it.id }
         if (sortedIds != current) {
             TvAutoFailoverPreferences.fallbackOrder = sortedIds
         }
-        return sortedIds.filter { it in checkedSet }
+        val cleanedSet = cleanedIds.toSet()
+        return sortedIds.filter { it in cleanedSet }
     }
 
     fun selectBestTarget(
@@ -97,6 +104,37 @@ object TvAutoFailoverCoordinator {
                 candidateScore = candidateScore,
                 candidateTier = candidateTier,
             )
+        }
+    }
+
+    /**
+     * Keeps Auto-Failover backup lists clean and automatically merges newly added subscription
+     * nodes when the updated group belongs to the failover pool or is currently selected.
+     */
+    fun onGroupSubscriptionUpdated(groupId: Long) {
+        val current = TvAutoFailoverPreferences.fallbackOrder
+        val enabled = TvAutoFailoverPreferences.enabled
+        val all = SagerDatabase.proxyDao.getAll()
+        val eligibleAll = all.filter { ProfileCatalogPolicy.isEligibleFailoverProfile(it) }
+        val updatedGroupEligibleIds = eligibleAll.filter { it.groupId == groupId }.map { it.id }
+        val allEligibleIds = eligibleAll.map { it.id }.toSet()
+
+        val synced = SubscriptionFailoverSyncPolicy.syncOrderAfterGroupUpdate(
+            currentOrder = current,
+            failoverEnabled = enabled,
+            updatedGroupId = groupId,
+            selectedGroupId = DataStore.selectedGroup,
+            updatedGroupEligibleIds = updatedGroupEligibleIds,
+            allEligibleIds = allEligibleIds,
+        )
+        if (synced != current) {
+            TvAutoFailoverPreferences.fallbackOrder = synced
+            if (synced.isEmpty() && enabled) {
+                TvAutoFailoverPreferences.enabled = false
+            }
+        }
+        if (TvAutoFailoverPreferences.smartRankingEnabled && synced.isNotEmpty()) {
+            reRankCheckedProfiles()
         }
     }
 }

@@ -135,6 +135,8 @@ func (t *diagnosticTracker) register(metadata adapter.InboundContext, matchedRul
 	if metadata.ProcessInfo != nil {
 		if metadata.ProcessInfo.PackageName != "" {
 			proc = metadata.ProcessInfo.PackageName
+		} else if metadata.ProcessInfo.ProcessPath != "" {
+			proc = metadata.ProcessInfo.ProcessPath
 		} else if metadata.ProcessInfo.UserId >= 0 {
 			proc = fmt.Sprintf("uid:%d", metadata.ProcessInfo.UserId)
 		}

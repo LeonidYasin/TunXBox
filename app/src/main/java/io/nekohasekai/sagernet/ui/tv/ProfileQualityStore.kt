@@ -78,14 +78,17 @@ object ProfileQualityStore {
 
     fun sortEntities(entities: List<ProxyEntity>, nowMs: Long = System.currentTimeMillis()): List<ProxyEntity> {
         val stats = readAll()
-        return TvProfileQualityScorer.sort(
-            items = entities,
+        val real = entities.filter { ProfileCatalogPolicy.isEligibleFailoverProfile(it.toFailoverCandidateInfo()) }
+        val notices = entities.filterNot { ProfileCatalogPolicy.isEligibleFailoverProfile(it.toFailoverCandidateInfo()) }
+        val sortedReal = TvProfileQualityScorer.sort(
+            items = real,
             idOf = { it.id },
             pingOf = { it.ping },
             statusOf = { it.status },
             statsById = stats,
             nowMs = nowMs,
         )
+        return sortedReal + notices
     }
 
     fun formatSummary(context: Context, entity: ProxyEntity): String {
