@@ -34,6 +34,7 @@ object DiagnosticMcpProtocol {
         "run_diagnostic_sandbox",
         "run_cli",
         "configure_ru_protection",
+        "configure_direct_domains",
     )
 
     data class HttpResponseData(
@@ -80,6 +81,7 @@ object DiagnosticMcpProtocol {
         fun runCli(args: JSONObject): JSONObject
         fun appTelemetry(action: String = "summary", args: JSONObject = JSONObject()): JSONObject = JSONObject()
         fun configureRuProtection(args: JSONObject): JSONObject = JSONObject()
+        fun configureDirectDomains(args: JSONObject): JSONObject = JSONObject()
     }
 
     fun isAllowedClientIp(ip: String?): Boolean {
@@ -235,6 +237,11 @@ object DiagnosticMcpProtocol {
                     if (!backend.isRemoteControlAllowed()) return jsonError(403, "Remote control is disabled")
                     val req = parseJsonOrEmpty(body)
                     jsonOk(backend.runCli(req))
+                }
+                uri == "/api/v1/actions/direct_domains" && method == "POST" -> {
+                    if (!backend.isRemoteControlAllowed()) return jsonError(403, "Remote control is disabled")
+                    val req = parseJsonOrEmpty(body)
+                    jsonOk(backend.configureDirectDomains(req))
                 }
                 else -> jsonError(404, "Not found")
             }
@@ -412,6 +419,7 @@ object DiagnosticMcpProtocol {
                 "run_diagnostic_sandbox" -> backend.runDiagnosticSandbox(args)
                 "run_cli" -> backend.runCli(args)
                 "configure_ru_protection" -> backend.configureRuProtection(args)
+                "configure_direct_domains" -> backend.configureDirectDomains(args)
                 else -> return mcpError(id, -32602, "Unknown tool: $name")
             }
         } catch (t: Throwable) {
@@ -630,6 +638,15 @@ object DiagnosticMcpProtocol {
                     .put("clear_telemetry", JSONObject().put("type", "boolean"))
                     .put("global_exit_proxy_enabled", JSONObject().put("type", "boolean"))
                     .put("global_exit_proxy_id", JSONObject().put("type", "integer"))
+                    .put("reload", JSONObject().put("type", "boolean")),
+            )))
+            arr.put(tool("configure_direct_domains", "List, add, remove, set, or clear custom domains routed directly bypassing VPN, optionally scoped to specific Android packages (e.g. TubePilot RU sites / captcha alignment)", schema(
+                JSONObject()
+                    .put("action", JSONObject().put("type", "string").put("enum", JSONArray(listOf("list", "add", "remove", "set", "clear"))))
+                    .put("domains", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")))
+                    .put("packages", JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")))
+                    .put("rule_name", JSONObject().put("type", "string"))
+                    .put("enable_ru_protection", JSONObject().put("type", "boolean"))
                     .put("reload", JSONObject().put("type", "boolean")),
             )))
         }

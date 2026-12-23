@@ -387,4 +387,28 @@ class RuProtectionPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `RU_DOMAIN_SUFFIXES covers Russian CDN and SmartCaptcha without leaking global anti-bot widgets`() {
+        val expectedSafeRu = listOf(
+            "yandexcloud.net",
+            "yandex.by",
+            "yandex.kz",
+            "ozonusercontent.com",
+            "wbcontent.net",
+            "avito.st",
+            "avito.tech",
+            "cdn-vk.net",
+            "vkuser.net",
+            "hh.kz",
+            "my.com",
+        )
+        expectedSafeRu.forEach { domain ->
+            assertTrue("Missing $domain in RU_DOMAIN_SUFFIXES", domain in RuProtectionPolicy.RU_DOMAIN_SUFFIXES)
+        }
+        assertFalse("geetest.com must stay opt-in scoped", "geetest.com" in RuProtectionPolicy.RU_DOMAIN_SUFFIXES)
+        assertFalse("hcaptcha.com must stay opt-in scoped", "hcaptcha.com" in RuProtectionPolicy.RU_DOMAIN_SUFFIXES)
+        assertTrue("geetest.com" in RuProtectionPolicy.RU_ANTIBOT_ALIGN_DOMAINS)
+        assertTrue("hcaptcha.com" in RuProtectionPolicy.RU_ANTIBOT_ALIGN_DOMAINS)
+    }
 }

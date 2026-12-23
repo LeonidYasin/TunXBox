@@ -298,6 +298,7 @@ object DiagnosticCliEngine {
                 "telemetry" -> handleTelemetryCmd(backend, tokens.drop(1), outputs, tokens)
                 "vps" -> handleExitVpsCmd(backend, tokens.drop(1), outputs, tokens)
                 "ru" -> handleRuProtectionCmd(backend, tokens.drop(1), outputs, tokens)
+                "direct" -> handleDirectDomainsCmd(backend, tokens.drop(1), outputs, tokens)
                 "ui" -> handleUiCmd(backend, tokens.drop(1), outputs, tokens)
                 "logs" -> {
                     val src = tokens.getOrNull(1) ?: "all"
@@ -663,6 +664,44 @@ object DiagnosticCliEngine {
         }
     }
 
+    private fun handleDirectDomainsCmd(
+        backend: DiagnosticMcpProtocol.Backend,
+        args: List<String>,
+        outputs: MutableList<String>,
+        fullTokens: List<String>,
+    ): JSONObject {
+        var reload = true
+        var ruleName: String? = null
+        val packages = mutableListOf<String>()
+        val positional = mutableListOf<String>()
+        var i = 0
+        while (i < args.size) {
+            when (args[i]) {
+                "--no-reload" -> reload = false
+                "--pkg" -> {
+                    val pkg = args.getOrNull(i + 1) ?: error("Missing value for --pkg")
+                    packages += pkg
+                    i++
+                }
+                "--rule" -> {
+                    ruleName = args.getOrNull(i + 1) ?: error("Missing value for --rule")
+                    i++
+                }
+                else -> positional += args[i]
+            }
+            i++
+        }
+        val sub = positional.firstOrNull()?.lowercase() ?: "list"
+        val domains = positional.drop(1)
+        val payload = JSONObject()
+            .put("action", sub)
+            .put("domains", JSONArray(domains))
+            .put("reload", reload)
+        if (packages.isNotEmpty()) payload.put("packages", JSONArray(packages))
+        if (!ruleName.isNullOrBlank()) payload.put("rule_name", ruleName)
+        return jsonCmd(fullTokens, backend.configureDirectDomains(payload), outputs)
+    }
+
     private fun handleUiCmd(
         backend: DiagnosticMcpProtocol.Backend,
         args: List<String>,
@@ -759,7 +798,7 @@ object DiagnosticCliEngine {
           failover status|enable|disable|smart <on|off>|rerank|order <ids...>
           overlay <off|alerts|all> [duration_s] [--test]
           settings get | settings set <k=v...> [--reload]
-          telemetry [summary|clear|exclude <pkg>|include <pkg>] | ru [on|off] | vps [status|on|off|set <id>] | ipcheck [url] [--ru]
+          telemetry [summary|clear|exclude <pkg>|include <pkg>] | ru [on|off] | direct [list|add <d...>|remove <d...>|set <d...>|clear] [--pkg <pkg>] [--rule <name>] | vps [status|on|off|set <id>] | ipcheck [url] [--ru]
           ui state|screenshot|action <name> [arg] [idx]
           logs [all|core|neko|logcat|timeline|events|byedpi] [lines]
           events [lines] [since_ms] [filter]

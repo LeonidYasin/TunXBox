@@ -69,18 +69,41 @@ object RuProtectionPolicy {
         "yandex.com",
         "yandex.net",
         "yandex.st",
+        "yandex.by",
+        "yandex.kz",
+        "yandexcloud.net",
         "yastatic.net",
         "vk.com",
         "vk.me",
         "userapi.com",
         "vk-cdn.net",
+        "cdn-vk.net",
+        "vkuser.net",
+        "vkuservideo.net",
+        "vkuseraudio.net",
+        "vkuserlive.net",
         "mvk.com",
+        "my.com",
         "mycdn.me",
         "okcdn.ru",
+        "ozonusercontent.com",
         "wbstatic.net",
+        "wbcontent.net",
         "sberbank.com",
         "avito.st",
+        "avito.tech",
+        "hh.kz",
         "2gis.com",
+    )
+
+    /**
+     * Third-party anti-bot / captcha widget domains frequently used by Russian sites (Avito, Ozon, etc.).
+     * Intentionally NOT included in global [RU_DOMAIN_SUFFIXES] so foreign apps (Discord, Chrome, Cloudflare)
+     * keep consistent VPN egress; instead aligned on demand via scoped per-app direct rules.
+     */
+    val RU_ANTIBOT_ALIGN_DOMAINS = listOf(
+        "geetest.com",
+        "hcaptcha.com",
     )
 
     val RU_RULE_SET_DOMAINS = listOf("geosite:category-ru")

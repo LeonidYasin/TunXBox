@@ -18,6 +18,7 @@ import io.nekohasekai.sagernet.byedpi.ByeDpiProfileStore
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProfileManager
+import io.nekohasekai.sagernet.database.RuleEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.fmt.buildConfig
@@ -1125,6 +1126,173 @@ object DiagnosticMcpController {
                 }
                 .put("telemetryPromotedApps", JSONArray(promotedApps))
                 .put("reloaded", shouldReload)
+        }
+
+        override fun configureDirectDomains(args: JSONObject): JSONObject {
+            val ctx = appContext ?: SagerNet.application
+            val action = args.optString("action", "list").trim().lowercase().ifBlank { "list" }
+            require(action in setOf("list", "add", "remove", "set", "clear")) { "Unsupported action: $action" }
+
+            fun normalizeDomain(raw: String): String? {
+                var s = raw.trim().lowercase()
+                if (s.isEmpty()) return null
+                for (prefix in listOf("geosite:", "full:", "domain:", "regexp:", "keyword:")) {
+                    if (s.startsWith(prefix)) return s
+                }
+                if (s.contains("://")) {
+                    s = runCatching { java.net.URI(s).host }.getOrNull().orEmpty()
+                } else {
+                    s = s.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
+                }
+                s = s.trim('.').removePrefix("www.")
+                if (s.isEmpty() || s == "localhost" || !s.contains('.')) return null
+                if (!s.matches(Regex("[a-z0-9.-]{3,253}"))) return null
+                return s
+            }
+
+            val incoming = mutableListOf<String>()
+            args.optJSONArray("domains")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    normalizeDomain(arr.optString(i, ""))?.let { if (it !in incoming) incoming += it }
+                }
+            }
+            val singleDomain = args.optString("domain", "")
+            if (singleDomain.isNotBlank()) {
+                normalizeDomain(singleDomain)?.let { if (it !in incoming) incoming += it }
+            }
+
+            val rawRuleName = args.optString("rule_name", "").trim()
+            val ruleName = if (rawRuleName.isNotEmpty() && rawRuleName.length <= 64 &&
+                rawRuleName.matches(Regex("[A-Za-z0-9 ._\\-()]+"))
+            ) {
+                rawRuleName
+            } else {
+                "TubePilot Direct Bypass"
+            }
+            val hasPackagesArg = args.has("packages")
+            val incomingPackages = mutableListOf<String>()
+            args.optJSONArray("packages")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val pkg = arr.optString(i, "").trim()
+                    if (pkg.matches(Regex("[A-Za-z0-9._]{3,128}")) && pkg !in incomingPackages) {
+                        incomingPackages += pkg
+                    }
+                }
+            }
+            var changed = false
+            var ruleId = -1L
+            var resultPackages = emptyList<String>()
+            val resultDomains = runBlocking(Dispatchers.IO) {
+                val existing = SagerDatabase.rulesDao.allRules().firstOrNull { it.name == ruleName }
+                val currentList = existing?.domains.orEmpty()
+                    .lineSequence()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toMutableList()
+                val currentPackages = existing?.packages.orEmpty()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+                val nextPackages = if (hasPackagesArg) incomingPackages.toSet() else currentPackages
+
+                val updated = when (action) {
+                    "list" -> currentList
+                    "clear" -> {
+                        if (existing != null) {
+                            ProfileManager.deleteRule(existing.id)
+                            changed = true
+                        }
+                        mutableListOf()
+                    }
+                    "set" -> {
+                        val next = incoming.toMutableList()
+                        if (next != currentList || nextPackages != currentPackages || existing == null || !existing.enabled || existing.outbound != -1L) {
+                            changed = true
+                        }
+                        next
+                    }
+                    "add" -> {
+                        val next = currentList.toMutableList()
+                        incoming.forEach { d ->
+                            if (d !in next) {
+                                next += d
+                                changed = true
+                            }
+                        }
+                        if (existing == null && next.isNotEmpty()) changed = true
+                        if (existing != null && (!existing.enabled || existing.outbound != -1L || nextPackages != currentPackages)) {
+                            changed = true
+                        }
+                        next
+                    }
+                    "remove" -> {
+                        val removeSet = incoming.toSet()
+                        val next = currentList.filterNot { it in removeSet }.toMutableList()
+                        if (next.size != currentList.size) changed = true
+                        next
+                    }
+                    else -> currentList
+                }
+
+                if (action != "list" && action != "clear") {
+                    if (updated.isEmpty()) {
+                        if (existing != null) {
+                            ProfileManager.deleteRule(existing.id)
+                            changed = true
+                        }
+                        resultPackages = emptyList()
+                    } else if (existing == null) {
+                        val created = ProfileManager.createRule(
+                            RuleEntity(
+                                name = ruleName,
+                                enabled = true,
+                                domains = updated.joinToString("\n"),
+                                packages = nextPackages,
+                                outbound = -1L,
+                            )
+                        )
+                        ruleId = created.id
+                        resultPackages = nextPackages.sorted()
+                    } else {
+                        existing.enabled = true
+                        existing.outbound = -1L
+                        existing.domains = updated.joinToString("\n")
+                        existing.packages = nextPackages
+                        ProfileManager.updateRule(existing)
+                        ruleId = existing.id
+                        resultPackages = nextPackages.sorted()
+                    }
+                } else {
+                    ruleId = existing?.id ?: -1L
+                    resultPackages = if (action == "clear") emptyList() else currentPackages.sorted()
+                }
+                updated
+            }
+
+            if (args.has("enable_ru_protection") && args.getBoolean("enable_ru_protection") && !DataStore.ruProtection) {
+                io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
+                    true,
+                    ctx,
+                    reloadIfRunning = false,
+                )
+                changed = true
+            }
+
+            val shouldReload = changed && args.optBoolean("reload", true) && DataStore.serviceState.started
+            if (shouldReload) {
+                SagerNet.reloadService()
+            }
+
+            return JSONObject()
+                .put("ok", true)
+                .put("action", action)
+                .put("ruleName", ruleName)
+                .put("domains", JSONArray(resultDomains))
+                .put("packages", JSONArray(resultPackages))
+                .put("count", resultDomains.size)
+                .put("ruProtection", DataStore.ruProtection)
+                .put("reloaded", shouldReload)
+                .put("ruleId", ruleId)
         }
 
         private fun sanitizedProfile(entity: io.nekohasekai.sagernet.database.ProxyEntity): JSONObject {
