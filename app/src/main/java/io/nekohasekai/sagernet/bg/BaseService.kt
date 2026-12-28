@@ -131,14 +131,39 @@ class BaseService {
         AutoCloseable {
         private val callbacks = object : RemoteCallbackList<ISagerNetServiceCallback>() {
             override fun onCallbackDied(callback: ISagerNetServiceCallback?, cookie: Any?) {
-                callback?.asBinder()?.let {callbackIdMap.remove(it)}
+                callback?.asBinder()?.let { callbackIdMap.remove(it) }
                 super.onCallbackDied(callback, cookie)
+                maybeStartDiagnosticMcpInBg(delayMs = 150L)
             }
         }
 
         val callbackIdMap = java.util.concurrent.ConcurrentHashMap<IBinder, Int>()
 
         override val coroutineContext = Dispatchers.Main.immediate + Job()
+
+        private fun hasAliveUiConnection(): Boolean =
+            io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpHandoffPolicy.hasAliveUiConnection(callbackIdMap.values)
+
+        internal fun maybeStartDiagnosticMcpInBg(delayMs: Long = 0L) {
+            val d = data ?: return
+            val serviceCtx = (d.proxy?.service as? Context) ?: (DataStore.baseService as? Context) ?: return
+            runOnDefaultDispatcher {
+                if (delayMs > 0L) delay(delayMs)
+                val state = d.state
+                val active = state == State.Connecting || state == State.Connected
+                if (io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpHandoffPolicy.shouldBgHostDiagnosticServer(
+                        serverEnabled = io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpPreferences.enabled,
+                        serviceRunning = active,
+                        hasAliveUiConnection = hasAliveUiConnection(),
+                    )
+                ) {
+                    io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.ensureInitialized(
+                        serviceCtx,
+                        bindRetryMs = io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpHandoffPolicy.DEFAULT_HANDOFF_WAIT_MS,
+                    )
+                }
+            }
+        }
 
         override fun getState(): Int = (data?.state ?: State.Idle).ordinal
         override fun getProfileName(): String = data?.proxy?.displayProfileName ?: "Idle"
@@ -176,6 +201,7 @@ class BaseService {
         override fun unregisterCallback(cb: ISagerNetServiceCallback) {
             callbackIdMap.remove(cb.asBinder())
             callbacks.unregister(cb)
+            maybeStartDiagnosticMcpInBg(delayMs = 150L)
         }
 
         private val reportBusy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -275,6 +301,16 @@ class BaseService {
 
         override fun resetFailoverChain() {
             data?.resetFailoverChain()
+        }
+
+        override fun handOffDiagnosticMcpToUi(): Int {
+            val port = io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.currentPort() ?: 0
+            io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.stopForProcessHandoff()
+            return port
+        }
+
+        override fun stopDiagnosticMcp() {
+            io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.stopForProcessHandoff()
         }
 
         fun connectionTestResult(encodedResult: String) = launch {
@@ -427,6 +463,7 @@ class BaseService {
                 data.changeState(State.Stopped, msg)
                 // stop the service if nothing has bound to it
                 if (restart) startRunner() else {
+                    io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.stopForProcessHandoff()
                     stopSelf()
                 }
             }
@@ -551,6 +588,7 @@ class BaseService {
             }
 
             data.changeState(State.Connecting)
+            data.binder.maybeStartDiagnosticMcpInBg(delayMs = 500L)
             io.nekohasekai.sagernet.ui.diagnostics.DiagnosticTimeline.record("STARTUP", "CONNECTING", profile.id, "type=${profile.displayType()}", process = "bg")
             data.connectingJob = runOnMainDispatcher {
                 try {

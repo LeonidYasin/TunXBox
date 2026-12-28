@@ -141,10 +141,21 @@ class DiagnosticMcpServer private constructor(
         fun startWithPortFallback(
             preferredPort: Int,
             token: String,
-            backend: DiagnosticMcpProtocol.Backend
+            backend: DiagnosticMcpProtocol.Backend,
+            bindWaitTimeoutMs: Long = 0L,
         ): DiagnosticMcpServer {
-            val candidates = (preferredPort..(preferredPort + 10).coerceAtMost(65535)).toList() + 0
+            val stepMs = DiagnosticMcpHandoffPolicy.DEFAULT_RETRY_STEP_MS
+            val retryCount = DiagnosticMcpHandoffPolicy.retryAttemptsForWindow(bindWaitTimeoutMs, stepMs)
             var lastError: IOException? = null
+            for (attempt in 0 until retryCount) {
+                try {
+                    return DiagnosticMcpServer(preferredPort, token, backend)
+                } catch (e: IOException) {
+                    lastError = e
+                    runCatching { Thread.sleep(stepMs) }
+                }
+            }
+            val candidates = (preferredPort..(preferredPort + 10).coerceAtMost(65535)).toList() + 0
             for (port in candidates) {
                 try {
                     return DiagnosticMcpServer(port, token, backend)

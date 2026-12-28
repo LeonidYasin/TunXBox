@@ -250,6 +250,7 @@ class VpnService : BaseVpnService(),
 
     override fun onDestroy() {
         DataStore.vpnService = null
+        io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.stopForProcessHandoff()
         super.onDestroy()
         data.binder.close()
     }
