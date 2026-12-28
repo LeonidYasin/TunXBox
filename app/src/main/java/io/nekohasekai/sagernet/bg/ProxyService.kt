@@ -27,4 +27,10 @@ class ProxyService : Service(), BaseService.Interface {
     override fun onBind(intent: Intent) = super.onBind(intent)
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
         super<BaseService.Interface>.onStartCommand(intent, flags, startId)
+
+    override fun onDestroy() {
+        io.nekohasekai.sagernet.ui.diagnostics.DiagnosticMcpController.stopForProcessHandoff()
+        super.onDestroy()
+        data.binder.close()
+    }
 }

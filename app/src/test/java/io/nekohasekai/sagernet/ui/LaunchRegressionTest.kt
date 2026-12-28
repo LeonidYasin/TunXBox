@@ -450,6 +450,8 @@ class LaunchRegressionTest {
             override fun getRecentCoreLogsJson(maxLines: Int) = "[]"
             override fun resetUpstreamConnections() {}
             override fun resetFailoverChain() {}
+            override fun handOffDiagnosticMcpToUi() = 0
+            override fun stopDiagnosticMcp() {}
         }
         val cls = io.nekohasekai.sagernet.bg.SagerConnection.serviceClass
         val component = ComponentName(app, cls)

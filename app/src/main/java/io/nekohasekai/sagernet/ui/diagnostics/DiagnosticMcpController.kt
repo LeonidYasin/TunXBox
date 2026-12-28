@@ -30,6 +30,7 @@ import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.group.SubscriptionFailureCategory
 import io.nekohasekai.sagernet.group.SubscriptionUpdateJournal
 import io.nekohasekai.sagernet.ktx.parseProxies
+import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ui.LanProxyAddress
 import io.nekohasekai.sagernet.ui.tv.ProfileQualityBackgroundManager
 import io.nekohasekai.sagernet.ui.tv.ProfileQualityStore
@@ -40,6 +41,7 @@ import io.nekohasekai.sagernet.ui.tv.TvOverlayPreferences
 import io.nekohasekai.sagernet.ui.tv.TvProfileQualityScorer
 import io.nekohasekai.sagernet.ui.tv.TvStatusOverlayManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import libcore.Libcore
@@ -49,7 +51,8 @@ import org.json.JSONObject
 
 /**
  * Singleton coordinator for the local LAN/localhost Diagnostic API & MCP server.
- * Runs in the main process and queries :bg over SagerConnection when needed.
+ * Runs in the main UI process while UI is alive (so UI telemetry/screenshots stay available)
+ * and transparently fails over to `:bg` if Android kills the UI process under memory pressure.
  */
 object DiagnosticMcpController {
     private val lock = Any()
@@ -59,35 +62,101 @@ object DiagnosticMcpController {
     private var connection: SagerConnection? = null
     private var appContext: Context? = null
 
-    fun ensureInitialized(context: Context) {
+    private fun isBgProcess(): Boolean =
+        runCatching { SagerNet.application.isBgProcess }.getOrDefault(false)
+
+    private fun processTag(): String = if (isBgProcess()) "bg" else "ui"
+
+    private val uiServiceCallback = object : SagerConnection.Callback {
+        override fun stateChanged(state: BaseService.State, profileName: String?, msg: String?) {}
+
+        override fun onServiceConnected(service: ISagerNetService) {
+            if (!DiagnosticMcpPreferences.enabled || isBgProcess()) return
+            runOnDefaultDispatcher {
+                val handedOffPort = runCatching { service.handOffDiagnosticMcpToUi() }.getOrDefault(0)
+                synchronized(lock) {
+                    if (DiagnosticMcpPreferences.enabled && server?.isAlive != true) {
+                        startLocked(
+                            bindRetryMs = if (handedOffPort > 0) DiagnosticMcpHandoffPolicy.DEFAULT_HANDOFF_WAIT_MS else 0L
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun ensureInitialized(context: Context, bindRetryMs: Long = 0L) {
+        val bgProcess = isBgProcess()
         synchronized(lock) {
             if (appContext == null) {
                 appContext = context.applicationContext
             }
+            if (bgProcess) {
+                if (DiagnosticMcpPreferences.enabled && server?.isAlive != true) {
+                    startLocked(bindRetryMs)
+                }
+                return
+            }
             if (connection == null) {
                 connection = SagerConnection(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_BACKGROUND, true).also {
-                    it.connect(appContext!!, null)
+                    it.connect(appContext!!, uiServiceCallback)
                 }
             }
-            if (DiagnosticMcpPreferences.enabled && server == null) {
-                startLocked()
+        }
+        if (DiagnosticMcpHandoffPolicy.shouldUiWaitBeforeDirectStart(DiagnosticMcpPreferences.enabled, bgProcess)) {
+            runOnDefaultDispatcher {
+                delay(450L)
+                synchronized(lock) {
+                    if (DiagnosticMcpPreferences.enabled && server?.isAlive != true) {
+                        val handedOffPort = runCatching { service()?.handOffDiagnosticMcpToUi() ?: 0 }.getOrDefault(0)
+                        startLocked(
+                            bindRetryMs = if (handedOffPort > 0) {
+                                DiagnosticMcpHandoffPolicy.DEFAULT_HANDOFF_WAIT_MS
+                            } else {
+                                bindRetryMs
+                            }
+                        )
+                    }
+                }
             }
         }
     }
 
     fun start(context: Context): Int? = synchronized(lock) {
         if (appContext == null) appContext = context.applicationContext
-        if (connection == null) {
+        val bgProcess = isBgProcess()
+        if (!bgProcess && connection == null) {
             connection = SagerConnection(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_BACKGROUND, true).also {
-                it.connect(appContext!!, null)
+                it.connect(appContext!!, uiServiceCallback)
             }
         }
         DiagnosticMcpPreferences.enabled = true
-        startLocked()?.boundPort
+        val handedOffPort = if (!bgProcess) {
+            runCatching { connection?.service?.handOffDiagnosticMcpToUi() ?: 0 }.getOrDefault(0)
+        } else {
+            0
+        }
+        startLocked(
+            bindRetryMs = if (handedOffPort > 0) DiagnosticMcpHandoffPolicy.DEFAULT_HANDOFF_WAIT_MS else 0L
+        )?.boundPort
     }
 
-    fun stop() = synchronized(lock) {
-        DiagnosticMcpPreferences.enabled = false
+    fun stop() {
+        val svc = synchronized(lock) {
+            DiagnosticMcpPreferences.enabled = false
+            stopLocked()
+            connection?.service
+        }
+        if (!isBgProcess()) {
+            runCatching { svc?.stopDiagnosticMcp() }
+        }
+    }
+
+    /**
+     * Stops this process's HTTP/MCP server during UI<->:bg handoff or service shutdown
+     * without disabling the persistent user preference.
+     */
+    fun stopForProcessHandoff() = synchronized(lock) {
         stopLocked()
     }
 
@@ -117,21 +186,22 @@ object DiagnosticMcpController {
         return listOf("http://127.0.0.1:$port") + entries
     }
 
-    private fun startLocked(): DiagnosticMcpServer? {
+    private fun startLocked(bindRetryMs: Long = 0L): DiagnosticMcpServer? {
         if (server?.isAlive == true) return server
         val token = DiagnosticMcpPreferences.token()
         return runCatching {
             DiagnosticMcpServer.startWithPortFallback(
                 DiagnosticMcpPreferences.preferredPort,
                 token,
-                backend
+                backend,
+                bindWaitTimeoutMs = bindRetryMs,
             ).also {
                 server = it
                 appContext?.let { ctx ->
                     discovery?.stop()
                     discovery = LanDiscoveryService(ctx, it.boundPort).apply { start() }
                 }
-                DiagnosticTimeline.record("MCP_SERVER", "STARTED", detail = "port=${it.boundPort}", process = "ui")
+                DiagnosticTimeline.record("MCP_SERVER", "STARTED", detail = "port=${it.boundPort}", process = processTag())
             }
         }.getOrNull()
     }
@@ -141,12 +211,17 @@ object DiagnosticMcpController {
         discovery = null
         server?.let {
             runCatching { it.stop() }
-            DiagnosticTimeline.record("MCP_SERVER", "STOPPED", detail = "port=${it.boundPort}", process = "ui")
+            DiagnosticTimeline.record("MCP_SERVER", "STOPPED", detail = "port=${it.boundPort}", process = processTag())
         }
         server = null
     }
 
-    private fun service(): ISagerNetService? = synchronized(lock) { connection?.service }
+    private fun service(): ISagerNetService? {
+        if (isBgProcess()) {
+            DataStore.baseService?.data?.binder?.let { return it }
+        }
+        return synchronized(lock) { connection?.service }
+    }
 
     private val backend = BackendImpl()
 
@@ -1269,7 +1344,7 @@ object DiagnosticMcpController {
                 updated
             }
 
-            if (args.has("enable_ru_protection") && args.getBoolean("enable_ru_protection") && !DataStore.ruProtection) {
+            if (args.optBoolean("enable_ru_protection", false) && !DataStore.ruProtection) {
                 io.nekohasekai.sagernet.bg.RuProtectionManager.setEnabled(
                     true,
                     ctx,
